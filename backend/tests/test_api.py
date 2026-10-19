@@ -541,3 +541,72 @@ def test_import_hace_backup_de_la_db(client, tmp_path):
     nombres = [row[0] for row in viejo.execute("SELECT nombre FROM participantes_config")]
     viejo.close()
     assert nombres == ["Viejo"]
+
+
+def _mov(client, fecha, persona, tipo, monto, despues, **extra):
+    return client.post("/api/movimiento", headers={"X-Admin-Key": "s3cret"}, json={
+        "fecha": fecha, "persona": persona, "tipo": tipo, "monto_usd": monto,
+        "monto_cop": monto * 4000 if tipo == "aporte" else 0, "trm_dia": 4000 if tipo == "aporte" else 0,
+        "fondo": {"valor_total_usd": despues, "trm": 4000}, **extra,
+    })
+
+
+def _cuotas(client, persona=None):
+    movs = client.get("/api/all").json()["movimientos"]
+    return sum(m["cuotas"] for m in movs if persona is None or m["persona"] == persona)
+
+
+def _fondo_con_ganancia(client):
+    _mov(client, "2026-01-01T10:00", "Ana", "aporte", 1000.37, 1000.37)
+    client.post("/api/fondo", headers={"X-Admin-Key": "s3cret"},
+                json={"fecha": "2026-02-01T10:00", "valor_total_usd": 1103.91, "trm": 4000})
+    _mov(client, "2026-02-02T10:00", "Beto", "aporte", 733.13, 1837.04)
+
+
+def test_retiro_total_quema_exactamente_las_cuotas_con_el_monto_real(client):
+    _fondo_con_ganancia(client)
+    cuotas_ana = _cuotas(client, "Ana")
+    cuotas_beto = _cuotas(client, "Beto")
+
+    r = _mov(client, "2026-03-02T10:00", "Ana", "retiro", 1150.00, 760.50, retiro_total=True)
+    assert r.status_code == 201
+
+    data = client.get("/api/all").json()
+    assert _cuotas(client, "Ana") == 0
+    assert data["movimientos"][-1]["precio_cuota_dia"] == pytest.approx(1150.00 / cuotas_ana)
+    assert data["historial"][-1]["cuotas_circ"] == pytest.approx(cuotas_beto)
+    assert data["historial"][-1]["precio_cuota"] == pytest.approx(760.50 / cuotas_beto)
+
+
+def test_aporte_despues_de_vaciar_el_fondo_con_residuo_de_cuotas(client):
+    _fondo_con_ganancia(client)
+    data = client.get("/api/all").json()
+    precio = data["historial"][-1]["precio_cuota"]
+    # Lo que mandaba el botón "Retirar todo" viejo: cuotas × precio en USD, que deja ~1e-13 cuotas.
+    for fecha, persona in (("2026-03-02T10:00", "Ana"), ("2026-03-03T10:00", "Beto")):
+        saldo = _cuotas(client, persona) * precio
+        valor = client.get("/api/all").json()["historial"][-1]["valor_total"]
+        assert _mov(client, fecha, persona, "retiro", saldo, max(0, valor - saldo)).status_code == 201
+    assert 0 < _cuotas(client) < 1e-6
+
+    r = _mov(client, "2026-03-05T10:00", "Ana", "aporte", 500, 500)
+    assert r.status_code == 201
+    assert client.get("/api/all").json()["movimientos"][-1]["precio_cuota_dia"] == 1
+
+
+def test_retiro_total_del_ultimo_deja_el_fondo_sin_cuotas(client):
+    _mov(client, "2026-01-01T10:00", "Ana", "aporte", 100, 100)
+
+    r = _mov(client, "2026-01-02T10:00", "Ana", "retiro", 99.5, 0.5, retiro_total=True)
+    assert r.status_code == 201
+    ultimo = client.get("/api/all").json()["historial"][-1]
+    assert ultimo["cuotas_circ"] == 0
+    assert ultimo["precio_cuota"] == 1
+
+
+def test_retiro_total_se_rechaza_sin_cuotas_o_en_un_aporte(client):
+    _mov(client, "2026-01-01T10:00", "Ana", "aporte", 100, 100)
+
+    assert _mov(client, "2026-01-02T10:00", "Beto", "retiro", 10, 90, retiro_total=True).status_code == 400
+    assert _mov(client, "2026-01-02T10:00", "Ana", "aporte", 10, 110, retiro_total=True).status_code == 422
+    assert len(client.get("/api/all").json()["movimientos"]) == 1

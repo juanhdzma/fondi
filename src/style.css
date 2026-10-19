@@ -641,10 +641,7 @@ button { color: inherit; }
 .money-wrap:focus-within .currency-pfx { color: var(--accent); transform: scale(1.06); }
 .money-wrap .form-input { padding-left: 27px; }
 .money-wrap-suffix .form-input { padding-right: 82px; }
-.money-wrap-action .form-input { padding-right: 105px; }
 .currency-sfx { position: absolute; right: 12px; color: var(--muted); font-size: 11px; font-weight: 650; pointer-events: none; }
-.money-action { position: absolute; right: 6px; min-height: 32px; padding: 5px 9px; border: 0; border-radius: 8px; background: var(--surface-2); color: var(--accent); font-size: 11px; font-weight: 700; cursor: pointer; }
-.money-action:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .conversion-group { margin: 0 0 17px; }
 .conversion-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: end; }
 .conversion-field { min-width: 0; }

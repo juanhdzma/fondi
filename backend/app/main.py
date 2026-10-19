@@ -14,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .db import backup_db, get_conn, init_db, replace_all
-from .domain import calcular_movimiento
+from .domain import TOLERANCIA_CUOTAS, calcular_movimiento
 from .xlsx import InvalidWorkbook, build_workbook, parse_workbook
 
 # uvicorn solo configura handlers para sus propios loggers: sin esto el logger raíz se queda
@@ -188,11 +188,14 @@ class Movimiento(BaseModel):
     monto_cop: float = Field(ge=0)
     trm_dia: float = Field(ge=0)
     fondo: FondoMovimiento
+    retiro_total: bool = False
 
     @model_validator(mode="after")
     def aporte_con_cop(self):
         if self.tipo == "aporte" and self.monto_cop <= 0:
             raise ValueError("un aporte necesita monto_cop mayor a 0")
+        if self.tipo == "aporte" and self.retiro_total:
+            raise ValueError("retiro_total solo aplica a un retiro")
         return self
 
 
@@ -248,27 +251,30 @@ def _insert_fondo(conn, fecha, valor_total, precio_cuota, cuotas_circ, trm):
 # Un retiro por más cuotas de las que la persona tiene la deja en negativo, y como no hay
 # UPDATE ni DELETE eso no se arregla desde la app: solo exportando el xlsx y reimportándolo.
 # El front ya lo valida, pero es la regla que no puede depender del navegador.
-TOLERANCIA_CUOTAS = 1e-6
-
-
 def _cuotas_circulacion(conn):
     return conn.execute("SELECT COALESCE(SUM(cuotas), 0) AS total FROM movimientos").fetchone()["total"]
+
+
+def _cuotas_persona(conn, persona):
+    return conn.execute(
+        "SELECT COALESCE(SUM(cuotas), 0) AS total FROM movimientos WHERE persona = ?", (persona,),
+    ).fetchone()["total"]
 
 
 @app.post("/api/movimiento", status_code=201, dependencies=[Depends(require_admin)])
 def post_movimiento(m: Movimiento):
     with get_conn() as conn:
         cuotas_actuales = _cuotas_circulacion(conn)
+        actuales = _cuotas_persona(conn, m.persona)
         try:
-            calculado = calcular_movimiento(m.tipo, m.monto_usd, m.fondo.valor_total_usd, cuotas_actuales)
+            calculado = calcular_movimiento(
+                m.tipo, m.monto_usd, m.fondo.valor_total_usd, cuotas_actuales,
+                actuales if m.retiro_total else None,
+            )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from None
 
         if calculado.cuotas < 0:
-            actuales = conn.execute(
-                "SELECT COALESCE(SUM(cuotas), 0) AS total FROM movimientos WHERE persona = ?",
-                (m.persona,),
-            ).fetchone()["total"]
             if actuales + calculado.cuotas < -TOLERANCIA_CUOTAS:
                 raise HTTPException(
                     status_code=400,
@@ -286,8 +292,8 @@ def post_movimiento(m: Movimiento):
         )
 
     log.info(
-        "movimiento persona=%s tipo=%s monto_usd=%s cuotas=%.4f fecha=%s valuacion=%s",
-        m.persona, m.tipo, m.monto_usd, calculado.cuotas, m.fecha, m.fondo.valor_total_usd,
+        "movimiento persona=%s tipo=%s retiro_total=%s monto_usd=%s cuotas=%.4f fecha=%s valuacion=%s",
+        m.persona, m.tipo, m.retiro_total, m.monto_usd, calculado.cuotas, m.fecha, m.fondo.valor_total_usd,
     )
     return {"ok": True}
 

@@ -61,6 +61,30 @@ describe('calcularCuotas', () => {
   });
 });
 
+describe('calcularCuotas con retiro total', () => {
+  it('quema exactamente las cuotas de la persona con el monto recibido', () => {
+    const r = calcularCuotas({ tipo: 'retiro', monto: 1150, valorFondo: 760.5, cuotasActuales: 1664.37, cuotasRetiroTotal: 1000.37 });
+
+    expect(r.cuotas).toBe(-1000.37);
+    expect(r.precioAntes).toBeCloseTo(1150 / 1000.37, 10);
+    expect(r.precioDespues).toBeCloseTo(760.5 / 664, 10);
+  });
+
+  it('el último en salir deja el fondo en 0 cuotas y precio base', () => {
+    const r = calcularCuotas({ tipo: 'retiro', monto: 99.5, valorFondo: 0.5, cuotasActuales: 100, cuotasRetiroTotal: 100 });
+
+    expect(r.cuotasNuevas).toBe(0);
+    expect(r.precioDespues).toBe(1);
+  });
+
+  it('un residuo de cuotas cuenta como fondo vacío', () => {
+    const r = calcularCuotas({ tipo: 'aporte', monto: 500, valorFondo: 500, cuotasActuales: 2e-13 });
+
+    expect(r.precioAntes).toBe(1);
+    expect(r.cuotas).toBe(500);
+  });
+});
+
 describe('excedeSaldo', () => {
   it('un aporte nunca excede', () => {
     expect(excedeSaldo({ cuotas: 500, cuotasDisponibles: 0 })).toBe(false);

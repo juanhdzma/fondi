@@ -59,6 +59,7 @@ Invariants the code relies on:
 - Every read comes back `ORDER BY fecha, id`, and the frontend also sorts by date before resolving "latest".
 - A movement and the valuation right after it are inserted in one transaction.
 - A withdrawal can't take a person below zero shares (`400`), except through an import, which loads history as-is.
+- A total withdrawal (`retiro_total: true`) burns exactly the shares the person holds in the DB; `monto_usd` is what they actually received. Below `1e-6` shares, a person or the fund counts as empty.
 - Every contribution has a COP amount above zero, since COP gains use it as the cost.
 
 Backups (`fondi.db.<timestamp>.bak`, last 5 kept) are written before each import and every `BACKUP_INTERVAL_H` hours, in the same volume.
@@ -82,6 +83,7 @@ Code and UI use Spanish terms; this doc uses the English ones.
 |---|---|---|
 | Append-only log, no UPDATE or DELETE | A financial history edited in place loses its audit trail, and a bad edit is invisible. | Corrections go through export, edit and import; every import takes a DB backup first, and related writes go in one transaction. |
 | Share price comes from the value typed after the movement | Using the last saved valuation let a newcomer buy shares at a stale, lower price and ride earlier gains (dilution). | The admin must type the real fund value at every movement; a regression test covers the dilution case on both sides. |
+| Total withdrawal burns shares, not a USD amount | Converting the balance to shares through a price left ~1e-13 shares behind; once the fund was emptied, the next contribution priced at 0 / 1e-13 and got a `400` forever. | Any gap between the amount received and the fund value after lands on the remaining participants; if nobody remains, the next contribution takes it. |
 | The backend recomputes shares instead of trusting the browser | The browser's figure is a preview; persisted numbers must not depend on client code. | The math exists twice (`domain.py` and `cuotas.js`), each with its own tests. |
 | One container serves the SPA and the API | It runs on one home server behind Portainer; two services would double the deploy surface. | The split stays possible with `SERVE_STATIC=0` and `VITE_API_BASE_URL`, no code changes. |
 | SQLite with stdlib `sqlite3`, no ORM | Three flat tables, one writer, kilobytes of data. | No migrations framework; schema changes are handled by hand in `init_db()`. |

@@ -30,4 +30,22 @@ test('a first contribution recorded in Admin shows up in Resumen and Movimientos
 
   await page.locator('#nav-movimientos').click();
   await expect(page.locator('#tab-movimientos')).toContainText('+US$ 1.000,00');
+
+  await page.locator('#nav-admin').click();
+  await page.getByRole('button', { name: 'Movimiento', exact: true }).click();
+  await page.getByRole('button', { name: 'Retiro' }).click();
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await page.getByRole('button', { name: 'Retirar todo' }).click();
+  await expect(page.locator('#f-monto')).toHaveValue('1.000,00');
+  await page.locator('#f-monto').fill('');
+  await page.locator('#f-monto').pressSequentially('1050');
+  await page.locator('#f-valor-mov').fill('');
+  await page.locator('#f-valor-mov').pressSequentially('0');
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await expect(page.getByRole('group', { name: 'Resumen del movimiento' })).toContainText('RETIRO TOTAL');
+  await page.getByRole('button', { name: 'Guardar movimiento' }).click();
+  await expect(page.getByText(/Retiro total de Ana por US\$ 1\.050,00 guardado/)).toBeVisible();
+
+  const { movimientos } = await (await page.request.get('/api/all')).json();
+  expect(movimientos.reduce((total: number, m: { cuotas: number }) => total + m.cuotas, 0)).toBe(0);
 });

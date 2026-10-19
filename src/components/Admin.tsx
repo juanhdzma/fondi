@@ -22,18 +22,16 @@ function localNow() {
   return { day, time, iso: `${day}T${time}` };
 }
 
-function MoneyInput({ id, value, onChange, decimals = 2, suffix, placeholder = '0,00', action, onAction }: {
+function MoneyInput({ id, value, onChange, decimals = 2, suffix, placeholder = '0,00' }: {
   id: string;
   value: string;
   onChange: (value: string) => void;
   decimals?: number;
   suffix?: string;
   placeholder?: string;
-  action?: string;
-  onAction?: () => void;
 }) {
   return (
-    <div className={`money-wrap${suffix ? ' money-wrap-suffix' : ''}${action ? ' money-wrap-action' : ''}`}>
+    <div className={`money-wrap${suffix ? ' money-wrap-suffix' : ''}`}>
       <span className="currency-pfx">$</span>
       <input
         className="form-input"
@@ -48,7 +46,6 @@ function MoneyInput({ id, value, onChange, decimals = 2, suffix, placeholder = '
         }}
       />
       {suffix && <span className="currency-sfx">{suffix}</span>}
-      {action && <button className="money-action" type="button" onClick={onAction}>{action}</button>}
     </div>
   );
 }
@@ -100,6 +97,7 @@ export function Admin({ onRefresh }: Props) {
   const [step, setStep] = useState(1);
   const [panel, setPanel] = useState('');
   const [type, setType] = useState<'aporte' | 'retiro'>('aporte');
+  const [withdrawAll, setWithdrawAll] = useState(false);
   const [person, setPerson] = useState('');
   const [usd, setUsd] = useState('');
   const [cop, setCop] = useState('');
@@ -122,6 +120,8 @@ export function Admin({ onRefresh }: Props) {
   const operationParticipants = participantesVisiblesActivos();
   const selectedPerson = operationParticipants.includes(person) ? person : operationParticipants[0] || '';
   const participantBalance = selectedPerson ? calcParticipante(selectedPerson).valor_actual : 0;
+  const personShares = selectedPerson ? calcParticipante(selectedPerson).cuotas : 0;
+  const totalWithdrawal = type === 'retiro' && withdrawAll && personShares > 0;
   const amountUsd = parseMoneyValue(usd);
   const amountCop = parseMoneyValue(cop);
   const manualRate = parseMoneyValue(exchangeRate);
@@ -131,9 +131,10 @@ export function Admin({ onRefresh }: Props) {
     ? { amountCOP: 0, exchangeRate: 0 }
     : resolveContributionExchange({ usd: amountUsd, mode: conversionMode, cop: amountCop, trm: manualRate });
   const deviation = S.trm && exchange.exchangeRate ? Math.abs(exchange.exchangeRate - S.trm) / S.trm : 0;
-  const sharePreview = amountUsd && totalAfter
-    ? calcularCuotas({ tipo: type, monto: amountUsd, valorFondo: totalAfter, cuotasActuales: cuotasCirc() })
+  const sharePreview = amountUsd && (totalAfter || totalWithdrawal)
+    ? calcularCuotas({ tipo: type, monto: amountUsd, valorFondo: totalAfter, cuotasActuales: cuotasCirc(), cuotasRetiroTotal: totalWithdrawal ? personShares : null })
     : null;
+  const orphanValue = totalWithdrawal && sharePreview?.cuotasNuevas === 0 ? totalAfter : 0;
   const currentQuota = precioCuota();
   const valuationQuota = totalValue && cuotasCirc() ? totalValue / cuotasCirc() : 0;
   const latestSnapshot = latest();
@@ -145,7 +146,7 @@ export function Admin({ onRefresh }: Props) {
 
   useEffect(() => {
     setStatuses(current => current.movement?.tone === 'err' ? { ...current, movement: { message: '', tone: '' } } : current);
-  }, [usd, cop, exchangeRate, fundAfter, type, person, conversionMode]);
+  }, [usd, cop, exchangeRate, fundAfter, type, person, conversionMode, withdrawAll]);
 
   const run = async (name: string, action: () => Promise<void>) => {
     if (busy) return;
@@ -187,9 +188,9 @@ export function Admin({ onRefresh }: Props) {
     if (!amountUsd || amountUsd <= 0) return 'Ingresa el monto en USD';
     if (type === 'aporte' && !exchange.amountCOP) return conversionMode === 'trm' ? 'Ingresa la TRM aplicada' : 'Ingresa el monto en COP';
     if (!fundAfter || totalAfter < 0) return 'Ingresa el valor del fondo después';
-    const shares = calcularCuotas({ tipo: type, monto: amountUsd, valorFondo: totalAfter, cuotasActuales: cuotasCirc() });
-    const available = selectedPerson ? calcParticipante(selectedPerson).cuotas : 0;
-    if (excedeSaldo({ cuotas: shares.cuotas, cuotasDisponibles: available })) return `${selectedPerson} solo tiene ${fmt(available * shares.precioAntes)} disponibles`;
+    if (totalWithdrawal) return '';
+    const shares = calcularCuotas({ tipo: type, monto: amountUsd, valorFondo: totalAfter, cuotasActuales: cuotasCirc(), cuotasRetiroTotal: null });
+    if (excedeSaldo({ cuotas: shares.cuotas, cuotasDisponibles: personShares })) return `${selectedPerson} solo tiene ${fmt(personShares * shares.precioAntes)} disponibles; usá Retirar todo para sacar todo`;
     return '';
   };
 
@@ -208,7 +209,7 @@ export function Admin({ onRefresh }: Props) {
     const error = amountsError();
     if (error) return status('movement', error, 'err');
     if (!date) return status('movement', 'Selecciona una fecha', 'err');
-    const saved = `${type === 'aporte' ? 'Aporte' : 'Retiro'} de ${selectedPerson} por ${fmt(amountUsd)} guardado`;
+    const saved = `${type === 'aporte' ? 'Aporte' : totalWithdrawal ? 'Retiro total' : 'Retiro'} de ${selectedPerson} por ${fmt(amountUsd)} guardado`;
 
     await run('movement', async () => {
       status('movement', 'Guardando...');
@@ -221,8 +222,10 @@ export function Admin({ onRefresh }: Props) {
           monto_cop: exchange.amountCOP,
           trm_dia: exchange.exchangeRate,
           fondo: { valor_total_usd: totalAfter, trm: S.trm || 0 },
+          retiro_total: totalWithdrawal,
         }, adminKey);
         setUsd('');
+        setWithdrawAll(false);
         setCop('');
         setExchangeRate('');
         setFundAfter('');
@@ -354,7 +357,6 @@ export function Admin({ onRefresh }: Props) {
     ? latest() ? 'No hay cuotas en circulación — registrá primero un aporte' : `Primer registro — cuota inicial = $${totalValue.toFixed(2)} USD`
     : `Nueva cuota → $${valuationQuota.toFixed(2)} (${valuationQuota >= currentQuota ? '+' : ''}${((valuationQuota - currentQuota) / currentQuota * 100).toFixed(2)}%)`;
 
-  const personShares = selectedPerson ? calcParticipante(selectedPerson).cuotas : 0;
   const shareChange = sharePreview ? participacion({ cuotasPersona: personShares, cuotasTotal: cuotasCirc(), cuotasMovimiento: sharePreview.cuotas }) : null;
   const hiddenCount = activeParticipants.filter(name => participanteOculto(name)).length;
   const whenLabel = movementDateMode === 'now' ? 'Ahora' : movementDate ? `${fmtDateShort(movementDate)} ${movementDate.slice(0, 4)}, ${movementTime || '00:00'}` : '—';
@@ -411,18 +413,34 @@ export function Admin({ onRefresh }: Props) {
             {step === 2 && (
               <>
                 <p className="step-context">{selectedPerson} · {type === 'aporte' ? 'Aporte' : 'Retiro'}</p>
+                {type === 'retiro' && personShares > 0 && (
+                  <div className="form-group">
+                    <div className="form-label" id="lbl-retiro">Cuánto retira</div>
+                    <div className="segmented" role="group" aria-labelledby="lbl-retiro">
+                      {([false, true] as const).map(all => (
+                        <button
+                          key={String(all)}
+                          type="button"
+                          className={`segmented-btn${withdrawAll === all ? ' sel' : ''}`}
+                          aria-pressed={withdrawAll === all}
+                          onClick={() => {
+                            setWithdrawAll(all);
+                            if (!all) return;
+                            setUsd(fmtN(participantBalance));
+                            setFundAfter(fmtN(Math.max(0, (latest()?.valor_total || 0) - participantBalance)));
+                          }}
+                        >
+                          {withdrawAll === all && <motion.span className="control-selection" layoutId="withdraw-mode" transition={springTransition} />}
+                          <span className="control-label">{all ? 'Retirar todo' : 'Parcial'}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
                 <div className="form-group">
-                  <label className="form-label" htmlFor="f-monto">Monto (USD)</label>
-                  <MoneyInput
-                    id="f-monto"
-                    value={usd}
-                    onChange={setUsd}
-                    action={type === 'retiro' && participantBalance > 0 ? 'Retirar todo' : undefined}
-                    onAction={() => {
-                      setUsd(String(participantBalance).replace('.', ','));
-                      setFundAfter(String(Math.max(0, (latest()?.valor_total || 0) - participantBalance)).replace('.', ','));
-                    }}
-                  />
+                  <label className="form-label" htmlFor="f-monto">{totalWithdrawal ? 'Monto recibido (USD)' : 'Monto (USD)'}</label>
+                  <MoneyInput id="f-monto" value={usd} onChange={setUsd} />
+                  {totalWithdrawal && <div className="form-hint">Se retiran sus {fmtN(personShares)} cuotas. Saldo estimado: {fmt(participantBalance)}; poné lo que recibió de verdad.</div>}
                 </div>
                 {type === 'aporte' && (
                   <div className="form-group conversion-group">
@@ -455,19 +473,20 @@ export function Admin({ onRefresh }: Props) {
             {step === 3 && sharePreview && (
               <>
                 <div className="receipt" role="group" aria-label="Resumen del movimiento">
-                  <div className="receipt-row"><b>{type === 'aporte' ? 'APORTE' : 'RETIRO'}</b><span>{whenLabel}</span></div>
+                  <div className="receipt-row"><b>{type === 'aporte' ? 'APORTE' : totalWithdrawal ? 'RETIRO TOTAL' : 'RETIRO'}</b><span>{whenLabel}</span></div>
                   <hr />
                   <div className="receipt-row"><span>Participante</span><span>{selectedPerson}</span></div>
-                  <div className="receipt-row"><span>Monto</span><span>{fmt(amountUsd)}</span></div>
+                  <div className="receipt-row"><span>{totalWithdrawal ? 'Monto recibido' : 'Monto'}</span><span>{fmt(amountUsd)}</span></div>
                   {type === 'aporte' && <div className="receipt-row"><span>Pagado</span><span>{COP(exchange.amountCOP)}</span></div>}
                   {type === 'aporte' && <div className="receipt-row"><span>TRM aplicada</span><span>{fmtN(exchange.exchangeRate)}</span></div>}
                   <div className="receipt-row"><span>Fondo después</span><span>{fmt(totalAfter)}</span></div>
                   <hr />
                   <div className="receipt-row"><span>Precio de cuota</span><span>{fmtQuota(sharePreview.precioAntes)}</span></div>
-                  <div className="receipt-row"><span>Cuotas</span><b>{sharePreview.cuotas >= 0 ? '+' : '−'}{fmtN(Math.abs(sharePreview.cuotas))}</b></div>
+                  <div className="receipt-row"><span>Cuotas</span><b>{sharePreview.cuotas >= 0 ? '+' : '−'}{fmtN(Math.abs(sharePreview.cuotas))}{totalWithdrawal ? ' (todas)' : ''}</b></div>
                   {shareChange && <div className="receipt-row"><span>Participación</span><b>{fmtPct(shareChange.antes)}% → {fmtPct(shareChange.despues)}%</b></div>}
                   <div className="receipt-row"><span>Nueva cuota</span><span>{fmtQuota(sharePreview.precioDespues)}</span></div>
                 </div>
+                {orphanValue > 0 && <div className="form-hint notice" role="status">No queda nadie con cuotas: los {fmt(orphanValue)} del fondo los toma el próximo aporte.</div>}
                 <DateTimeField mode={movementDateMode} setMode={setMovementDateMode} date={movementDate} setDate={setMovementDate} time={movementTime} setTime={setMovementTime} />
               </>
             )}
