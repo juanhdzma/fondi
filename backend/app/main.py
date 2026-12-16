@@ -128,7 +128,7 @@ _auth_fails: dict[str, tuple[int, float]] = {}
 
 def _client_ip(request: Request) -> str:
     if TRUST_PROXY:
-        reenviada = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+        reenviada = request.headers.get("x-forwarded-for", "").split(",")[-1].strip()
         if reenviada:
             return reenviada
     return request.client.host if request.client else "desconocida"

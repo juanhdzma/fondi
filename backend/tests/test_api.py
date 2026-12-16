@@ -510,6 +510,11 @@ def test_rate_limit_usa_forwarded_for_solo_con_trust_proxy(tmp_path, monkeypatch
         bloqueado = c.post("/api/auth/verify", headers={"X-Admin-Key": "no", "X-Forwarded-For": "10.0.0.1"})
         assert bloqueado.status_code == 429
 
+        # el proxy agrega la IP real al final: lo que va antes lo escribe el cliente
+        falsificado = c.post("/api/auth/verify",
+                             headers={"X-Admin-Key": "no", "X-Forwarded-For": "6.6.6.6, 10.0.0.1"})
+        assert falsificado.status_code == 429
+
         otro = c.post("/api/auth/verify", headers={"X-Admin-Key": "s3cret", "X-Forwarded-For": "10.0.0.2"})
         assert otro.status_code == 200
 
