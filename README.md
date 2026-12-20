@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/img/logo.png" width="72" alt="">
+<img src="public/apple-touch-icon.png" width="72" alt="">
 
 # Fondi
 
@@ -84,19 +84,12 @@ Export the `.xlsx` (Admin → Exportar respaldo), edit the row, and import it ba
 |---|---|
 | Try it | `docker run -p 8080:8000 -e ADMIN_PASSWORD=change-me -v fondi-db:/data ghcr.io/juanhdzma/fondi:latest` |
 | Work on the frontend | `npm install && npm run dev` (backend on :8000, see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)) |
-| Work on the backend | `cd backend && uvicorn app.main:app --port 8000 --reload` |
+| Work on the backend | See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md): venv, `pip install --require-hashes -r requirements-dev.lock`, then `uvicorn app.main:app --port 8000 --reload` from `backend/` |
 | Deploy | A Portainer stack with the compose file in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) |
 
 ## Configuration
 
-Copy `.env.example` to `.env`. Everything has a default; only the password matters. The full list is in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#configuration).
-
-```bash
-ADMIN_PASSWORD=change-me   # Admin panel password. Defaults to "admin".
-TRUST_PROXY=               # Set to 1 only behind a reverse proxy.
-BACKUP_INTERVAL_H=24       # Hours between DB snapshots. 0 disables them.
-LOG_LEVEL=INFO             # Backend log level.
-```
+Copy `.env.example` to `.env`. Everything has a default; only the password matters. Every variable, with its default, is in the [configuration table](docs/DEPLOYMENT.md#configuration).
 
 ## Documentation
 
@@ -112,9 +105,10 @@ Fondi is built for a trusted home network, not the public internet.
 
 - **Reads are public.** `GET /api/all` and `/api/export` need no auth: anyone who can reach the URL can read every contribution, the fund value and each person's shares.
 - **Writes need `ADMIN_PASSWORD`**, checked server-side on every request. It defaults to `admin` so a missing variable never locks you out; set your own.
-- **Failed logins are rate-limited** per IP (10 per 5 minutes). Behind a reverse proxy set `TRUST_PROXY=1` so the limit counts real clients; leave it off when the port is exposed directly.
+- **Failed logins are rate-limited** per client (10 per 5 minutes; IPv6 clients are counted per /64). Behind a reverse proxy set `TRUST_PROXY=1` so the limit counts real clients; leave it off when the port is exposed directly.
+- **Port 8080 is plain HTTP**, meant for a LAN only. The admin password travels in a header on every write.
 
-To reach it from outside, put your own auth in front: a VPN such as Tailscale, or a reverse proxy with basic auth.
+To reach it from outside, put it behind a reverse proxy with TLS and your own auth in front (a VPN such as Tailscale, or basic auth). More in [Deployment](docs/DEPLOYMENT.md#exposure).
 
 ---
 

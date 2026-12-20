@@ -1,4 +1,6 @@
-const TOLERANCIA_CUOTAS = 1e-6;
+import { S } from '../state/state.js';
+
+export const shareTolerance = () => S.meta.tolerancia_cuotas;
 
 // El precio de cuota que convierte un aporte/retiro en cuotas tiene que reflejar el valor
 // REAL del fondo justo ANTES del movimiento — por eso se deriva de `valorFondo` (el valor
@@ -11,12 +13,12 @@ export function calcularCuotas({ tipo, monto, valorFondo, cuotasActuales, cuotas
   // mismo que 600, no invertir el sentido de `valorAntes`.
   const abs = Math.abs(monto);
   const valorAntes = tipo === 'retiro' ? valorFondo + abs : valorFondo - abs;
-  const precioAntes = cuotasActuales > TOLERANCIA_CUOTAS ? valorAntes / cuotasActuales : 1;
+  const precioAntes = cuotasActuales > shareTolerance() ? valorAntes / cuotasActuales : 1;
   const cuotas = tipo === 'retiro'
     ? -Math.abs(abs / precioAntes)
     : Math.abs(abs / precioAntes);
   const cuotasNuevas = cuotasActuales + cuotas;
-  const precioDespues = cuotasNuevas > TOLERANCIA_CUOTAS ? valorFondo / cuotasNuevas : 1;
+  const precioDespues = cuotasNuevas > shareTolerance() ? valorFondo / cuotasNuevas : 1;
 
   return { precioAntes, cuotas, cuotasNuevas, precioDespues };
 }
@@ -25,7 +27,7 @@ export function calcularCuotas({ tipo, monto, valorFondo, cuotasActuales, cuotas
 // el monto es lo que recibió de verdad, así no queda residuo de punto flotante.
 function retiroTotal({ monto, valorFondo, cuotasActuales, cuotasPersona }) {
   const restantes = cuotasActuales - cuotasPersona;
-  const cuotasNuevas = restantes > TOLERANCIA_CUOTAS ? restantes : 0;
+  const cuotasNuevas = restantes > shareTolerance() ? restantes : 0;
   return {
     precioAntes: cuotasPersona > 0 ? monto / cuotasPersona : 0,
     cuotas: -cuotasPersona,
@@ -37,9 +39,8 @@ function retiroTotal({ monto, valorFondo, cuotasActuales, cuotasPersona }) {
 // El log es append-only: un retiro por más de lo que la persona tiene deja sus cuotas en
 // negativo para siempre y todos los porcentajes del fondo quedan mal. La tolerancia absorbe
 // el residuo de punto flotante de convertir USD a cuotas; por debajo de ella no hay cuotas.
-
 export function excedeSaldo({ cuotas, cuotasDisponibles }) {
-  return -cuotas > cuotasDisponibles + TOLERANCIA_CUOTAS;
+  return -cuotas > cuotasDisponibles + shareTolerance();
 }
 
 // Participación de una persona antes y después de un movimiento, en % del fondo.

@@ -69,6 +69,16 @@ describe('fmtMoneyInput', () => {
 describe('parseMoneyValue', () => {
   it('parses the controlled React input value', () => {
     expect(parseMoneyValue('1.234,56')).toBe(1234.56);
+    expect(parseMoneyValue('1,5')).toBe(1.5);
+  });
+
+  it('returns 0 for empty or non-numeric input', () => {
+    expect(parseMoneyValue('')).toBe(0);
+    expect(parseMoneyValue('abc')).toBe(0);
+  });
+
+  it('reads the dot as a thousands separator, never as a decimal', () => {
+    expect(parseMoneyValue('1.5')).toBe(15);
   });
 });
 
@@ -78,5 +88,29 @@ describe('resolveContributionExchange', () => {
       .toEqual({ amountCOP: 390000, exchangeRate: 3900 });
     expect(resolveContributionExchange({ usd: 100, mode: 'trm', cop: 0, trm: 4100 }))
       .toEqual({ amountCOP: 410000, exchangeRate: 4100 });
+  });
+});
+
+describe('resolveContributionExchange con datos inválidos', () => {
+  const none = { amountCOP: 0, exchangeRate: 0 };
+
+  it.each([
+    ['usd en 0', { usd: 0, mode: 'cop', cop: 1000, trm: 4000 }],
+    ['usd negativo', { usd: -5, mode: 'trm', cop: 1000, trm: 4000 }],
+    ['usd NaN', { usd: NaN, mode: 'cop', cop: 1000, trm: 4000 }],
+    ['usd Infinity', { usd: Infinity, mode: 'trm', cop: 1000, trm: 4000 }],
+    ['cop en 0 en modo cop', { usd: 100, mode: 'cop', cop: 0, trm: 4000 }],
+    ['cop negativo en modo cop', { usd: 100, mode: 'cop', cop: -1, trm: 4000 }],
+    ['cop NaN en modo cop', { usd: 100, mode: 'cop', cop: NaN, trm: 4000 }],
+    ['trm en 0 en modo trm', { usd: 100, mode: 'trm', cop: 1000, trm: 0 }],
+    ['trm negativa en modo trm', { usd: 100, mode: 'trm', cop: 1000, trm: -4000 }],
+    ['trm Infinity en modo trm', { usd: 100, mode: 'trm', cop: 1000, trm: Infinity }],
+  ])('%s da {0, 0}', (_, input) => {
+    expect(resolveContributionExchange(input)).toEqual(none);
+  });
+
+  it('el campo del otro modo no se usa', () => {
+    expect(resolveContributionExchange({ usd: 100, mode: 'cop', cop: 400000, trm: 0 }).exchangeRate).toBe(4000);
+    expect(resolveContributionExchange({ usd: 100, mode: 'trm', cop: 0, trm: 4000 }).amountCOP).toBe(400000);
   });
 });

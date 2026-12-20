@@ -10,6 +10,7 @@ const python = existsSync(venvPython) ? venvPython : 'python';
 export default defineConfig({
   testDir: 'e2e',
   testMatch: '*.e2e.ts',
+  workers: 1,
   use: { baseURL: `http://127.0.0.1:${port}`, locale: 'es-CO', timezoneId: 'America/Bogota' },
   webServer: {
     command: `npm run build && ${python} -m uvicorn app.main:app --app-dir backend --port ${port}`,

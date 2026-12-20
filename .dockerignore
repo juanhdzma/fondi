@@ -8,3 +8,14 @@ backend/**/__pycache__
 backend/.pytest_cache
 backend/tests
 *.db
+.env
+.env.*
+!.env.example
+e2e
+docs
+test-results
+playwright-report
+*.md
+brag-output
+.codegraph
+.DS_Store

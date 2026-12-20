@@ -1,0 +1,44 @@
+.person-chips { margin-bottom: 12px; display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+.person-chips::-webkit-scrollbar { display: none; }
+.person-chip { min-height: 44px; padding: 6px 14px; display: inline-flex; flex: 0 0 auto; align-items: center; gap: 7px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--text); font-size: 13px; font-weight: 640; white-space: nowrap; cursor: pointer; transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease; }
+.person-chip.active { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.person-chip.inactive { color: var(--muted); }
+.person-chip small { color: inherit; font-size: 12px; font-weight: 560; opacity: 0.8; }
+.chip-dot { background: var(--c); width: 9px; height: 9px; border-radius: 50%; }
+.mov-filters { margin-bottom: 18px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.mov-search { min-width: 220px; min-height: 42px; padding: 0 12px; display: flex; flex: 1; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--field); color: var(--muted); }
+.mov-search:focus-within { border-color: var(--focus); }
+.mov-search svg { width: 17px; height: 17px; flex: 0 0 auto; }
+.mov-search input { width: 100%; min-width: 0; min-height: 40px; border: 0; outline: 0; background: transparent; color: var(--text); font-size: 14px; }
+.mov-filters .mov-type { width: auto; }
+.mov-type .segmented-btn { min-height: 44px; padding: 6px 14px; }
+.select-menu, .select-menu .option-menu-trigger { min-width: 200px; }
+.select-menu .option-menu-trigger { min-height: 42px; }
+.person-panel { margin-bottom: 18px; display: grid; gap: 20px; container-type: inline-size; }
+.person-notice { padding: 11px 14px; border-radius: 12px; background: var(--soft); color: var(--muted); font-size: 13px; }
+.person-notice b { color: var(--text); font-weight: 680; }
+.person-top { display: grid; gap: 12px; }
+.person-head { display: flex; align-items: center; gap: 12px; }
+.person-head > div { min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; }
+.person-head h2 { display: flex; align-items: center; gap: 8px; font-size: 18px; font-weight: 720; letter-spacing: -0.01em; }
+.person-head > div > span { color: var(--muted); font-size: 13px; }
+.person-ring { position: relative; width: 40px; height: 40px; display: grid; place-items: center; flex: 0 0 auto; }
+.person-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.person-ring circle { fill: none; stroke-width: 4; stroke-linecap: round; }
+.person-ring .person-ring-track { stroke: var(--surface-2); }
+.person-ring .person-ring-arc { stroke: var(--c); }
+.person-ring .p-avatar { width: 28px; height: 28px; border-radius: 50%; font-size: 12px; }
+.person-status { padding: 2px 8px; border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: 12px; font-weight: 700; }
+.person-status.on { background: var(--pos-soft); color: var(--pos); }
+.person-figs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; }
+.person-figs section { min-width: 0; padding: 14px 16px; display: grid; align-content: start; gap: 2px; border-radius: 12px; background: var(--surface-2); font-variant-numeric: tabular-nums; }
+.person-figs h3 { color: var(--muted); font-size: 12px; font-weight: 620; }
+.person-figs b { font-size: 24px; font-weight: 740; letter-spacing: -0.03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.person-figs dl { margin-top: 10px; display: grid; }
+.person-figs dl div { padding: 6px 0; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; }
+.person-figs dl div + div { padding-bottom: 0; border-top: 1px solid var(--line); }
+.person-figs dt { color: var(--muted); font-size: 13px; }
+.person-figs dd { font-size: 13px; font-weight: 700; white-space: nowrap; }
+.person-figs .pos { color: var(--pos); }
+.person-figs .neg { color: var(--neg); }
+.person-figs .neg { color: var(--neg); }

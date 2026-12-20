@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COP, compact, fmt, fmt0 } from './format.js';
+import { COP, compact, fmt, fmt0, fmtN, fmtN0, fmtQuota, fmtSigned, fmtSignedPct, fmtQuotaUsd, signStr } from './format.js';
 
 describe('money formatting', () => {
   it('prefixes USD amounts with US$', () => {
@@ -15,5 +15,53 @@ describe('money formatting', () => {
     expect(compact(12450)).toBe('12,5k');
     expect(compact(950)).toBe('950');
     expect(compact(5034871)).toBe('5,0M');
+  });
+});
+
+describe('signed formatting', () => {
+  it('prefixes the sign and formats the absolute value', () => {
+    expect(fmtSigned(1234.5, fmt)).toBe('+US$ 1.234,50');
+    expect(fmtSigned(-1234.5, fmt)).toBe('−US$ 1.234,50');
+    expect(fmtSigned(-48230000, COP)).toBe('−$ 48.230.000');
+  });
+
+  it('treats zero as positive', () => {
+    expect(fmtSigned(0, fmt)).toBe('+US$ 0,00');
+    expect(fmtSignedPct(0)).toBe('+0,00%');
+  });
+
+  it('treats null as zero instead of printing NaN', () => {
+    expect(fmtSigned(null, fmt)).toBe('+US$ 0,00');
+    expect(fmtSignedPct(null)).toBe('+0,00%');
+  });
+
+  it('formats signed percentages', () => {
+    expect(fmtSignedPct(3.456)).toBe('+3,46%');
+    expect(fmtSignedPct(-12.5)).toBe('−12,50%');
+  });
+
+  it('formats the share price with four decimals', () => {
+    expect(fmtQuotaUsd(1.16258)).toBe('US$ 1,1626');
+  });
+});
+
+describe('plain numbers', () => {
+  it('fmtN and fmtN0 turn null and undefined into 0', () => {
+    expect(fmtN(null)).toBe('0,00');
+    expect(fmtN(undefined)).toBe('0,00');
+    expect(fmtN0(null)).toBe('0');
+    expect(fmtN(1234.5)).toBe('1.234,50');
+    expect(fmtN0('1234.6')).toBe('1.235');
+  });
+
+  it('fmtQuota always shows four decimals', () => {
+    expect(fmtQuota(1.16258)).toBe('1,1626');
+    expect(fmtQuota(2)).toBe('2,0000');
+  });
+
+  it('signStr treats zero as positive and uses the true minus sign', () => {
+    expect(signStr(0)).toBe('+');
+    expect(signStr(0.0001)).toBe('+');
+    expect(signStr(-0.0001)).toBe('−');
   });
 });

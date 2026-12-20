@@ -1,6 +1,6 @@
 # Deployment
 
-Fondi ships as one image, `ghcr.io/juanhdzma/fondi:latest`, published by `.github/workflows/docker.yml` on every push to `main` that passes both test suites. The image is public, so pulling it needs no login. One `uvicorn` process serves the frontend and the API on port 8000; the SQLite database lives in `/data`.
+Fondi ships as one image, `ghcr.io/juanhdzma/fondi:latest`, published by `.github/workflows/docker.yml` on a push to `main` that touches app files and passes the whole pipeline (see [CI](#ci)). The image is public, so pulling it needs no login. One `uvicorn` process serves the frontend and the API on port 8000; the SQLite database lives in `/data`.
 
 ## Portainer stack behind a reverse proxy
 
@@ -31,6 +31,14 @@ volumes:
 - `TRUST_PROXY=1` makes the login rate limit count real clients from the last address in `X-Forwarded-For`, the one the proxy appends. Without it, every request carries the proxy's IP and one wrong password locks out everyone. Never set it when the port is exposed directly: the header is then client-supplied and anyone can skip the limit.
 - `name: fondi_db` pins the volume name. Without it Compose prefixes the stack name (`fondi_fondi-db`), so renaming the stack creates a new, empty volume: the app comes up healthy showing a fund of zero while the history sits in the old volume. The plain `docker run -v fondi-db:/data` from the README uses a different volume than this stack; pick one.
 
+## Exposure
+
+Fondi is built for a trusted network.
+
+- Port 8080 from `docker-compose.yml` is plain HTTP and is meant for a LAN only. The admin password travels in the `X-Admin-Key` header on every write, so on any other network it is readable.
+- Any other use needs a reverse proxy with TLS in front, and the stack above (no published port, `TRUST_PROXY=1`) is the way to run it.
+- `GET /api/all` and `GET /api/export` are public by design: anyone who can reach the URL reads every contribution and each person's shares. Whoever publishes the app must add authentication in the proxy (basic auth, SSO, or a VPN such as Tailscale); the app's own password only protects writes.
+
 ## Local build with Compose
 
 `docker-compose.yml` at the repo root builds the image locally instead of pulling it and publishes it on port 8080:
@@ -40,7 +48,7 @@ cp .env.example .env    # set ADMIN_PASSWORD
 docker compose up -d --build
 ```
 
-The container listens on all interfaces, so other devices on the same network can open `http://<machine-ip>:8080`.
+The container listens on all interfaces, so other devices on the same network can open `http://<machine-ip>:8080`. See [Exposure](#exposure) before using that beyond a trusted LAN.
 
 ## Upgrading
 
@@ -54,10 +62,12 @@ docker run --rm -v fondi_db:/data alpine chown -R 10001:10001 /data
 
 ## Backups and restore
 
-The database is the only copy of the fund's history. Two kinds of snapshots land next to it in `/data` as `fondi.db.<timestamp>.bak` (last 5 kept):
+The database is the only copy of the fund's history. Two kinds of snapshots land next to it in `/data`, each keeping its own last 5:
 
-- one right before every `.xlsx` import;
-- one every `BACKUP_INTERVAL_H` hours (default 24, `0` disables it).
+- `fondi.db.<timestamp>.preimport.bak`: one right before every `.xlsx` import.
+- `fondi.db.<timestamp>.auto.bak`: one every `BACKUP_INTERVAL_H` hours (default 24, `0` disables it).
+
+They are written atomically (a `.tmp` file renamed once complete; leftovers are cleaned at startup) with mode `0600`. The first automatic snapshot waits for whatever remains of the interval since the newest `.auto.bak` (by file mtime), but never less than 60 seconds after startup, so frequent restarts don't postpone it forever and short runs don't write one. Snapshots from before the split (`fondi.db.<timestamp>.bak`) count as pre-import ones.
 
 Both live on the same volume, so they cover corruption and bad writes, not losing the volume. For that, pull the export off the box on a schedule:
 
@@ -65,7 +75,14 @@ Both live on the same volume, so they cover corruption and bad writes, not losin
 curl -sf http://<host>:8080/api/export -o "fondi-$(date +%F).xlsx"
 ```
 
-That file is a full restore: Admin → Restaurar desde archivo replaces all three tables with its contents. To roll back to a `.bak` instead, stop the container, copy the snapshot over `fondi.db` inside the volume and start it again.
+That file is a full restore: Admin → Restaurar desde archivo replaces all three tables with its contents. Text cells are stored as text, so a name starting with `=` is never executed as a formula when the file is opened in Excel. To roll back to a `.bak` instead:
+
+1. Stop the container. The database runs in WAL mode, so `fondi.db-wal` and `fondi.db-shm` may sit next to it.
+2. Delete `fondi.db-wal` and `fondi.db-shm`. A leftover `-wal` would be replayed on top of the restored snapshot and mix the two states.
+3. Copy the snapshot over `fondi.db` inside the volume.
+4. Start the container.
+
+Import limits: the upload may be up to 5 MB (`413` above that) and 20 MB once decompressed; any other POST body is capped at that 5 MB plus a 64 KB margin. Each sheet is read in read-only mode and may have at most 100,000 rows and 30 columns. A file over a limit, a sheet with missing required columns, or a row with an invalid value aborts the import with `400` and a Spanish message naming the sheet and row, before the database is touched. The response of a successful import is `{ok, message, invalida}`; the counts are only inside `message`.
 
 ## Separate frontend and API
 
@@ -80,16 +97,43 @@ Then serve the built `dist/` from the reverse proxy or any static host. The secu
 
 ## Configuration
 
-All variables are optional; the defaults run. `.env.example` has the same list.
+All variables are optional; the defaults run. This is the only full list: `.env.example` has the deploy-time subset, and the README and `CLAUDE.md` link here.
 
 | Variable | Default | What it does |
 |---|---|---|
-| `ADMIN_PASSWORD` | `admin` | Admin panel password. Set your own; the default exists so a missing variable never makes the app unusable. |
-| `TRUST_PROXY` | off | Read `X-Forwarded-For` for the login rate limit. Only behind a reverse proxy. |
+| `ADMIN_PASSWORD` | `admin` | Admin panel password. Set your own; the default exists so a missing variable never makes the app unusable. The backend logs a warning at startup while it is `admin` or `change-me`. |
+| `TRUST_PROXY` | off | Read the last `X-Forwarded-For` address for the login rate limit (`1`, `true` or `yes`). Only behind a reverse proxy. |
 | `BACKUP_INTERVAL_H` | `24` | Hours between automatic DB snapshots. `0` disables them. |
 | `LOG_LEVEL` | `INFO` | Backend log level. |
-| `ALLOWED_ORIGINS` | `*` | Comma-separated CORS origins. Only needed when the frontend runs on another origin (`npm run dev`, or a split deploy). The compose file sets it empty. |
-| `SERVE_STATIC` | `1` | `0` stops the backend from serving the frontend. |
+| `APP_VERSION` | `dev` | Free-form label written in the startup log line (`version=...`). Neither the `Dockerfile` nor the CI workflow sets it, and `docker-compose.yml` doesn't forward it, so the log says `version=dev` unless you add it to the container's environment yourself. |
+| `ALLOWED_ORIGINS` | empty (same origin only) | Comma-separated CORS origins. Only needed when the frontend runs on another origin (`npm run dev`, or a split deploy). The compose file sets it empty. |
+| `SERVE_STATIC` | `1` | `0`, `false` or `no` stops the backend from serving the frontend. |
 | `VITE_API_BASE_URL` | same origin | Build-time API URL for a separately hosted frontend. |
 | `DB_PATH` | `/data/fondi.db` | SQLite file. Must be on the mounted volume, or the history dies with the container. |
-| `STATIC_DIR` | `../static` | Where the built frontend lives inside the image. |
+| `STATIC_DIR` | `../static` relative to `app/` | Where the built frontend lives inside the image. |
+
+The login rate limit is 10 failures per 5 minutes per client; IPv6 clients are counted per `/64`, and a correct key does not reset the count. These two numbers are constants in `backend/app/config.py`, not variables.
+
+## CI
+
+`.github/workflows/docker.yml` runs on pushes to `main` and on pull requests, but only when a file under `index.html`, `src/`, `public/`, `e2e/`, `backend/`, `package*.json`, `vite.config.ts`, `playwright.config.ts`, `tsconfig.json`, `Dockerfile`, `.dockerignore` or the workflow itself changes. A docs-only or `docker-compose.yml`-only push runs nothing and publishes nothing. A manual dispatch ignores that filter.
+
+- **`test`**: installs the backend from `requirements-dev.lock` with `--require-hashes`, runs `pytest` and `pip-audit` on `requirements.lock`; then `npm ci`, `npm audit --omit=dev --audit-level=high`, `vitest`, `npm run typecheck` and the Playwright e2e.
+- **`build`** (needs `test`): builds the image and smoke-tests it (`/api/health` answers and the process runs as uid `10001`). `/api/health` only answers `{"ok": true}`: it doesn't open the database, so neither this smoke test nor the container healthcheck notices a volume that became unreadable after startup. A pull request stops there. Only a run on `main` that is not a pull request (a push, or a manual dispatch) logs in to GHCR and publishes `:latest` and `:<commit sha>`.
+- A new run cancels the previous one only for pull requests; runs on `main` always finish.
+
+## Dependency locks and base images
+
+The image installs from `backend/requirements.lock`, with hashes, so a build is reproducible. After changing `backend/requirements.txt` or `backend/requirements-dev.txt`, regenerate with [uv](https://docs.astral.sh/uv/):
+
+```bash
+uv pip compile backend/requirements.txt --generate-hashes --python-version 3.13 -o backend/requirements.lock
+uv pip compile backend/requirements-dev.txt --generate-hashes --python-version 3.13 -o backend/requirements-dev.lock
+```
+
+The two base images in the `Dockerfile` are pinned by digest and nothing updates them automatically (no Dependabot). To refresh one, read the digest of the tag and replace the `@sha256:...` part:
+
+```bash
+docker buildx imagetools inspect node:24-alpine --format '{{.Manifest.Digest}}'
+docker buildx imagetools inspect python:3.13-slim --format '{{.Manifest.Digest}}'
+```

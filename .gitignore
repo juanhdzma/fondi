@@ -9,3 +9,8 @@ __pycache__/
 brag-output/
 test-results/
 playwright-report/
+.env
+.env.*
+!.env.example
+*.xlsx
+*.log

@@ -1,0 +1,73 @@
+import { useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { S } from '../../state/state.js';
+import { quickTransition, revealWithExit } from '../../theme/motion';
+import { PageHeading } from '../common/PageHeading';
+import { AdminLock } from './AdminLock';
+import { ConfirmDialog } from './ConfirmDialog';
+import { FundForm } from './FundForm';
+import { ImportPanel } from './ImportPanel';
+import { MovementForm } from './MovementForm';
+import { ParticipantsPanel } from './ParticipantsPanel';
+import { TaskButton } from './TaskButton';
+import { useAdminActions } from './useAdminActions';
+import { useFundForm } from './useFundForm';
+import { useImport } from './useImport';
+import { useMovementForm } from './useMovementForm';
+import { useParticipants } from './useParticipants';
+
+type Props = { onRefresh: () => Promise<void> };
+
+export function Admin({ onRefresh }: Props) {
+  const actions = useAdminActions(onRefresh);
+  const [adminKey, setAdminKey] = useState('');
+  const [task, setTask] = useState<'fund' | 'movement'>('fund');
+  const movement = useMovementForm(actions, adminKey);
+  const fund = useFundForm(actions, adminKey);
+  const participants = useParticipants(actions, adminKey);
+  const importer = useImport(actions, adminKey);
+  const { busy, statuses } = actions;
+
+  if (!adminKey) return <AdminLock actions={actions} onUnlock={setAdminKey} />;
+
+  return (
+    <>
+      <PageHeading title="Administración">
+        <div className="admin-actions" role="group" aria-label="Tarea administrativa">
+          <TaskButton selected={task === 'movement'} onSelect={() => setTask('movement')} icon="plus" label="Movimiento" />
+          <TaskButton selected={task === 'fund'} onSelect={() => setTask('fund')} icon="trend" label="Actualizar valor" />
+        </div>
+      </PageHeading>
+      <div className="admin-content">
+        <AnimatePresence initial={false}>
+          {S.avisos.map(aviso => (
+            <motion.div key={aviso.codigo} className="admin-check" role="alert" {...revealWithExit(quickTransition)}>{aviso.mensaje}</motion.div>
+          ))}
+        </AnimatePresence>
+
+        {task === 'movement'
+          ? <MovementForm form={movement} status={statuses.movement} busy={busy === 'movement'} />
+          : <FundForm form={fund} status={statuses.fund} busy={busy === 'fund'} />}
+        <ParticipantsPanel state={participants} status={statuses.participants} busy={busy === 'participants'} />
+        <ImportPanel state={importer} status={statuses.import} busy={busy === 'import'} />
+      </div>
+
+      <ConfirmDialog
+        open={Boolean(participants.removeName)}
+        onOpenChange={open => { if (!open) participants.setRemoveName(''); }}
+        title={`Quitar a ${participants.removeName}`}
+        description="La persona deja de estar disponible para nuevos movimientos, pero su historial y sus cuotas se mantienen."
+        action="Quitar"
+        onConfirm={() => void participants.remove()}
+      />
+      <ConfirmDialog
+        open={importer.confirming}
+        onOpenChange={importer.setConfirming}
+        title="Reemplazar todos los datos"
+        description="La importación reemplaza las tres tablas completas por el contenido del archivo. El backend creará un backup antes de continuar."
+        action="Importar archivo"
+        onConfirm={() => void importer.run()}
+      />
+    </>
+  );
+}

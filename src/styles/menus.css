@@ -1,0 +1,63 @@
+.option-menu { min-width: 240px; }
+.option-menu-trigger {
+  width: 100%;
+  min-width: 240px;
+  min-height: 44px;
+  padding: 8px 11px 8px 13px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  outline: 0;
+  background: var(--field);
+  color: var(--text);
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+.option-menu-trigger:disabled { opacity: 0.55; cursor: not-allowed; }
+.option-menu-trigger svg { width: 18px; height: 18px; color: var(--muted); }
+.option-menu-trigger:focus-visible { border-color: var(--focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 14%, transparent); }
+.option-menu-list {
+  z-index: 120;
+  max-height: min(320px, calc(100vh - 24px));
+  margin: 0;
+  padding: 6px;
+  overflow-y: auto;
+  inset: auto;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--menu);
+  color: var(--text);
+  box-shadow: var(--shadow-pop);
+  opacity: 0;
+  transform: translateY(-4px) scale(0.98);
+  transform-origin: top;
+  transition: opacity 160ms var(--ease-out), transform 160ms var(--ease-out);
+}
+.option-menu-list:popover-open { opacity: 1; transform: translateY(0) scale(1); }
+@starting-style { .option-menu-list:popover-open { opacity: 0; transform: translateY(-4px) scale(0.98); } }
+.option-menu-list::backdrop { background: transparent; }
+.option-menu-list button {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+.option-menu-list button[aria-checked="true"] { background: var(--soft); color: var(--accent); font-weight: 680; }
+.option-menu-list button > span:first-child { min-width: 0; flex: 1; display: flex; align-items: center; gap: 7px; }
+.option-menu-list button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.option-menu-list svg { width: 18px; height: 18px; flex: 0 0 auto; }

@@ -1,0 +1,43 @@
+import { describe, expect, it } from 'vitest';
+import { alignedRanges, fitBarThickness } from './bar-layout';
+
+describe('alignedRanges', () => {
+  const zeroAt = ({ min, max }: { min: number; max: number }) => -min / (max - min);
+
+  it('puts zero at the same height on both axes and fits every value', () => {
+    const [usd, cop] = alignedRanges([[100, -50, 20], [400_000, -100_000, 900_000]]);
+    expect(zeroAt(usd)).toBeCloseTo(zeroAt(cop));
+    expect(usd.min).toBeLessThanOrEqual(-50);
+    expect(usd.max).toBeGreaterThanOrEqual(100);
+    expect(cop.min).toBeLessThanOrEqual(-100_000);
+    expect(cop.max).toBeGreaterThanOrEqual(900_000);
+  });
+
+  it('starts at zero when nothing is negative', () => {
+    for (const range of alignedRanges([[0, 10], [0, 40_000]])) expect(range.min).toBeCloseTo(0, 10);
+  });
+
+  it('keeps zero aligned and values inside when everything is negative', () => {
+    const [usd, cop] = alignedRanges([[-10, -20], [-5000]]);
+    expect(zeroAt(usd)).toBeCloseTo(zeroAt(cop));
+    expect(usd.min).toBeLessThanOrEqual(-20);
+    expect(cop.min).toBeLessThanOrEqual(-5000);
+    expect(usd.max).toBeGreaterThan(0);
+  });
+
+  it.each([[[[], []]], [[[0, 0], [0]]]])('returns a finite non-empty range for %j', series => {
+    for (const range of alignedRanges(series)) {
+      expect(Number.isFinite(range.min) && Number.isFinite(range.max)).toBe(true);
+      expect(range.max).toBeGreaterThan(range.min);
+      expect(range.min).toBeCloseTo(0, 10);
+    }
+  });
+});
+
+describe('fitBarThickness', () => {
+  it('shrinks bars to fit narrow charts and caps them on wide ones', () => {
+    expect(fitBarThickness(1000, 4, 2, 34)).toBe(34);
+    expect(fitBarThickness(320, 12, 2, 34)).toBe(9);
+    expect(fitBarThickness(100, 50, 2, 34)).toBe(4);
+  });
+});

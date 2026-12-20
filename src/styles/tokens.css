@@ -1,0 +1,72 @@
+:root {
+  color-scheme: dark;
+  font: 100%/1.5 "Geist Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  font-optical-sizing: auto;
+  --bg: #0e1316;
+  --surface: #1a2227;
+  --surface-2: #232d33;
+  --surface-3: #2e3a41;
+  --field: #11181c;
+  --menu: #1f282e;
+  --line: rgba(255, 255, 255, 0.08);
+  --text: #e7eef0;
+  --muted: #93a1a8;
+  --accent: #8fd0e0;
+  --on-accent: #0e1316;
+  --soft: rgba(143, 208, 224, 0.1);
+  --pos: #4ad295;
+  --neg: #ff7b72;
+  --pos-soft: rgba(74, 210, 149, 0.14);
+  --neg-soft: rgba(255, 123, 114, 0.14);
+  --warn: #f0b64a;
+  --btn: #1d8458;
+  --on-btn: #fff;
+  --knob: #fff;
+  --scrim: rgba(0, 0, 0, 0.45);
+  --shadow-knob: 0 1px 3px rgba(0, 0, 0, 0.3);
+  --nav: #12181c;
+  --track: rgba(147, 161, 168, 0.28);
+  --on-pastel: #15181a;
+  --on-neg: #1b0806;
+  --radius: 16px;
+  --radius-sm: 12px;
+  --focus: #4da3ff;
+  --shadow-pop: 0 18px 48px rgba(0, 0, 0, 0.45);
+  --shadow-control: 0 1px 3px rgba(0, 0, 0, 0.3);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f3f5f6;
+  --surface: #ffffff;
+  --surface-2: #e7ecee;
+  --surface-3: #ffffff;
+  --field: #ffffff;
+  --menu: #ffffff;
+  --line: rgba(14, 40, 50, 0.11);
+  --text: #0e1c22;
+  --muted: #56656b;
+  --accent: #0c4a5e;
+  --on-accent: #ffffff;
+  --soft: rgba(12, 74, 94, 0.07);
+  --pos: #137a47;
+  --neg: #b3261e;
+  --pos-soft: #dbefe3;
+  --neg-soft: #f9e1de;
+  --warn: #7a5200;
+  --btn: #137a47;
+  --on-neg: #ffffff;
+  --nav: #ffffff;
+  --track: rgba(86, 101, 107, 0.22);
+  --focus: #0a84ff;
+  --shadow-pop: 0 18px 48px rgba(12, 36, 59, 0.18);
+  --shadow-control: 0 1px 3px rgba(23, 48, 43, 0.16);
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+
+:root[data-theme="light"] :is(.card, .chart-card, .participants-card, .total-tile, .admin-lock) {
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-card);
+}

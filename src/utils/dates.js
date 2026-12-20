@@ -22,17 +22,19 @@ export function normDate(s) {
   return s;
 }
 
-export function fmtDate(s) {
-  if (!s) return '—';
-  const norm = normDate(s);
-  const [datePart, timePart] = norm.split('T');
-  const d = new Date(datePart + 'T12:00:00');
-  if (isNaN(d)) return s;
-  const dateStr = d.toLocaleDateString('es-CO', { day: '2-digit', month: '2-digit', year: 'numeric' });
-  return timePart ? `${dateStr} ${timePart.slice(0, 5)}` : dateStr;
+const MESES_CORTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+
+const MONTH_SHORT = new Intl.DateTimeFormat('es-CO', { month: 'short' });
+
+export function sortByDate(rows) {
+  return [...rows].sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
 }
 
-const MESES_CORTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+export function monthYearParts(monthKey) {
+  const date = new Date(`${monthKey}-01T12:00:00`);
+  const month = MONTH_SHORT.format(date).replace('.', '');
+  return [month.charAt(0).toUpperCase() + month.slice(1), String(date.getFullYear())];
+}
 
 export function fmtDateShort(s) {
   if (!s) return '—';

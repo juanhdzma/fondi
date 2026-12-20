@@ -1,5 +1,8 @@
-import { describe, expect, it } from 'vitest';
-import { calcularCuotas, excedeSaldo, participacion } from './cuotas.js';
+import { afterEach, describe, expect, it } from 'vitest';
+import { DEFAULT_META, S } from '../state/state.js';
+import { calcularCuotas, excedeSaldo, participacion, shareTolerance } from './cuotas.js';
+
+afterEach(() => { S.meta = { ...DEFAULT_META }; });
 
 describe('calcularCuotas', () => {
   it('primer aporte: cuota inicial de $1', () => {
@@ -85,6 +88,55 @@ describe('calcularCuotas con retiro total', () => {
   });
 });
 
+describe('calcularCuotas en los límites de la tolerancia', () => {
+  it('retiro total que deja 5e-7 cuotas las trata como fondo vacío', () => {
+    const r = calcularCuotas({ tipo: 'retiro', monto: 100, valorFondo: 0, cuotasActuales: 100.0000005, cuotasRetiroTotal: 100 });
+    expect(r.cuotasNuevas).toBe(0);
+    expect(r.precioDespues).toBe(1);
+  });
+
+  it('retiro total que deja más que la tolerancia conserva el resto', () => {
+    const r = calcularCuotas({ tipo: 'retiro', monto: 100, valorFondo: 50, cuotasActuales: 100.00002, cuotasRetiroTotal: 100 });
+    expect(r.cuotasNuevas).toBeCloseTo(0.00002, 10);
+  });
+
+  it('un resto exactamente igual a la tolerancia no cuenta como cuotas', () => {
+    S.meta = { ...S.meta, tolerancia_cuotas: 1 };
+    expect(calcularCuotas({ tipo: 'retiro', monto: 10, valorFondo: 5, cuotasActuales: 11, cuotasRetiroTotal: 10 }).cuotasNuevas).toBe(0);
+    expect(calcularCuotas({ tipo: 'retiro', monto: 10, valorFondo: 5, cuotasActuales: 12, cuotasRetiroTotal: 10 }).cuotasNuevas).toBe(2);
+  });
+
+  it('cuotas actuales exactamente en la tolerancia usan el precio base', () => {
+    S.meta = { ...S.meta, tolerancia_cuotas: 1 };
+    expect(calcularCuotas({ tipo: 'aporte', monto: 500, valorFondo: 3000, cuotasActuales: 1 }).precioAntes).toBe(1);
+    expect(calcularCuotas({ tipo: 'aporte', monto: 500, valorFondo: 3000, cuotasActuales: 2 }).precioAntes).toBe(1250);
+  });
+
+  it('retiro total con 0 cuotas de la persona no divide por cero', () => {
+    const r = calcularCuotas({ tipo: 'retiro', monto: 100, valorFondo: 500, cuotasActuales: 100, cuotasRetiroTotal: 0 });
+    expect(r.precioAntes).toBe(0);
+    expect(Number.isNaN(r.cuotas)).toBe(false);
+    expect(Object.is(r.cuotas, -0) || r.cuotas === 0).toBe(true);
+  });
+
+  it('retiro total con monto negativo da lo mismo que con monto positivo', () => {
+    const args = { tipo: 'retiro', valorFondo: 500, cuotasActuales: 1500, cuotasRetiroTotal: 1000 };
+    const negativo = calcularCuotas({ ...args, monto: -1150 });
+    expect(negativo).toEqual(calcularCuotas({ ...args, monto: 1150 }));
+    expect(negativo.precioAntes).toBeCloseTo(1.15, 10);
+  });
+});
+
+describe('shareTolerance', () => {
+  it('lee la tolerancia de S.meta y la aplican los cálculos', () => {
+    expect(shareTolerance()).toBe(1e-6);
+    S.meta = { ...S.meta, tolerancia_cuotas: 1 };
+    expect(shareTolerance()).toBe(1);
+    expect(calcularCuotas({ tipo: 'aporte', monto: 500, valorFondo: 1500, cuotasActuales: 0.5 }).precioAntes).toBe(1);
+    expect(excedeSaldo({ cuotas: -10.5, cuotasDisponibles: 10 })).toBe(false);
+  });
+});
+
 describe('excedeSaldo', () => {
   it('un aporte nunca excede', () => {
     expect(excedeSaldo({ cuotas: 500, cuotasDisponibles: 0 })).toBe(false);
@@ -100,8 +152,19 @@ describe('excedeSaldo', () => {
   });
 
   it('retiro total pasa aunque el redondeo deje un residuo mínimo', () => {
-    const r = calcularCuotas({ tipo: 'retiro', monto: 1200, valorFondo: 0, cuotasActuales: 1000 });
-    expect(excedeSaldo({ cuotas: r.cuotas, cuotasDisponibles: 1000 })).toBe(false);
+    expect(excedeSaldo({ cuotas: -1000.0000004, cuotasDisponibles: 1000 })).toBe(false);
+    expect(excedeSaldo({ cuotas: -500.0000005, cuotasDisponibles: 500 })).toBe(false);
+  });
+
+  it('un excedente por encima de la tolerancia sí se rechaza', () => {
+    expect(excedeSaldo({ cuotas: -500.00002, cuotasDisponibles: 500 })).toBe(true);
+    expect(excedeSaldo({ cuotas: -1000.000002, cuotasDisponibles: 1000 })).toBe(true);
+  });
+
+  it('en el límite exacto de la tolerancia todavía pasa', () => {
+    S.meta = { ...S.meta, tolerancia_cuotas: 1 };
+    expect(excedeSaldo({ cuotas: -11, cuotasDisponibles: 10 })).toBe(false);
+    expect(excedeSaldo({ cuotas: -11.5, cuotasDisponibles: 10 })).toBe(true);
   });
 });
 
@@ -114,6 +177,10 @@ describe('participacion', () => {
 
   it('un retiro total deja a la persona en 0%', () => {
     expect(participacion({ cuotasPersona: 200, cuotasTotal: 1000, cuotasMovimiento: -200 }).despues).toBe(0);
+  });
+
+  it('una persona con cuotas negativas cuenta como 0% y no resta del total', () => {
+    expect(participacion({ cuotasPersona: -50, cuotasTotal: 1000, cuotasMovimiento: 0 }).antes).toBe(0);
   });
 
   it('sin cuotas en circulación no divide por cero', () => {

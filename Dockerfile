@@ -1,4 +1,4 @@
-FROM node:24-alpine AS build
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS build
 WORKDIR /app
 ARG VITE_API_BASE_URL
 ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
@@ -7,17 +7,20 @@ RUN npm ci
 COPY . .
 RUN npm run build
 
-FROM python:3.13-slim
+FROM python:3.13-slim@sha256:608ead88b4be5e5f73e861b3fc7cc07076c9565a907051140a252e4d7be36534
 WORKDIR /app
-COPY backend/requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# Regenerate: uv pip compile backend/requirements.txt --generate-hashes --python-version 3.13 -o backend/requirements.lock
+COPY backend/requirements.lock .
+RUN pip install --no-cache-dir --require-hashes -r requirements.lock
 COPY backend/app ./app
 COPY --from=build /app/dist ./static
-ENV DB_PATH=/data/fondi.db
-# /data se crea y se le da dueño ANTES del VOLUME: así un volumen nuevo hereda ese dueño y
-# el proceso no necesita root. Un volumen que ya existía de una imagen anterior sigue siendo
-# de root y hay que corregirlo una vez a mano (ver README).
-RUN useradd --uid 10001 --create-home fondi && mkdir -p /data && chown fondi:fondi /data
+ENV DB_PATH=/data/fondi.db \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+# /data is created and chowned BEFORE VOLUME so a new volume inherits that owner and the
+# process doesn't need root. A volume left by an older image stays root-owned and needs a
+# one-time chown (see docs/DEPLOYMENT.md, Upgrading).
+RUN useradd --uid 10001 fondi && mkdir -p /data && chown fondi:fondi /data
 VOLUME /data
 USER fondi
 EXPOSE 8000

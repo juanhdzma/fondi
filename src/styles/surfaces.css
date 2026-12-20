@@ -1,0 +1,48 @@
+.card,
+.chart-card,
+.participants-card,
+.total-tile,
+.admin-lock {
+  background: var(--surface);
+}
+
+.card { padding: 24px; border-radius: var(--radius); }
+
+.chart-card {
+  min-width: 0;
+  padding: 18px 18px 15px;
+  border-radius: var(--radius);
+}
+.chart-wrap { position: relative; height: 326px; }
+.chart-title { font-size: 15px; font-weight: 690; letter-spacing: -0.01em; }
+.tipo-toggle,
+.segmented {
+  padding: 3px;
+  display: flex;
+  background: var(--surface-2);
+  border-radius: 11px;
+}
+.range-pill,
+.tipo-btn,
+.segmented-btn {
+  position: relative;
+  isolation: isolate;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font-weight: 620;
+  white-space: nowrap;
+  transition: color 160ms ease, background-color 160ms ease, box-shadow 160ms ease, transform 120ms var(--ease-out);
+}
+.range-pill.active,
+.tipo-btn.sel,
+.segmented-btn.sel { color: var(--text); }
+.control-selection { position: absolute; inset: 0; z-index: 0; border-radius: inherit; background: var(--surface-3); box-shadow: var(--shadow-control); }
+.control-label { position: relative; z-index: 1; }
+.range-pill:active,
+.tipo-btn:active,
+.segmented-btn:active { transform: scale(0.97); }
+.range-pill.active,
+.tipo-btn.sel { transform: scale(1); }
+

@@ -14,6 +14,7 @@ on:
       - e2e/**
       - tsconfig.json
       - Dockerfile
+      - .dockerignore
       - backend/**
       - .github/workflows/docker.yml
   pull_request:
@@ -28,9 +29,17 @@ on:
       - e2e/**
       - tsconfig.json
       - Dockerfile
+      - .dockerignore
       - backend/**
       - .github/workflows/docker.yml
   workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   IMAGE: ghcr.io/${{ github.repository_owner }}/fondi
@@ -44,16 +53,19 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.13'
-      - run: pip install -r backend/requirements-dev.txt
+          cache: pip
+          cache-dependency-path: backend/requirements*.lock
+      - run: pip install --require-hashes -r backend/requirements-dev.lock
       - run: python -m pytest -q
         working-directory: backend
-      - run: pip-audit -r backend/requirements.txt
+      - run: pip-audit -r backend/requirements.lock
 
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
           cache: npm
       - run: npm ci
+      - run: npm audit --omit=dev --audit-level=high
       - run: npm test
       - run: npm run typecheck
       - run: npx playwright install --with-deps chromium
@@ -61,25 +73,51 @@ jobs:
 
   build:
     needs: test
-    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
+    env:
+      PUBLISH: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
 
     steps:
       - uses: actions/checkout@v7
 
-      - uses: docker/login-action@v4
+      - uses: docker/setup-buildx-action@v4
+
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          tags: fondi:smoke
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Smoke test the image
+        run: |
+          docker run -d --name smoke -p 8000:8000 fondi:smoke
+          for i in $(seq 1 30); do
+            curl -sf http://127.0.0.1:8000/api/health && break
+            sleep 2
+          done
+          curl -sf http://127.0.0.1:8000/api/health
+          test "$(docker exec smoke id -u)" = 10001
+          docker rm -f smoke
+
+      - if: env.PUBLISH == 'true'
+        uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - uses: docker/build-push-action@v7
+      - if: env.PUBLISH == 'true'
+        uses: docker/build-push-action@v7
         with:
           context: .
           push: true
           tags: |
             ${{ env.IMAGE }}:latest
             ${{ env.IMAGE }}:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

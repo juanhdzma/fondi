@@ -1,0 +1,28 @@
+.btn {
+  min-height: 42px;
+  padding: 10px 17px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  font-weight: 680;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: opacity 160ms ease, background-color 160ms ease, box-shadow 160ms ease, transform 120ms var(--ease-out);
+}
+.btn:active { transform: scale(0.97); }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.btn-green { color: var(--on-btn); background: var(--btn); }
+.btn-dim { color: var(--text); background: var(--surface-2); }
+.btn-danger { color: var(--on-neg); background: var(--neg); }
+.form-status { display: inline-block; font-size: 13px; }
+.form-status.ok { color: var(--pos); }
+.form-status.err { color: var(--neg); }
+.money-wrap { position: relative; display: flex; align-items: center; }
+.money-wrap .currency-pfx { position: absolute; left: 12px; z-index: 1; color: var(--muted); font-size: 14px; pointer-events: none; user-select: none; transition: color 160ms ease, transform 160ms var(--ease-out); }
+.money-wrap:focus-within .currency-pfx { color: var(--accent); transform: scale(1.06); }
+.money-wrap .form-input { padding-left: 27px; }
+.money-wrap-suffix .form-input { padding-right: 82px; }
+.currency-sfx { position: absolute; right: 12px; color: var(--muted); font-size: 12px; font-weight: 650; pointer-events: none; }
+.conversion-group { margin: 0 0 17px; }
+.conversion-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: end; }
+.conversion-field { min-width: 0; }

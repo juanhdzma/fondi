@@ -1,0 +1,193 @@
+import pytest
+
+import app.routes as routes
+from app.db import fetch_all
+
+from .helpers import ADMIN, aporte, insert_raw_movement, retiro
+
+
+def test_movimiento_saves_both_rows(client):
+    r = client.post("/api/movimiento", json=aporte(persona="Patico"), headers=ADMIN)
+    assert r.status_code == 201
+
+    data = client.get("/api/all").json()
+    assert [m["persona"] for m in data["movimientos"]] == ["Patico"]
+    assert len(data["historial"]) == 1
+    assert data["movimientos"][0]["cuotas"] == 100
+    assert data["historial"][0]["precio_cuota"] == 1
+
+
+def test_movimiento_is_atomic_when_the_valuation_insert_fails(client, monkeypatch):
+    def failing_insert(conn, row):
+        raise RuntimeError("disk full")
+
+    monkeypatch.setattr(routes, "insert_historial", failing_insert)
+    with pytest.raises(RuntimeError):
+        client.post("/api/movimiento", json=aporte(), headers=ADMIN)
+
+    assert fetch_all()["movimientos"] == []
+    assert fetch_all()["historial_fondo"] == []
+
+
+def test_movimiento_computes_shares_in_the_backend(client):
+    client.post("/api/movimiento", headers=ADMIN, json=aporte(persona="Patico"))
+
+    r = client.post("/api/movimiento", headers=ADMIN, json=aporte(
+        fecha="2026-01-11T00:00", persona="Otro", fondo={"valor_total": 300, "trm": 3300},
+    ))
+    assert r.status_code == 201
+
+    data = client.get("/api/all").json()
+    assert data["movimientos"][1]["cuotas"] == 50
+    assert data["historial"][1]["precio_cuota"] == 2
+    assert data["historial"][1]["cuotas_circ"] == 150
+
+
+def test_movimiento_with_invalid_fondo_stores_nothing(client):
+    r = client.post("/api/movimiento", json=aporte(fondo={"valor_total": -1, "trm": 3300}), headers=ADMIN)
+    assert r.status_code == 422
+
+    data = client.get("/api/all").json()
+    assert data["movimientos"] == []
+    assert data["historial"] == []
+
+
+@pytest.mark.parametrize("campo,valor", [
+    ("tipo", "regalo"),
+    ("monto", -100),
+    ("monto", 0),
+    ("fecha", "10/01/2026"),
+    ("fecha", "2026-13-45"),
+    ("persona", ""),
+    ("persona", "x" * 81),
+    ("persona", "Ana\nPérez"),
+    ("monto_cop", 0),
+    ("monto_cop", -1),
+    ("trm_dia", -1),
+    ("fondo", {"valor_total": 100, "trm": -1}),
+    ("fondo", {"valor_total": 100, "trm": 0}),
+    ("fondo", {"valor_total": -1, "trm": 3300}),
+])
+def test_movimiento_rejects_invalid_data(client, campo, valor):
+    r = client.post("/api/movimiento", json=aporte(**{campo: valor}), headers=ADMIN)
+    assert r.status_code == 422
+    assert client.get("/api/all").json()["movimientos"] == []
+
+
+def test_validation_error_returns_readable_text(client):
+    # El front muestra `detail` tal cual en el formulario: con la lista de errores de pydantic
+    # el admin veía "[object Object]" y no qué campo estaba mal.
+    r = client.post("/api/movimiento", json=aporte(monto=-5), headers=ADMIN)
+    assert r.status_code == 422
+    assert r.json()["detail"] == "Monto: debe ser mayor que 0"
+
+
+@pytest.mark.parametrize("literal", ["Infinity", "-Infinity", "NaN"])
+def test_movimiento_rejects_non_finite_amounts(client, literal):
+    # json.loads acepta estos literales, `inf` pasa cualquier gt/ge y `nan` no tiene constraint:
+    # se guardaban con 201 y después /api/all no podía serializarse nunca más (500 permanente).
+    body = (
+        '{"fecha":"2026-01-10T00:00","persona":"Patico","tipo":"aporte","monto":%s,'
+        '"monto_cop":330000,"trm_dia":3300,"fondo":{"valor_total":100,"trm":3300}}' % literal
+    )
+    r = client.post("/api/movimiento", content=body,
+                    headers={"X-Admin-Key": "s3cret", "Content-Type": "application/json"})
+    assert r.status_code == 422
+    assert client.get("/api/all").status_code == 200
+
+
+def test_movimiento_rejects_client_sent_shares(client):
+    body = (
+        '{"fecha":"2026-01-10T00:00","persona":"Patico","tipo":"aporte","monto":100,'
+        '"cuotas":NaN,"monto_cop":330000,"trm_dia":3300,'
+        '"fondo":{"valor_total":100,"trm":3300}}'
+    )
+    r = client.post("/api/movimiento", content=body,
+                    headers={"X-Admin-Key": "s3cret", "Content-Type": "application/json"})
+    assert r.status_code == 422
+    assert r.json()["detail"] == "Campo no permitido: cuotas"
+
+
+def test_withdrawal_above_balance_is_rejected(client):
+    client.post("/api/movimiento", json=aporte(persona="Patico"), headers=ADMIN)
+    client.post("/api/movimiento", json=aporte(persona="Otro", fondo={"valor_total": 200, "trm": 3300}), headers=ADMIN)
+
+    # Un cero de más en el retiro: dejaría a Patico con -900 cuotas y sin forma de deshacerlo.
+    r = client.post("/api/movimiento", json=retiro(persona="Patico", monto=200), headers=ADMIN)
+    assert r.status_code == 400
+
+    assert len(client.get("/api/all").json()["movimientos"]) == 2
+
+
+def test_withdrawing_all_value_without_the_flag_leaves_zero_shares_and_base_price(client):
+    client.post("/api/movimiento", headers=ADMIN, json=aporte())
+
+    r = client.post("/api/movimiento", headers=ADMIN, json=retiro(fecha="2026-01-11T00:00"))
+    assert r.status_code == 201
+
+    data = client.get("/api/all").json()
+    assert data["movimientos"][-1]["cuotas"] == -100
+    assert data["historial"][-1]["cuotas_circ"] == 0
+    assert data["historial"][-1]["precio_cuota"] == 1
+
+
+def _mov(client, fecha, persona, tipo, monto, despues, **extra):
+    return client.post("/api/movimiento", headers={"X-Admin-Key": "s3cret"}, json={
+        "fecha": fecha, "persona": persona, "tipo": tipo, "monto": monto,
+        "monto_cop": monto * 4000 if tipo == "aporte" else 0, "trm_dia": 4000 if tipo == "aporte" else 0,
+        "fondo": {"valor_total": despues, "trm": 4000}, **extra,
+    })
+
+
+def _cuotas(client, persona=None):
+    movs = client.get("/api/all").json()["movimientos"]
+    return sum(m["cuotas"] for m in movs if persona is None or m["persona"] == persona)
+
+
+def _fondo_con_ganancia(client):
+    _mov(client, "2026-01-01T10:00", "Ana", "aporte", 1000.37, 1000.37)
+    client.post("/api/fondo", headers={"X-Admin-Key": "s3cret"},
+                json={"fecha": "2026-02-01T10:00", "valor_total": 1103.91, "trm": 4000})
+    _mov(client, "2026-02-02T10:00", "Beto", "aporte", 733.13, 1837.04)
+
+
+def test_total_withdrawal_burns_exact_shares_with_the_real_amount(client):
+    _fondo_con_ganancia(client)
+    cuotas_ana = _cuotas(client, "Ana")
+    cuotas_beto = _cuotas(client, "Beto")
+
+    r = _mov(client, "2026-03-02T10:00", "Ana", "retiro", 1150.00, 760.50, retiro_total=True)
+    assert r.status_code == 201
+
+    data = client.get("/api/all").json()
+    assert _cuotas(client, "Ana") == 0
+    assert data["movimientos"][-1]["precio_cuota_dia"] == pytest.approx(1150.00 / cuotas_ana)
+    assert data["historial"][-1]["cuotas_circ"] == pytest.approx(cuotas_beto)
+    assert data["historial"][-1]["precio_cuota"] == pytest.approx(760.50 / cuotas_beto)
+
+
+def test_contribution_into_a_fund_with_float_residue_prices_at_one(client):
+    insert_raw_movement(2e-13)
+
+    r = _mov(client, "2026-03-05T10:00", "Ana", "aporte", 500, 500)
+
+    assert r.status_code == 201
+    assert client.get("/api/all").json()["movimientos"][-1]["precio_cuota_dia"] == 1
+
+
+def test_total_withdrawal_of_the_last_holder_leaves_the_fund_without_shares(client):
+    _mov(client, "2026-01-01T10:00", "Ana", "aporte", 100, 100)
+
+    r = _mov(client, "2026-01-02T10:00", "Ana", "retiro", 99.5, 0.5, retiro_total=True)
+    assert r.status_code == 201
+    ultimo = client.get("/api/all").json()["historial"][-1]
+    assert ultimo["cuotas_circ"] == 0
+    assert ultimo["precio_cuota"] == 1
+
+
+def test_total_withdrawal_is_rejected_without_shares_or_on_an_aporte(client):
+    _mov(client, "2026-01-01T10:00", "Ana", "aporte", 100, 100)
+
+    assert _mov(client, "2026-01-02T10:00", "Beto", "retiro", 10, 90, retiro_total=True).status_code == 400
+    assert _mov(client, "2026-01-02T10:00", "Ana", "aporte", 10, 110, retiro_total=True).status_code == 422
+    assert len(client.get("/api/all").json()["movimientos"]) == 1

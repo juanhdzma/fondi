@@ -1,0 +1,28 @@
+.form-input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  outline: 0;
+  background: var(--field);
+  color: var(--text);
+  font-size: 14px;
+  transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
+}
+.form-input:focus { border-color: var(--focus); background: var(--field); box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 14%, transparent); }
+.input-flex { flex: 1; }
+.input-row { display: flex; gap: 8px; }
+.form-hint { margin-top: 5px; color: var(--muted); font-size: 12px; }
+.form-hint.notice { color: var(--warn); }
+.form-hint:empty { margin-top: 0; }
+.err-msg { min-height: 18px; margin-top: 7px; color: var(--neg); font-size: 13px; }
+
+.tipo-toggle,
+.segmented { gap: 2px; }
+.tipo-btn { flex: 1; min-height: 44px; padding: 8px; border-radius: 9px; font-size: 13px; }
+.segmented { width: 100%; }
+.segmented-btn { flex: 1; min-height: 44px; padding: 8px 10px; border-radius: 9px; font-size: 13px; }
+.tipo-btn.aporte.sel { color: var(--pos); }
+.tipo-btn.retiro.sel { color: var(--neg); }

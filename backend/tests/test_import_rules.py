@@ -1,0 +1,76 @@
+import pytest
+
+from app.db import TABLES
+from app.domain import ENUM_COLUMNS
+
+from .helpers import HIST_HEADER, MOV_HEADER, PART_HEADER, assert_db_empty, assert_rechazado, import_sheets, mov_sheet
+
+HISTORIAL_ROW = ["2026-01-01", 100, 1, 100, 4000]
+RETIRO_ROW = ["2026-01-01", "Ana", "retiro", 10, 1, -10, 0, 0]
+NON_NEGATIVE = ["valor_total", "precio_cuota", "trm", "precio_cuota_dia", "monto_cop", "trm_dia"]
+
+
+def sheet_with(column, value):
+    sheet = "historial_fondo" if column in TABLES["historial_fondo"] else "movimientos"
+    header, row = (HIST_HEADER, HISTORIAL_ROW) if sheet == "historial_fondo" else (MOV_HEADER, RETIRO_ROW)
+    row = [value if name == column else cell for name, cell in zip(header, row)]
+    return {sheet: [header, row]}
+
+
+@pytest.mark.parametrize("column", NON_NEGATIVE)
+def test_negative_values_are_rejected_in_every_column_that_forbids_them(client, column):
+    assert_rechazado(client, sheet_with(column, -1), f"'{column}' debe ser mayor o igual a 0")
+    assert_db_empty(client)
+
+
+@pytest.mark.parametrize("column", NON_NEGATIVE)
+def test_zero_is_accepted_in_every_non_negative_column(client, column):
+    assert import_sheets(client, sheet_with(column, 0)).status_code == 200
+
+
+REQUIRED_COLUMNS = {
+    "historial_fondo": ["fecha", "valor_total", "precio_cuota", "cuotas_circ"],
+    "movimientos": ["fecha", "persona", "tipo", "monto", "cuotas"],
+    "participantes_config": ["fecha", "nombre", "accion"],
+}
+VALID_ROWS = {
+    "historial_fondo": ["2026-01-01", 100, 1, 100, 4000],
+    "movimientos": ["2026-01-01", "Ana", "retiro", 10, 1, -10, 0, 0],
+    "participantes_config": ["2026-01-01", "Ana", "agregar"],
+}
+
+
+@pytest.mark.parametrize("sheet,column", [(s, c) for s, columns in REQUIRED_COLUMNS.items() for c in columns])
+def test_a_sheet_without_a_required_column_is_rejected_and_stores_nothing(client, sheet, column):
+    header = list(TABLES[sheet])
+    row = VALID_ROWS[sheet]
+    position = header.index(column)
+    sheets = {sheet: [header[:position] + header[position + 1:], row[:position] + row[position + 1:]]}
+
+    assert_rechazado(client, sheets, f"{sheet}: faltan columnas requeridas ({column})")
+    assert_db_empty(client)
+
+
+def test_a_blank_text_cell_in_an_optional_number_column_counts_as_zero(client):
+    r = import_sheets(client, mov_sheet(["2026-01-01", "Ana", "retiro", 10, 1, -10, "  ", " "]))
+
+    assert r.status_code == 200
+    movimiento = client.get("/api/all").json()["movimientos"][0]
+    assert (movimiento["monto_cop"], movimiento["trm_dia"]) == (0, 0)
+
+
+def test_a_text_that_is_not_a_number_is_rejected_with_the_cell(client):
+    assert_rechazado(client, mov_sheet(["2026-01-01", "Ana", "retiro", "diez", 1, -10, 0, 0]),
+                     "movimientos fila 2", "'monto' no es un número ('diez')")
+
+
+@pytest.mark.parametrize("column,value", [("tipo", "regalo"), ("accion", "borrar")])
+def test_unknown_enum_values_list_the_valid_options(client, column, value):
+    if column == "tipo":
+        sheets = mov_sheet(["2026-01-01", "Ana", value, 10, 1, -10, 0, 0])
+    else:
+        sheets = {"participantes_config": [PART_HEADER, ["2026-01-01", "Ana", value]]}
+
+    r = assert_rechazado(client, sheets, "fila 2", f"'{column}' debe ser uno de estos valores")
+    assert ", ".join(ENUM_COLUMNS[column]) in r.json()["detail"]
+

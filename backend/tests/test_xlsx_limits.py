@@ -1,0 +1,135 @@
+import io
+import re
+import zipfile
+
+import pytest
+from openpyxl import Workbook
+
+from app import config, xlsx
+from app.xlsx import InvalidWorkbook, parse_workbook
+
+from .helpers import ADMIN, HIST_HEADER, XLSX, xlsx_bytes
+
+HEADER = ["fecha", "persona", "tipo", "monto", "cuotas"]
+
+
+def sheet_with_far_cell(cell):
+    wb = Workbook()
+    wb.active.title = "movimientos"
+    wb.active[cell] = "x"
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+def rewrite_sheet_xml(content, rewrite):
+    out = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(content)) as source, zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as target:
+        for info in source.infolist():
+            data = source.read(info.filename)
+            target.writestr(info.filename, rewrite(data) if info.filename.endswith("sheet1.xml") else data)
+    return out.getvalue()
+
+
+def with_rows(rows, keep_dimension):
+    base = xlsx_bytes({"movimientos": [HEADER, ["2026-01-01", "Ana", "retiro", 1, 1]]})
+
+    def rewrite(data):
+        if not keep_dimension:
+            data = re.sub(rb"<dimension[^>]*/>", b"", data)
+        head = data[: data.index(b"<sheetData>") + 11]
+        return head + b"<row><c><v>1</v></c></row>" * rows + b"</sheetData></worksheet>"
+
+    return rewrite_sheet_xml(base, rewrite)
+
+
+def post_import(client, content):
+    return client.post("/api/import", headers=ADMIN, files={"file": ("b.xlsx", content, XLSX)})
+
+
+def test_a_tiny_file_with_a_far_away_cell_is_rejected_without_materializing_the_range(client):
+    content = sheet_with_far_cell("XFD1048576")
+    assert len(content) < 10_000
+
+    r = post_import(client, content)
+
+    assert r.status_code == 400
+    assert r.json()["detail"] == "La hoja 'movimientos' supera el máximo de 100.000 filas"
+    assert client.get("/api/all").json()["movimientos"] == []
+
+
+def test_a_far_away_column_is_rejected_by_the_column_limit(client):
+    r = post_import(client, sheet_with_far_cell("XFD1"))
+
+    assert r.status_code == 400
+    assert r.json()["detail"] == "La hoja 'movimientos' supera el máximo de 30 columnas"
+
+
+def test_the_limits_are_inclusive(monkeypatch):
+    monkeypatch.setattr(xlsx, "MAX_XLSX_ROWS", 2)
+    monkeypatch.setattr(xlsx, "MAX_XLSX_COLUMNS", 5)
+    ok = {"movimientos": [HEADER, ["2026-01-01", "Ana", "retiro", 1, 1]]}
+    assert len(parse_workbook(xlsx_bytes(ok))["movimientos"]) == 1
+
+    with pytest.raises(InvalidWorkbook, match="2 filas"):
+        parse_workbook(xlsx_bytes({"movimientos": [*ok["movimientos"], ["2026-01-02", "Ana", "retiro", 1, 1]]}))
+    with pytest.raises(InvalidWorkbook, match="5 columnas"):
+        parse_workbook(xlsx_bytes({"movimientos": [[*HEADER, "extra"], ["2026-01-01", "Ana", "retiro", 1, 1, 1]]}))
+
+
+def test_rows_beyond_the_limit_are_cut_off_when_the_file_declares_no_dimension(monkeypatch):
+    monkeypatch.setattr(xlsx, "MAX_XLSX_ROWS", 50)
+
+    with pytest.raises(InvalidWorkbook, match="50 filas"):
+        parse_workbook(with_rows(51, keep_dimension=False))
+
+
+def test_a_dimension_that_hides_the_real_rows_never_loads_them():
+    with pytest.raises(InvalidWorkbook, match="faltan columnas requeridas"):
+        parse_workbook(with_rows(200_000, keep_dimension=True))
+
+
+def test_sheet_limits_apply_to_every_sheet():
+    wb = Workbook()
+    wb.active.title = "historial_fondo"
+    wb.active.append(HIST_HEADER)
+    wb.create_sheet("participantes_config")["XFD1048576"] = "x"
+    buf = io.BytesIO()
+    wb.save(buf)
+
+    with pytest.raises(InvalidWorkbook, match="La hoja 'participantes_config' supera"):
+        parse_workbook(buf.getvalue())
+
+
+def zip_bomb(rows):
+    base = xlsx_bytes({"movimientos": [HEADER, ["2026-01-01", "Ana", "retiro", 1, 1]]})
+
+    def rewrite(data):
+        head = data[: data.index(b"<sheetData>") + 11]
+        return head + b"<row><c><v>1</v></c></row>" * rows + b"</sheetData></worksheet>"
+
+    return rewrite_sheet_xml(base, rewrite)
+
+
+def test_zip_bomb_small_compressed_and_huge_decompressed_is_rejected(client):
+    bomb = zip_bomb(1_000_000)
+    assert len(bomb) < config.MAX_IMPORT_BYTES
+
+    r = post_import(client, bomb)
+
+    assert r.status_code == 400
+    assert r.json()["detail"] == "El archivo descomprimido supera el máximo de 20 MB"
+    assert client.get("/api/all").json()["movimientos"] == []
+
+
+def test_uncompressed_size_limit_is_checked_before_loading_the_workbook(monkeypatch):
+    monkeypatch.setattr(xlsx, "load_workbook", lambda *a, **k: pytest.fail("no debía cargar el libro"))
+
+    with pytest.raises(InvalidWorkbook, match="descomprimido"):
+        parse_workbook(zip_bomb(1_000_000))
+
+
+def test_parse_workbook_accepts_a_normal_xlsx_and_rejects_a_corrupt_zip():
+    assert parse_workbook(xlsx_bytes({"historial_fondo": [HIST_HEADER, ["2026-01-01", 1, 1, 1, 3300]]}))["historial_fondo"]
+    with pytest.raises(InvalidWorkbook, match="inválido"):
+        parse_workbook(b"PK\x03\x04basura")

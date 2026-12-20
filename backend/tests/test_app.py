@@ -1,0 +1,73 @@
+from fastapi.testclient import TestClient
+
+from app.main import create_app
+
+
+def test_health(client):
+    r = client.get("/api/health")
+    assert r.status_code == 200
+    assert r.json() == {"ok": True}
+
+
+def test_get_all_empty(client):
+    r = client.get("/api/all")
+    assert r.status_code == 200
+    body = r.json()
+    assert (body["historial"], body["movimientos"], body["participantes_config"]) == ([], [], [])
+    assert body["avisos"] == []
+
+
+def test_security_headers_carry_the_exact_policy(client):
+    r = client.get("/api/health")
+    csp = r.headers["content-security-policy"]
+    assert "default-src 'self'" in csp
+    assert "connect-src 'self' https://www.datos.gov.co" in csp
+    assert "style-src 'self' 'unsafe-inline'" in csp
+    assert "script-src 'self'" in csp
+    assert "frame-ancestors 'none'" in csp
+    assert r.headers["x-content-type-options"] == "nosniff"
+    assert r.headers["x-frame-options"] == "DENY"
+    assert r.headers["referrer-policy"] == "no-referrer"
+
+
+def test_cors_is_closed_by_default(client):
+    r = client.options("/api/movimiento", headers={
+        "Origin": "http://localhost:8080",
+        "Access-Control-Request-Method": "POST",
+    })
+    assert "access-control-allow-origin" not in r.headers
+
+
+def test_cors_preflight_allows_the_admin_key_header(client, monkeypatch):
+    monkeypatch.setenv("ALLOWED_ORIGINS", "*")
+    r = TestClient(create_app()).options("/api/movimiento", headers={
+        "Origin": "http://localhost:8080",
+        "Access-Control-Request-Method": "POST",
+        "Access-Control-Request-Headers": "x-admin-key,content-type",
+    })
+    assert r.status_code == 200
+    assert r.headers["access-control-allow-origin"] == "*"
+    assert "x-admin-key" in r.headers["access-control-allow-headers"].lower()
+
+
+def test_static_mount_serves_the_spa_and_leaves_the_api_alone(tmp_path, monkeypatch):
+    static = tmp_path / "static"
+    static.mkdir()
+    (static / "index.html").write_text("<html>fondi spa</html>")
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "s.db"))
+    monkeypatch.setenv("STATIC_DIR", str(static))
+
+    with TestClient(create_app()) as c:
+        home = c.get("/")
+        assert home.status_code == 200 and "fondi spa" in home.text
+        health = c.get("/api/health")
+        assert health.status_code == 200 and health.json() == {"ok": True}
+
+
+def test_missing_static_dir_does_not_break_the_api(tmp_path, monkeypatch):
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "s.db"))
+    monkeypatch.setenv("STATIC_DIR", str(tmp_path / "nope"))
+
+    with TestClient(create_app()) as c:
+        assert c.get("/api/health").status_code == 200
+        assert c.get("/").status_code == 404

@@ -1,60 +1,40 @@
 import datetime as dt
 import math
+import zipfile
 from io import BytesIO
 
 from openpyxl import Workbook, load_workbook
 
-SHEET_COLUMNS = {
-    "historial_fondo": ["fecha", "valor_total", "precio_cuota", "cuotas_circ", "trm"],
-    "movimientos": ["fecha", "persona", "tipo", "monto", "precio_cuota_dia", "cuotas", "monto_cop", "trm_dia"],
-    "participantes_config": ["fecha", "nombre", "accion"],
-}
+from . import messages
+from .config import MAX_XLSX_COLUMNS, MAX_XLSX_ROWS, MAX_XLSX_UNCOMPRESSED_BYTES
+from .dates import normalize_fecha
+from .db import TABLES
+from .domain import ENUM_COLUMNS, DomainError, check_bound, check_enum, clean_name, validate_aporte_cop
 
-TEXT_COLUMNS = {"fecha", "persona", "tipo", "nombre", "accion"}
+NAME_COLUMNS = {"persona", "nombre"}
 
-# Columnas sin las cuales la fila no significa nada: si falta alguna, todas las filas de esa
-# hoja entrarían con "" o 0.0 y el import es destructivo — se aborta en vez de reemplazar la
-# DB por filas vacías. Las que no están acá (trm, monto_cop, precio_cuota_dia) sí pueden
-# faltar: se derivan o solo afectan la vista en COP. monto_cop igual se exige fila por fila
-# en los aportes (ver parse_workbook), porque la ganancia en COP se calcula con él.
+# Sin estas columnas (ni sus celdas) el import destructivo cargaría ceros; monto_cop se exige por fila en los aportes.
+# El saldo negativo o un retiro mayor al saldo sí entran: un restore carga el historial tal cual.
 REQUIRED_COLUMNS = {
     "historial_fondo": ["fecha", "valor_total", "precio_cuota", "cuotas_circ"],
     "movimientos": ["fecha", "persona", "tipo", "monto", "cuotas"],
     "participantes_config": ["fecha", "nombre", "accion"],
 }
 
-ENUM_COLUMNS = {
-    "tipo": {"aporte", "retiro"},
-    "accion": {"agregar", "quitar", "ocultar", "mostrar"},
-}
-
-# Acepta tanto nuestro propio formato de export (columnas = nombres de la tabla) como los
-# nombres de columna del Google Sheet original que reemplaza esta DB (p.ej. "valor_total_usd",
-# "valor_pesos") — así el mismo importador sirve tanto para restaurar un backup como para
-# migrar el histórico real del Sheet.
+# Además del nombre de la tabla, el import acepta los nombres del Google Sheet original
+# (p. ej. "valor_total_usd", "valor_pesos") para migrar el histórico real.
 COLUMN_ALIASES = {
     "historial_fondo": {
-        "fecha": ["fecha"],
-        "valor_total": ["valor_total", "valor_total_usd"],
-        "precio_cuota": ["precio_cuota", "precio_cuota_usd"],
-        "cuotas_circ": ["cuotas_circ", "cuotas_en_circulacion"],
-        "trm": ["trm"],
+        "valor_total": ["valor_total_usd"],
+        "precio_cuota": ["precio_cuota_usd"],
+        "cuotas_circ": ["cuotas_en_circulacion"],
     },
     "movimientos": {
-        "fecha": ["fecha"],
-        "persona": ["persona"],
-        "tipo": ["tipo"],
-        "monto": ["monto", "monto_usd"],
-        "precio_cuota_dia": ["precio_cuota_dia"],
-        "cuotas": ["cuotas"],
-        "monto_cop": ["monto_cop", "valor_pesos"],
-        "trm_dia": ["trm_dia", "trm"],
+        "monto": ["monto_usd"],
+        "monto_cop": ["valor_pesos"],
+        "trm_dia": ["trm"],
     },
-    "participantes_config": {
-        "fecha": ["fecha"],
-        "nombre": ["nombre"],
-        "accion": ["accion"],
-    },
+    "participantes_config": {},
 }
 
 
@@ -66,101 +46,155 @@ def build_workbook(historial, movimientos, participantes_config):
     }
     wb = Workbook()
     wb.remove(wb.active)
-    for sheet_name, cols in SHEET_COLUMNS.items():
+    for sheet_name, cols in TABLES.items():
         ws = wb.create_sheet(sheet_name)
         ws.append(cols)
-        for row in rows_by_sheet[sheet_name]:
-            ws.append([row[c] for c in cols])
+        for r, row in enumerate(rows_by_sheet[sheet_name], start=2):
+            for c, col in enumerate(cols, start=1):
+                cell = ws.cell(row=r, column=c, value=row[col])
+                if isinstance(cell.value, str):
+                    # Sin esto, "=..." / "+..." / "@..." se guardan como fórmula y Excel las ejecuta.
+                    cell.data_type = "s"
     buf = BytesIO()
     wb.save(buf)
     buf.seek(0)
     return buf
 
 
-def _to_fecha_str(value):
+def _native_fecha(value):
     if isinstance(value, dt.datetime):
-        if (value.hour, value.minute, value.second) == (0, 0, 0):
-            return value.strftime("%Y-%m-%d")
-        return value.strftime("%Y-%m-%dT%H:%M")
+        if value.second:
+            return value.strftime("%Y-%m-%dT%H:%M:%S")
+        if value.hour or value.minute:
+            return value.strftime("%Y-%m-%dT%H:%M")
+        return value.strftime("%Y-%m-%d")
     if isinstance(value, dt.date):
         return value.strftime("%Y-%m-%d")
-    return str(value).strip()
+    return value
 
 
-class InvalidWorkbook(Exception):
+class InvalidWorkbook(DomainError):
     pass
 
 
-# El import reemplaza toda la DB: una celda con "aporte " o "Aporte" se normaliza, pero
-# cualquier otra cosa se rechaza en vez de entrar y romper la matemática de cuotas en silencio.
-def _to_enum(value, col, sheet_name, fila):
-    valor = str(value).strip().lower() if value is not None else ""
-    if valor not in ENUM_COLUMNS[col]:
-        opciones = " / ".join(sorted(ENUM_COLUMNS[col]))
-        raise InvalidWorkbook(
-            f"{sheet_name} fila {fila}: '{col}' es '{value}' y solo acepta {opciones}"
-        )
-    return valor
+def _to_enum(value, col):
+    return check_enum(str(value).strip().lower() if value is not None else "", col)
 
 
-# float() acepta "inf"/"nan" como si fueran números: una celda así entraba a la DB y después
-# /api/all no podía serializar la respuesta, dejando el dashboard en 500 de forma permanente.
-def _to_float(value, col, sheet_name, fila):
+# float() acepta "inf"/"nan": una celda así dejaba /api/all en 500 permanente.
+def _to_float(value):
     if value is None:
         return 0.0
+    if isinstance(value, str) and not value.strip():
+        return 0.0
     try:
-        numero = float(value)
+        number = float(value)
     except (TypeError, ValueError):
-        raise InvalidWorkbook(f"{sheet_name} fila {fila}: '{col}' no es un número ('{value}')") from None
-    if not math.isfinite(numero):
-        raise InvalidWorkbook(f"{sheet_name} fila {fila}: '{col}' no es un número finito ('{value}')")
-    return numero
+        raise DomainError(f"no es un número ('{value}')") from None
+    if not math.isfinite(number):
+        raise DomainError(f"no es un número finito ('{value}')")
+    return number
+
+
+def _check_uncompressed_size(content: bytes):
+    try:
+        with zipfile.ZipFile(BytesIO(content)) as archive:
+            total = sum(info.file_size for info in archive.infolist())
+    except zipfile.BadZipFile as exc:
+        raise InvalidWorkbook("Archivo xlsx inválido") from exc
+    if total > MAX_XLSX_UNCOMPRESSED_BYTES:
+        raise InvalidWorkbook(messages.exceeds_max_mb("El archivo descomprimido", MAX_XLSX_UNCOMPRESSED_BYTES))
 
 
 def parse_workbook(content: bytes):
+    _check_uncompressed_size(content)
     try:
-        wb = load_workbook(BytesIO(content), data_only=True)
+        wb = load_workbook(BytesIO(content), data_only=True, read_only=True)
     except Exception as exc:
         raise InvalidWorkbook("Archivo xlsx inválido") from exc
 
-    parsed = {}
-    for sheet_name, cols in SHEET_COLUMNS.items():
-        parsed[sheet_name] = []
-        if sheet_name not in wb.sheetnames:
-            continue
-        rows = list(wb[sheet_name].iter_rows(values_only=True))
-        if not rows:
-            continue
-        header = [str(h).strip().lower() if h is not None else "" for h in rows[0]]
-        header_set = set(header)
-        aliases = COLUMN_ALIASES[sheet_name]
-        # Para cada columna canónica, qué nombre de columna real trae este archivo (si trae alguno).
-        source = {col: next((a for a in alts if a in header_set), None) for col, alts in aliases.items()}
+    try:
+        return {name: _parse_sheet(wb, name, cols) for name, cols in TABLES.items()}
+    finally:
+        wb.close()
 
-        faltan = [c for c in REQUIRED_COLUMNS[sheet_name] if source[c] is None]
-        if faltan:
-            raise InvalidWorkbook(
-                f"{sheet_name}: faltan columnas requeridas ({', '.join(faltan)})"
-            )
 
-        for n, raw in enumerate(rows[1:], start=2):
-            if raw is None or all(v is None for v in raw):
-                continue
-            record = dict(zip(header, raw))
-            if record.get(source["fecha"]) is None:
-                continue
-            item = {}
-            for col in cols:
-                value = record.get(source[col]) if source[col] else None
-                if col == "fecha":
-                    item[col] = _to_fecha_str(value)
-                elif col in ENUM_COLUMNS:
-                    item[col] = _to_enum(value, col, sheet_name, n)
-                elif col in TEXT_COLUMNS:
-                    item[col] = str(value).strip() if value is not None else ""
-                else:
-                    item[col] = _to_float(value, col, sheet_name, n)
-            if item.get("tipo") == "aporte" and item["monto_cop"] <= 0:
-                raise InvalidWorkbook(f"{sheet_name} fila {n}: un aporte necesita 'monto_cop' mayor a 0")
-            parsed[sheet_name].append(item)
+def _source_columns(sheet_name, header_set):
+    aliases = COLUMN_ALIASES[sheet_name]
+    return {
+        col: next((a for a in [col, *aliases.get(col, [])] if a in header_set), None)
+        for col in TABLES[sheet_name]
+    }
+
+
+# Con read_only las dimensiones declaradas se leen sin materializar nada; una celda en XFD1048576
+# con el modo normal reservaba >3 GB. El conteo en streaming cubre un <dimension> ausente o mentiroso.
+def _read_rows(ws, sheet_name):
+    subject = f"La hoja '{sheet_name}'"
+    if (ws.max_row or 0) > MAX_XLSX_ROWS:
+        raise InvalidWorkbook(messages.exceeds_max(subject, "filas", MAX_XLSX_ROWS))
+    if (ws.max_column or 0) > MAX_XLSX_COLUMNS:
+        raise InvalidWorkbook(messages.exceeds_max(subject, "columnas", MAX_XLSX_COLUMNS))
+    rows = []
+    for row in ws.iter_rows(values_only=True):
+        if len(rows) >= MAX_XLSX_ROWS:
+            raise InvalidWorkbook(messages.exceeds_max(subject, "filas", MAX_XLSX_ROWS))
+        if len(row) > MAX_XLSX_COLUMNS:
+            raise InvalidWorkbook(messages.exceeds_max(subject, "columnas", MAX_XLSX_COLUMNS))
+        rows.append(row)
+    return rows
+
+
+def _parse_sheet(wb, sheet_name, cols):
+    if sheet_name not in wb.sheetnames:
+        return []
+    rows = _read_rows(wb[sheet_name], sheet_name)
+    if not rows:
+        return []
+    header = [str(h).strip().lower() if h is not None else "" for h in rows[0]]
+    source = _source_columns(sheet_name, set(header))
+
+    missing = [c for c in REQUIRED_COLUMNS[sheet_name] if source[c] is None]
+    if missing:
+        raise InvalidWorkbook(f"{sheet_name}: faltan columnas requeridas ({', '.join(missing)})")
+
+    parsed = []
+    required = REQUIRED_COLUMNS[sheet_name]
+    for n, raw in enumerate(rows[1:], start=2):
+        if _is_blank_row(raw):
+            continue
+        record = dict(zip(header, raw))
+        item = {}
+        for col in cols:
+            value = record.get(source[col]) if source[col] else None
+            if col in required and _is_blank(value):
+                raise InvalidWorkbook(f"{sheet_name} fila {n}: '{col}' está vacío")
+            try:
+                item[col] = _parse_cell(value, col)
+                check_bound(item[col], col)
+            except DomainError as exc:
+                raise InvalidWorkbook(f"{sheet_name} fila {n}: '{col}' {exc}") from None
+        try:
+            validate_aporte_cop(item.get("tipo"), item.get("monto_cop", 0))
+        except DomainError as exc:
+            raise InvalidWorkbook(f"{sheet_name} fila {n}: {exc}") from None
+        parsed.append(item)
     return parsed
+
+
+def _is_blank(value):
+    return value is None or (isinstance(value, str) and not value.strip())
+
+
+def _is_blank_row(raw):
+    return raw is None or all(_is_blank(v) for v in raw)
+
+
+def _parse_cell(value, col):
+    if col == "fecha":
+        return normalize_fecha(_native_fecha(value))
+    if col in ENUM_COLUMNS:
+        return _to_enum(value, col)
+    if col in NAME_COLUMNS:
+        return clean_name(str(value))
+    return _to_float(value)

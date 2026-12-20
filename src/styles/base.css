@@ -1,0 +1,29 @@
+html {
+  background: var(--bg);
+  scrollbar-color: var(--track) transparent;
+  scrollbar-width: thin;
+}
+
+body {
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button, input, select { font: inherit; }
+img, svg { display: block; }
+input, select { accent-color: var(--accent); }
+input { caret-color: var(--accent); }
+::placeholder { color: var(--muted); opacity: 1; }
+button, select, a { touch-action: manipulation; }
+button { color: inherit; }
+::selection { color: var(--on-accent); background: var(--accent); }
+
+:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--focus) 72%, transparent);
+  outline-offset: 2px;
+}

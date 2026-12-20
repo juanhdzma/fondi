@@ -1,0 +1,24 @@
+import { participanteOculto } from '../../domain/computed.js';
+import { participantColorStyle } from '../../utils/participant-color';
+import { Icon } from '../common/Icon';
+
+export function ParticipantsTable({ names, disabled, onToggle, onRemove }: { names: string[]; disabled: boolean; onToggle: (name: string) => void; onRemove: (name: string) => void }) {
+  return (
+    <table className="admin-table">
+      <thead><tr><th>Nombre</th><th>Estado</th><th>Visible</th><th><span className="sr-only">Quitar</span></th></tr></thead>
+      <tbody>
+        {names.map(name => {
+          const hidden = participanteOculto(name);
+          return (
+            <tr key={name}>
+              <td><span className="name-cell"><span className="chip-dot" style={participantColorStyle(name)} />{name}</span></td>
+              <td><span className={`status-pill${hidden ? '' : ' on'}`}>{hidden ? 'Oculto' : 'Activo'}</span></td>
+              <td><button type="button" role="switch" className="switch" aria-checked={!hidden} disabled={disabled} aria-label={`Mostrar a ${name} en resumen y movimientos`} onClick={() => onToggle(name)}><span /></button></td>
+              <td className="cell-end"><button type="button" className="btn-remove-participant" disabled={disabled} title="Quitar" aria-label={`Quitar a ${name}`} onClick={() => onRemove(name)}><Icon name="close" /></button></td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+}

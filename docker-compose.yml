@@ -9,21 +9,20 @@ services:
       - "8080:8000"
     environment:
       - ADMIN_PASSWORD=${ADMIN_PASSWORD:-admin}
-      # En prod front y back son el mismo origen, así que no hace falta abrir CORS a nadie.
+      # In prod front and back share one origin, so CORS stays closed.
       - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-}
       - SERVE_STATIC=${SERVE_STATIC:-1}
-      # Horas entre backups automáticos de la DB dentro del volumen (0 lo desactiva).
+      # Hours between automatic DB backups inside the volume (0 disables them).
       - BACKUP_INTERVAL_H=${BACKUP_INTERVAL_H:-24}
-      # Solo con un reverse proxy adelante: hace que el límite de intentos de clave cuente
-      # por cliente real (X-Forwarded-For) y no por la IP del proxy. Ver .env.example.
+      # Only behind a reverse proxy: counts failed logins per real client, not per proxy IP. See .env.example.
       - TRUST_PROXY=${TRUST_PROXY:-}
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
     volumes:
       - fondi-db:/data
     restart: unless-stopped
 
 volumes:
-  # `name` fija el nombre real del volumen: sin esto compose le antepone el del proyecto/stack
-  # (fondi_fondi-db) y renombrar el stack lo hace crear uno nuevo y vacío — la app levanta
-  # perfecta con el fondo en cero y la historia queda en el volumen viejo que nadie mira.
+  # `name` pins the real volume name: otherwise Compose prefixes the stack's (fondi_fondi-db)
+  # and renaming the stack creates a new empty volume while the history stays in the old one.
   fondi-db:
     name: fondi_db

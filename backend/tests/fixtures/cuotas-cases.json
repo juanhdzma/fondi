@@ -1,0 +1,246 @@
+{
+ "note": "error=true: backend raises DomainError; js_expected is the documented JS result for the same input (known divergence, see cuotas.parity.test.js)",
+ "cases": [
+  {
+   "name": "first contribution",
+   "tipo": "aporte",
+   "monto": 1000,
+   "valor_fondo": 1000,
+   "cuotas_actuales": 0,
+   "cuotas_retiro_total": null,
+   "tolerancia": 1e-06,
+   "expected": {
+    "precio_antes": 1,
+    "cuotas": 1000,
+    "cuotas_nuevas": 1000,
+    "precio_despues": 1
+   }
+  },
+  {
+   "name": "contribution without gain",
+   "tipo": "aporte",
+   "monto": 500,
+   "valor_fondo": 1500,
+   "cuotas_actuales": 1000,
+   "cuotas_retiro_total": null,
+   "tolerancia": 1e-06,
+   "expected": {
+    "precio_antes": 1,
+    "cuotas": 500,
+    "cuotas_nuevas": 1500,
+    "precio_despues": 1
+   }
+  },
+  {
+   "name": "contribution with gain",
+   "tipo": "aporte",
+   "monto": 600,
+   "valor_fondo": 1800,
+   "cuotas_actuales": 1000,
+   "cuotas_retiro_total": null,
+   "tolerancia": 1e-06,
+   "expected": {
+    "precio_antes": 1.2,
+    "cuotas": 500,
+    "cuotas_nuevas": 1500,
+    "precio_despues": 1.2
+   }
+  },
+  {
+   "name": "contribution into emptied fund keeps value",
+   "tipo": "aporte",
+   "monto": 400,
+   "valor_fondo": 1000,
+   "cuotas_actuales": 0,
+   "cuotas_retiro_total": null,
+   "tolerancia": 1e-06,
+   "expected": {
+    "precio_antes": 1,
+    "cuotas": 400,
+    "cuotas_nuevas": 400,
+    "precio_despues": 2.5
+   }
+  },
+  {
+   "name": "contribution into float residue fund",
+   "tipo": "aporte",
+   "monto": 500,
+   "valor_fondo": 500,
+   "cuotas_actuales": 2e-13,
+   "cuotas_retiro_total": null,
+   "tolerancia": 1e-06,
+   "expected": {
+    "precio_antes": 1,
+    "cuotas": 500,
+    "cuotas_nuevas": 500,
+    "precio_despues": 1
+   }
+  },
+  {
+   "name": "contribution into fund just under tolerance",
+   "tipo": "aporte",
+   "monto": 500,
+   "valor_fondo": 1000,
+   "cuotas_actuales": 9.9e-07,
+   "cuotas_retiro_total": null,
+   "tolerancia": 1e-06,
+   "expected": {
+    "precio_antes": 1,
+    "cuotas": 500,
+    "cuotas_nuevas": 500.00000099,
+    "precio_despues": 1.9999999960400001
+   }
+  },
+  {
+   "name": "partial withdrawal",
+   "tipo": "retiro",
+   "monto": 600,
+   "valor_fondo": 1200,
+   "cuotas_actuales": 1500,
+   "cuotas_retiro_total": null,
+   "tolerancia": 1e-06,
+   "expected": {
+    "precio_antes": 1.2,
+    "cuotas": -500,
+    "cuotas_nuevas": 1000,
+    "precio_despues": 1.2
+   }
+  },
+  {
+   "name": "partial withdrawal leaving residue below tolerance",
+   "tipo": "retiro",
+   "monto": 1.9999990463256836,
+   "valor_fondo": 9.5367431640625e-07,
+   "cuotas_actuales": 1,
+   "cuotas_retiro_total": null,
+   "tolerancia": 1e-06,
+   "expected": {
+    "precio_antes": 2,
+    "cuotas": -0.9999995231628418,
+    "cuotas_nuevas": 4.76837158203125e-07,
+    "precio_despues": 1
+   }
+  },
+  {
+   "name": "total withdrawal with gain",
+   "tipo": "retiro",
+   "monto": 1150,
+   "valor_fondo": 760.5,
+   "cuotas_actuales": 1664.37,
+   "cuotas_retiro_total": 1000.37,
+   "tolerancia": 1e-06,
+   "expected": {
+    "precio_antes": 1.149574657377,
+    "cuotas": -1000.37,
+    "cuotas_nuevas": 664.0,
+    "precio_despues": 1.145331325301
+   }
+  },
+  {
+   "name": "total withdrawal of the last holder",
+   "tipo": "retiro",
+   "monto": 99.5,
+   "valor_fondo": 0.5,
+   "cuotas_actuales": 100,
+   "cuotas_retiro_total": 100,
+   "tolerancia": 1e-06,
+   "expected": {
+    "precio_antes": 0.995,
+    "cuotas": -100,
+    "cuotas_nuevas": 0,
+    "precio_despues": 1
+   }
+  },
+  {
+   "name": "total withdrawal with float residue left",
+   "tipo": "retiro",
+   "monto": 100,
+   "valor_fondo": 3,
+   "cuotas_actuales": 100.0000005,
+   "cuotas_retiro_total": 100,
+   "tolerancia": 1e-06,
+   "expected": {
+    "precio_antes": 1,
+    "cuotas": -100,
+    "cuotas_nuevas": 0,
+    "precio_despues": 1
+   }
+  },
+  {
+   "name": "total withdrawal with residue above tolerance",
+   "tipo": "retiro",
+   "monto": 1,
+   "valor_fondo": 4,
+   "cuotas_actuales": 1.0000019073486328,
+   "cuotas_retiro_total": 1,
+   "tolerancia": 1e-06,
+   "expected": {
+    "precio_antes": 1,
+    "cuotas": -1,
+    "cuotas_nuevas": 1.9073486328125e-06,
+    "precio_despues": 2097152
+   }
+  },
+  {
+   "name": "zero value share",
+   "tipo": "aporte",
+   "monto": 100,
+   "valor_fondo": 100,
+   "cuotas_actuales": 100,
+   "cuotas_retiro_total": null,
+   "tolerancia": 1e-06,
+   "error": true,
+   "js_expected": {
+    "cuotas": "Infinity"
+   }
+  },
+  {
+   "name": "fund value after smaller than the contribution",
+   "tipo": "aporte",
+   "monto": 100,
+   "valor_fondo": 50,
+   "cuotas_actuales": 100,
+   "cuotas_retiro_total": null,
+   "tolerancia": 1e-06,
+   "error": true,
+   "js_expected": {
+    "precio_antes": -0.5,
+    "cuotas": 200,
+    "cuotas_nuevas": 300,
+    "precio_despues": 0.16666666666666666
+   }
+  },
+  {
+   "name": "total withdrawal by a person without shares",
+   "tipo": "retiro",
+   "monto": 10,
+   "valor_fondo": 90,
+   "cuotas_actuales": 100,
+   "cuotas_retiro_total": 0,
+   "tolerancia": 1e-06,
+   "error": true,
+   "js_expected": {
+    "precio_antes": 0,
+    "cuotas": 0,
+    "cuotas_nuevas": 100,
+    "precio_despues": 0.9
+   }
+  },
+  {
+   "name": "total withdrawal flag on a contribution",
+   "tipo": "aporte",
+   "monto": 10,
+   "valor_fondo": 110,
+   "cuotas_actuales": 100,
+   "cuotas_retiro_total": 5,
+   "tolerancia": 1e-06,
+   "error": true,
+   "js_expected": {
+    "precio_antes": 2,
+    "cuotas": -5,
+    "cuotas_nuevas": 95,
+    "precio_despues": 1.1578947368421053
+   }
+  }
+ ]
+}

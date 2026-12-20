@@ -1,0 +1,66 @@
+from typing import Annotated, Literal
+
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
+
+from .dates import normalize_fecha
+from .domain import (
+    COLUMN_BOUNDS, ENUM_COLUMNS, POSITIVE, clean_name, validate_aporte_cop, validate_retiro_total,
+)
+
+Fecha = Annotated[str, AfterValidator(normalize_fecha)]
+Name = Annotated[str, AfterValidator(clean_name)]
+
+# `inf` pasa cualquier gt/ge y `nan` no tiene constraint: un monto infinito se guardaba con 201
+# y /api/all respondía 500 para siempre (json no serializa inf) sobre un log append-only.
+STRICT_FINITE = ConfigDict(allow_inf_nan=False, extra="forbid")
+
+TRM_DESCRIPTION = "TRM del fondo. Si falta, se usa la de la última valuación guardada."
+
+
+class FondoMovimiento(BaseModel):
+    model_config = STRICT_FINITE
+
+    # ge=0 y no gt=0: un retiro total deja el fondo en 0 con 0 cuotas, y eso es válido.
+    valor_total: float = Field(**COLUMN_BOUNDS["valor_total"])
+    trm: float | None = Field(default=None, **POSITIVE, description=TRM_DESCRIPTION)
+
+
+class Fondo(BaseModel):
+    model_config = STRICT_FINITE
+
+    fecha: Fecha
+    valor_total: float = Field(**POSITIVE)
+    trm: float | None = Field(default=None, **POSITIVE, description=TRM_DESCRIPTION)
+
+
+class Movimiento(BaseModel):
+    model_config = STRICT_FINITE
+
+    fecha: Fecha
+    persona: Name
+    tipo: Literal[*ENUM_COLUMNS["tipo"]]
+    monto: float = Field(
+        **COLUMN_BOUNDS["monto"],
+        description="USD del movimiento. Con retiro_total=true es lo que la persona recibió; si no, lo retirado.",
+    )
+    monto_cop: float = Field(default=0, **COLUMN_BOUNDS["monto_cop"], description="COP pagados; obligatorio en un aporte. En un retiro se ignora.")
+    trm_dia: float = Field(default=0, **COLUMN_BOUNDS["trm_dia"], description="TRM del aporte. En un retiro se ignora y se usa fondo.trm.")
+    fondo: FondoMovimiento
+    retiro_total: bool = Field(
+        default=False,
+        description="Si es true quema las cuotas exactas de la persona y monto es lo que recibió; si es false monto es lo retirado en USD.",
+    )
+
+    @model_validator(mode="after")
+    def aporte_con_cop(self):
+        validate_aporte_cop(self.tipo, self.monto_cop)
+        validate_retiro_total(self.tipo, self.retiro_total)
+        return self
+
+
+class Participante(BaseModel):
+    model_config = STRICT_FINITE
+
+    fecha: Fecha
+    nombre: Name
+    accion: Literal[*ENUM_COLUMNS["accion"]]

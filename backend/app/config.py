@@ -1,0 +1,49 @@
+import os
+from dataclasses import dataclass
+
+MAX_IMPORT_BYTES = 5 * 1024 * 1024
+REQUEST_BODY_MARGIN_BYTES = 64 * 1024
+MAX_XLSX_UNCOMPRESSED_BYTES = 20 * 1024 * 1024
+MAX_XLSX_ROWS = 100_000
+MAX_XLSX_COLUMNS = 30
+BACKUP_STARTUP_GRACE_S = 60
+AUTH_MAX_FAILS = 10
+AUTH_WINDOW_S = 300
+TRM_DESVIACION_AVISO = 0.15
+
+CSP = (
+    "default-src 'self'; "
+    "connect-src 'self' https://www.datos.gov.co; "
+    "img-src 'self' data:; "
+    "style-src 'self' 'unsafe-inline'; "
+    "script-src 'self'; "
+    "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+)
+
+
+@dataclass(frozen=True)
+class Settings:
+    admin_password: str
+    static_dir: str
+    serve_static: bool
+    allowed_origins: list[str]
+    backup_interval_h: float
+    trust_proxy: bool
+    log_level: str
+    app_version: str
+
+
+def load_settings() -> Settings:
+    env = os.environ.get
+    return Settings(
+        # El default "admin" es a propósito: la app no debe quedar inutilizable si se olvida la variable.
+        admin_password=env("ADMIN_PASSWORD", "admin"),
+        static_dir=env("STATIC_DIR", os.path.join(os.path.dirname(__file__), "..", "static")),
+        serve_static=env("SERVE_STATIC", "1").strip().lower() not in ("0", "false", "no"),
+        # Vacío = ningún origen cruzado; sin el filtro, "" dejaba [""] por accidente.
+        allowed_origins=[o.strip() for o in env("ALLOWED_ORIGINS", "").split(",") if o.strip()],
+        backup_interval_h=float(env("BACKUP_INTERVAL_H", "24")),
+        trust_proxy=env("TRUST_PROXY", "").strip().lower() in ("1", "true", "yes"),
+        log_level=env("LOG_LEVEL", "INFO").upper(),
+        app_version=env("APP_VERSION", "dev"),
+    )

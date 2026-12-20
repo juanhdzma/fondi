@@ -1,0 +1,126 @@
+import { useEffect, useLayoutEffect, useRef } from 'react';
+import { Chart, type ChartDataset, type ChartOptions, type Plugin } from 'chart.js/auto';
+import { compact, fmt0, fmtSigned } from '../../utils/format.js';
+import { gainPhrase } from '../../utils/gain-phrase';
+import { cssVar, useTheme, withAlpha } from '../../theme/theme';
+import { dismissTooltipOutside, crosshairHooks, xAxis } from './chart-options';
+import { heroGain, zeroStop, type HeroPoint } from './hero-series';
+import { RANGE_LABELS } from './ranges';
+import { computeCalendarTicks } from './ticks';
+import { formatTimestamp } from './timestamps';
+
+type HeroChartProps = { range: string; points: HeroPoint[]; onHover: (point: HeroPoint | null) => void };
+
+export function HeroChart({ range, points, onHover }: HeroChartProps) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const theme = useTheme();
+  const hoverRef = useRef(onHover);
+  useLayoutEffect(() => { hoverRef.current = onHover; });
+
+  useEffect(() => {
+    if (!canvas.current || !points.length) return;
+    const ticks = computeCalendarTicks(points.map(point => point.ts));
+    const muted = cssVar('--muted');
+    const surface = cssVar('--surface');
+    const [pos, neg] = [cssVar('--pos'), cssVar('--neg')];
+    const gains = points.map(point => heroGain(points[0], point));
+    const [low, high] = [Math.min(0, ...gains), Math.max(0, ...gains)];
+    const pad = (high - low) * 0.12;
+    const split = (chart: Chart, alpha: number) => {
+      const { ctx, chartArea, scales } = chart;
+      if (!chartArea) return 'transparent';
+      const zero = zeroStop(scales.y.getPixelForValue(0), chartArea.top, chartArea.height);
+      const fill = ctx.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
+      fill.addColorStop(0, withAlpha(pos, alpha));
+      fill.addColorStop(zero, withAlpha(pos, alpha));
+      fill.addColorStop(zero, withAlpha(neg, alpha));
+      fill.addColorStop(1, withAlpha(neg, alpha));
+      return fill;
+    };
+
+    const endDot: Plugin<'line'> = {
+      id: 'heroEnd',
+      afterDatasetsDraw(chart) {
+        const end = chart.getDatasetMeta(0).data.at(-1);
+        if (!end) return;
+        const { ctx } = chart;
+        ctx.save();
+        ctx.fillStyle = gains.at(-1)! < 0 ? neg : pos;
+        ctx.strokeStyle = surface;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(end.x, end.y, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      },
+    };
+
+    const dataset: ChartDataset<'line'> = {
+      data: points.map((point, index) => ({ x: point.ts, y: gains[index] })),
+      borderColor: context => split(context.chart, 1),
+      backgroundColor: context => split(context.chart, 0.18),
+      fill: 'origin',
+      borderWidth: 2.5,
+      pointRadius: 0,
+      pointHoverRadius: 5,
+      pointHoverBackgroundColor: context => (context.parsed?.y ?? 0) < 0 ? neg : pos,
+      pointHoverBorderColor: surface,
+      pointHoverBorderWidth: 3,
+      tension: 0,
+    };
+    const options: ChartOptions<'line'> = {
+        animation: false,
+        events: ['mousemove', 'mouseout', 'click', 'touchstart', 'touchmove'],
+        responsive: true,
+        maintainAspectRatio: false,
+        layout: { padding: { left: 2, right: 8, top: 8, bottom: 4 } },
+        interaction: { mode: 'index', intersect: false },
+        onHover: (_event, elements) => {
+          hoverRef.current(elements.length ? points[elements[0].index] : null);
+        },
+        plugins: { legend: { display: false }, tooltip: { enabled: false } },
+        scales: {
+          x: {
+            ...xAxis(ticks),
+            ticks: { display: true, color: muted, font: { size: 12 }, maxRotation: 0, autoSkip: true, autoSkipPadding: 18, callback: value => formatTimestamp(Number(value)) },
+          },
+          y: {
+            position: 'left',
+            suggestedMin: low < 0 ? low - pad : 0,
+            suggestedMax: high > 0 ? high + pad : low < 0 ? 0 : 1,
+            ticks: { color: muted, font: { size: 12 }, maxTicksLimit: 5, callback: value => value === 0 ? '0' : fmtSigned(Number(value), compact) },
+            grid: { color: context => context.tick?.value === 0 ? withAlpha(muted, 0.55) : cssVar('--line') },
+            border: { display: false },
+          },
+        },
+    };
+
+    const chart = new Chart(canvas.current, {
+      type: 'line',
+      data: { datasets: [dataset] },
+      plugins: [endDot, { id: 'heroCrosshair', ...crosshairHooks(muted, () => hoverRef.current(null)) }],
+      options,
+    });
+    const stopOutsideDismiss = dismissTooltipOutside(chart, canvas.current);
+    return () => {
+      stopOutsideDismiss();
+      chart.destroy();
+    };
+  }, [points, theme]);
+
+  if (!points.length) return <div className="empty"><div className="empty-title">Sin historial</div><p className="empty-text">El gráfico aparecerá después de la primera valuación.</p></div>;
+
+  const gain = heroGain(points[0], points.at(-1));
+
+  return (
+    <>
+      <div className="hero-canvas">
+        <canvas ref={canvas} role="img" aria-label="Ganancia del fondo en el período" aria-describedby="chart-hero-summary" />
+      </div>
+      <p className="sr-only" id="chart-hero-summary">
+        En {RANGE_LABELS[range]} el fondo {gainPhrase(Math.round(gain), fmt0)}.
+      </p>
+    </>
+  );
+}

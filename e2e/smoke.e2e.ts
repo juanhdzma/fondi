@@ -11,7 +11,7 @@ test('a first contribution recorded in Admin shows up in Resumen and Movimientos
   await page.getByRole('button', { name: /Participantes/ }).click();
   await page.getByLabel('Nuevo participante').fill('Ana');
   await page.getByRole('button', { name: 'Agregar' }).click();
-  await expect(page.getByRole('button', { name: /Participantes/ })).toContainText('1 activos');
+  await expect(page.getByRole('button', { name: /Participantes/ })).toContainText('1 activo');
 
   await page.getByRole('button', { name: 'Movimiento', exact: true }).click();
   await page.getByRole('button', { name: 'Continuar' }).click();

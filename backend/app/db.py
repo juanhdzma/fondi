@@ -1,11 +1,19 @@
-import datetime as dt
-import glob
 import os
 import sqlite3
 from contextlib import contextmanager
 
-DB_PATH = os.environ.get("DB_PATH", "/data/fondi.db")
-BACKUPS_TO_KEEP = 5
+from .backups import PREIMPORT, backup_db, remove_orphan_tmp
+
+TABLES = {
+    "historial_fondo": ("fecha", "valor_total", "precio_cuota", "cuotas_circ", "trm"),
+    "movimientos": ("fecha", "persona", "tipo", "monto", "precio_cuota_dia", "cuotas", "monto_cop", "trm_dia"),
+    "participantes_config": ("fecha", "nombre", "accion"),
+}
+
+
+def db_path() -> str:
+    return os.environ.get("DB_PATH", "/data/fondi.db")
+
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS historial_fondo (
@@ -40,9 +48,8 @@ CREATE TABLE IF NOT EXISTS participantes_config (
 
 @contextmanager
 def get_conn():
-    conn = sqlite3.connect(DB_PATH, timeout=10)
+    conn = sqlite3.connect(db_path(), timeout=10)
     conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA busy_timeout = 10000")
     try:
         yield conn
         conn.commit()
@@ -54,54 +61,84 @@ def init_db():
     with get_conn() as conn:
         conn.execute("PRAGMA journal_mode = WAL")
         conn.executescript(SCHEMA)
-        # Escritura de prueba: si el proceso no puede escribir la DB (caso típico: un volumen
-        # creado por una imagen que corría como root), sin esto el container arranca "healthy",
-        # lee perfecto y solo revienta al guardar — un aporte a la vez, en producción.
+        # Prueba de escritura: sin ella un volumen read-only deja el container "healthy" y solo fallan los saves.
         conn.execute("PRAGMA user_version = 1")
+    remove_orphan_tmp(db_path())
+    _restrict_permissions(db_path())
 
 
-# El import es destructivo y el modelo es append-only (no hay UPDATE/DELETE para deshacer
-# a mano): sin esta copia, importar el archivo equivocado es pérdida total de la historia.
-def backup_db():
-    if not os.path.isfile(DB_PATH):
-        return None
+def _restrict_permissions(path):
+    try:
+        os.chmod(path, 0o600)
+    except OSError:
+        pass
 
-    stamp = dt.datetime.now().strftime("%Y%m%dT%H%M%S")
-    destino = f"{DB_PATH}.{stamp}.bak"
+
+def _insert_rows(conn, table, rows):
+    columns = TABLES[table]
+    conn.executemany(
+        f"INSERT INTO {table} ({', '.join(columns)}) VALUES ({', '.join(':' + c for c in columns)})",
+        rows,
+    )
+
+
+def insert_historial(conn, row):
+    _insert_rows(conn, "historial_fondo", [row])
+
+
+def insert_movimiento(conn, row):
+    _insert_rows(conn, "movimientos", [row])
+
+
+def insert_participante(conn, row):
+    _insert_rows(conn, "participantes_config", [row])
+
+
+# ORDER BY explícito: sin él el orden es el de inserción (el del xlsx tras un import) y el
+# front resuelve "última acción/valuación" por posición.
+def fetch_all():
     with get_conn() as conn:
-        destino_conn = sqlite3.connect(destino)
-        try:
-            conn.backup(destino_conn)
-        finally:
-            destino_conn.close()
-
-    for viejo in sorted(glob.glob(f"{DB_PATH}.*.bak"))[:-BACKUPS_TO_KEEP]:
-        try:
-            os.remove(viejo)
-        except OSError:
-            pass
-
-    return destino
+        return {
+            table: [
+                dict(r) for r in conn.execute(
+                    f"SELECT {', '.join(columns)} FROM {table} ORDER BY fecha, id"
+                )
+            ]
+            for table, columns in TABLES.items()
+        }
 
 
+def sum_cuotas(conn, persona=None):
+    row = conn.execute(
+        "SELECT COALESCE(SUM(cuotas), 0) AS total, "
+        "COALESCE(SUM(CASE WHEN persona = ? THEN cuotas END), 0) AS persona FROM movimientos",
+        (persona,),
+    ).fetchone()
+    return row["total"], row["persona"]
+
+
+# BEGIN IMMEDIATE antes de leer las cuotas: sin él dos retiros concurrentes leen el mismo saldo
+# y ambos pasan la validación (el log es append-only, no hay cómo deshacerlo).
+def begin_write(conn):
+    conn.execute("BEGIN IMMEDIATE")
+
+
+def last_trm(conn):
+    row = conn.execute("SELECT trm FROM historial_fondo WHERE trm > 0 ORDER BY fecha DESC, id DESC LIMIT 1").fetchone()
+    return row["trm"] if row else None
+
+
+def has_historial(conn):
+    return conn.execute("SELECT 1 FROM historial_fondo LIMIT 1").fetchone() is not None
+
+
+# El backup va dentro del lock de escritura: si no, un movimiento entre el backup y el DELETE se pierde sin quedar en el respaldo.
 def replace_all(historial, movimientos, participantes_config):
-    backup_db()
     with get_conn() as conn:
-        conn.execute("DELETE FROM historial_fondo")
-        conn.execute("DELETE FROM movimientos")
-        conn.execute("DELETE FROM participantes_config")
-
-        conn.executemany(
-            "INSERT INTO historial_fondo (fecha, valor_total, precio_cuota, cuotas_circ, trm) "
-            "VALUES (:fecha, :valor_total, :precio_cuota, :cuotas_circ, :trm)",
-            historial,
-        )
-        conn.executemany(
-            "INSERT INTO movimientos (fecha, persona, tipo, monto, precio_cuota_dia, cuotas, monto_cop, trm_dia) "
-            "VALUES (:fecha, :persona, :tipo, :monto, :precio_cuota_dia, :cuotas, :monto_cop, :trm_dia)",
-            movimientos,
-        )
-        conn.executemany(
-            "INSERT INTO participantes_config (fecha, nombre, accion) VALUES (:fecha, :nombre, :accion)",
-            participantes_config,
-        )
+        begin_write(conn)
+        backup_db(db_path(), PREIMPORT)
+        for table in TABLES:
+            conn.execute(f"DELETE FROM {table}")
+        _insert_rows(conn, "historial_fondo", historial)
+        _insert_rows(conn, "movimientos", movimientos)
+        _insert_rows(conn, "participantes_config", participantes_config)

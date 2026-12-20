@@ -1,6 +1,19 @@
-import { API_BASE_URL, MOCK_MODE, MOCK_HISTORIAL, MOCK_MOVIMIENTOS, MOCK_PARTICIPANTES_LOG } from '../config.js';
-import { S } from '../state.js';
+import { API_BASE_URL, MOCK_MODE, MOCK_HISTORIAL, MOCK_MOVIMIENTOS, MOCK_PARTICIPANTES_LOG } from '../state/config.js';
+import { DEFAULT_META, S } from '../state/state.js';
 import { shiftToCurrentWeek } from '../utils/dates.js';
+
+const STATUS_MESSAGES = {
+  401: 'La clave de administrador no es correcta',
+  413: 'El archivo es demasiado grande',
+  429: 'Demasiados intentos fallidos, espera unos minutos',
+};
+
+export async function parseResponse(r) {
+  if (r.ok) return r.json();
+  const body = await r.json().catch(() => null);
+  const detail = typeof body?.detail === 'string' ? body.detail : '';
+  throw new Error(detail || STATUS_MESSAGES[r.status] || `El servidor respondió con error ${r.status}`);
+}
 
 async function postJSON(path, body, adminKey) {
   const r = await fetch(`${API_BASE_URL}${path}`, {
@@ -8,11 +21,7 @@ async function postJSON(path, body, adminKey) {
     headers: { 'Content-Type': 'application/json', 'X-Admin-Key': adminKey },
     body: JSON.stringify(body),
   });
-  if (!r.ok) {
-    const detail = await r.json().catch(() => ({}));
-    throw new Error(detail.detail || `Error ${r.status}`);
-  }
-  return r.json();
+  return parseResponse(r);
 }
 
 export function postMovimiento(payload, adminKey) {
@@ -43,17 +52,14 @@ export async function postImportXlsx(file, adminKey) {
     headers: { 'X-Admin-Key': adminKey },
     body: formData,
   });
-  if (!r.ok) {
-    const detail = await r.json().catch(() => ({}));
-    throw new Error(detail.detail || `Error ${r.status}`);
-  }
-  return r.json();
+  return parseResponse(r);
 }
 
 // datos.gov.co es un tercero fuera de nuestro control: sin timeout, un día que responda lento
 // el fetch se queda colgado el default del browser (decenas de segundos) — y como el
 // dashboard espera por él, la página entera se queda en skeleton por una TRM que tiene fallback.
 const TRM_TIMEOUT_MS = 4000;
+const FALLBACK_TRM = 4000;
 const TRM_CACHE_KEY = 'fondi:last-trm';
 
 function ultimaTrm() {
@@ -65,43 +71,47 @@ function ultimaTrm() {
   }
 }
 
+// `real` distingue una TRM verdadera (datos.gov.co o su caché) del valor de emergencia, que nunca
+// se guarda ni se manda al backend.
 export async function fetchTRM() {
   try {
-    // TRM oficial Colombia — Superfinanciera vía datos.gov.co
     const r = await fetch('https://www.datos.gov.co/resource/32sa-8pi3.json?$limit=1&$order=vigenciadesde+DESC',
       { signal: AbortSignal.timeout(TRM_TIMEOUT_MS) });
     if (!r.ok) throw new Error(`TRM ${r.status}`);
     const d = await r.json();
-    S.trm = parseFloat(d[0]?.valor);
-    if (!Number.isFinite(S.trm) || S.trm <= 0) throw new Error('TRM inválida');
-    try { localStorage.setItem(TRM_CACHE_KEY, String(S.trm)); } catch {}
-    return { cached: false };
+    const trm = parseFloat(d[0]?.valor);
+    if (!Number.isFinite(trm) || trm <= 0) throw new Error('TRM inválida');
+    S.trm = trm;
+    S.trmReal = true;
+    try { localStorage.setItem(TRM_CACHE_KEY, String(trm)); } catch {}
+    return { cached: false, real: true };
   } catch {
-    S.trm = ultimaTrm() || 4000;
-    try { localStorage.setItem(TRM_CACHE_KEY, String(S.trm)); } catch {}
-    return { cached: true };
+    const cached = ultimaTrm();
+    S.trm = cached || FALLBACK_TRM;
+    S.trmReal = cached !== null;
+    return { cached: true, real: S.trmReal };
   }
 }
 
-export async function fetchAll() {
+export async function fetchAll({ trm = true } = {}) {
   // La TRM va en paralelo, no antes: nunca rechaza (tiene fallback) y los datos del fondo no
   // dependen de ella, así que no tiene por qué demorar el render.
-  const trmListo = fetchTRM();
+  const trmListo = trm ? fetchTRM() : Promise.resolve(null);
   let error = null;
   try {
-    let historial, movimientos, participantesLog;
+    let historial, movimientos, participantesLog, meta = DEFAULT_META, avisos = [];
     if (MOCK_MODE) {
       const last = MOCK_HISTORIAL.at(-1).fecha;
       historial = shiftToCurrentWeek(MOCK_HISTORIAL, last);
       movimientos = shiftToCurrentWeek(MOCK_MOVIMIENTOS, last);
       participantesLog = shiftToCurrentWeek(MOCK_PARTICIPANTES_LOG, last);
     } else {
-      const r = await fetch(`${API_BASE_URL}/api/all`);
-      if (!r.ok) throw new Error(`Error ${r.status} leyendo el backend`);
-      const data = await r.json();
+      const data = await parseResponse(await fetch(`${API_BASE_URL}/api/all`));
       historial = data.historial;
       movimientos = data.movimientos;
       participantesLog = data.participantes_config;
+      meta = data.meta ?? DEFAULT_META;
+      avisos = data.avisos ?? [];
     }
 
     // El backend es un log append-only: el admin puede backdatear una valuación
@@ -116,10 +126,11 @@ export async function fetchAll() {
 
     S.movimientos = movimientos;
     S.participantesLog = participantesLog;
+    S.meta = { ...DEFAULT_META, ...meta };
+    S.avisos = avisos;
 
   } catch (err) {
     error = err instanceof Error ? err.message : String(err);
   }
-  const trm = await trmListo;
-  return { error, trm };
+  return { error, trm: await trmListo };
 }

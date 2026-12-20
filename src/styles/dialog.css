@@ -1,0 +1,7 @@
+.dialog-content { width: calc(100% - 2rem); max-width: 28rem; margin: auto; padding: 1.5rem; border: 0; border-radius: 1rem; outline: 0; background: var(--menu); color: var(--text); box-shadow: var(--shadow-pop); }
+.dialog-content::backdrop { background: var(--scrim); }
+.dialog-layout { display: grid; justify-items: center; gap: 1.25rem; }
+.dialog-header { display: grid; gap: 0.5rem; text-align: center; }
+.dialog-title { color: var(--text); font-size: 1.125rem; font-weight: 600; }
+.dialog-description { max-width: 42ch; color: var(--muted); font-size: 0.875rem; line-height: 1.5rem; text-align: justify; text-align-last: center; hyphens: auto; }
+.dialog-footer { display: flex; justify-content: center; gap: 0.5rem; }
