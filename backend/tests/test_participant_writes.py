@@ -1,6 +1,6 @@
 import pytest
 
-from .helpers import ADMIN
+from .helpers import ADMIN, db_rows
 
 
 @pytest.mark.parametrize("accion", ["agregar", "quitar", "ocultar", "mostrar"])
@@ -13,7 +13,7 @@ def test_post_participante_accepts_every_action_and_persists_it(client, accion):
     assert r.status_code == 201
 
     expected = [payload] if accion == "agregar" else [first, payload]
-    assert client.get("/api/all").json()["participantes_config"] == expected
+    assert db_rows("participantes_config") == expected
 
 
 def test_participante_rejects_unknown_action(client):
@@ -46,7 +46,7 @@ def test_adding_an_active_name_is_rejected_whatever_its_case(client):
         r = _participante(client, name, "agregar")
         assert r.status_code == 400
         assert r.json()["detail"] == "Ya existe el participante Ana"
-    assert len(client.get("/api/all").json()["participantes_config"]) == 1
+    assert len(db_rows("participantes_config")) == 1
 
 
 def test_a_removed_participant_can_be_added_again_with_the_same_spelling_only(client):
@@ -63,7 +63,7 @@ def test_other_actions_resolve_the_stored_spelling_and_reject_strangers(client):
     r = _participante(client, "ANA", "ocultar")
     assert r.status_code == 201
     assert r.json()["message"] == "Participante Ana ocultado"
-    assert client.get("/api/all").json()["participantes_config"][-1]["nombre"] == "Ana"
+    assert db_rows("participantes_config")[-1]["nombre"] == "Ana"
 
     r = _participante(client, "Zeta", "ocultar")
     assert r.status_code == 400
@@ -75,11 +75,11 @@ def test_a_movement_needs_an_active_participant_and_keeps_the_stored_spelling(cl
     r = _aporte(client, "Ana")
     assert r.status_code == 400
     assert r.json()["detail"] == "Ana no es un participante activo"
-    assert client.get("/api/all").json()["movimientos"] == []
+    assert db_rows("movimientos") == []
 
     _participante(client, "Ana", "agregar", "2026-01-01T00:00")
     assert _aporte(client, "ana").status_code == 201
-    assert client.get("/api/all").json()["movimientos"][0]["persona"] == "Ana"
+    assert db_rows("movimientos")[0]["persona"] == "Ana"
 
     _participante(client, "Ana", "quitar", "2026-01-11T00:00")
     assert _aporte(client, "Ana", fecha="2026-01-12T00:00").json()["detail"] == "Ana no es un participante activo"

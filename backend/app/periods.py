@@ -1,6 +1,6 @@
 from datetime import date, timedelta
 
-from .domain import CHART_PERIODS
+from .domain import CHART_PERIODS, period_gain_pct
 
 RECENT_PERIODS = 12
 GRAINS = tuple(value for value, _ in CHART_PERIODS)
@@ -21,12 +21,6 @@ def next_bucket(day: date, grain: str) -> date:
     if grain == "month":
         return date(day.year + day.month // 12, day.month % 12 + 1, 1)
     return day + timedelta(days=7)
-
-
-def period_gain_pct(start_gain: float, end_gain: float, end_value: float):
-    gained = end_gain - start_gain
-    capital = end_value - gained
-    return gained / capital * 100 if capital > 0 else None
 
 
 def _gap(start: date) -> dict:

@@ -56,6 +56,6 @@ test('a first contribution recorded in Admin shows up in Resumen and Movimientos
   await page.getByRole('button', { name: 'Guardar movimiento' }).click();
   await expect(page.getByText(/Retiro total de Ana por US\$ 1\.050,00 guardado/)).toBeVisible();
 
-  const { movimientos } = await (await page.request.get('/api/all')).json();
-  expect(movimientos.reduce((total: number, m: { cuotas: number }) => total + m.cuotas, 0)).toBe(0);
+  const people: { cuotas: number }[] = await (await page.request.get('/api/participantes')).json();
+  expect(people.reduce((total, person) => total + person.cuotas, 0)).toBe(0);
 });

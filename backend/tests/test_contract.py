@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 import app.routes as routes
 from app.main import create_app
 
-from .helpers import ADMIN, HIST_HEADER, MOV_HEADER, aporte, import_sheets, retiro
+from .helpers import ADMIN, HIST_HEADER, MOV_HEADER, aporte, db_rows, import_sheets, retiro
 
 pytestmark = pytest.mark.team
 
@@ -56,7 +56,6 @@ def test_all_exposes_meta_from_the_real_constants(client):
     assert meta == {
         "tipos": ["aporte", "retiro"],
         "acciones": ["agregar", "quitar", "ocultar", "mostrar"],
-        "tolerancia_cuotas": 1e-6,
         "auth_max_fails": 10,
         "auth_window_s": 300,
         "trm_desviacion_aviso": 0.15,
@@ -117,14 +116,14 @@ def test_retiro_ignores_client_cop_and_uses_the_fondo_trm(client):
     ))
     assert r.status_code == 201
 
-    ultimo = client.get("/api/all").json()["movimientos"][-1]
+    ultimo = db_rows("movimientos")[-1]
     assert ultimo["monto_cop"] == 420000
     assert ultimo["trm_dia"] == 4200
 
 
 def test_aporte_keeps_the_cop_and_trm_sent(client):
     post(client, "/api/movimiento", aporte(monto_cop=333000, trm_dia=3330))
-    mov = client.get("/api/all").json()["movimientos"][0]
+    mov = db_rows("movimientos")[0]
     assert (mov["monto_cop"], mov["trm_dia"]) == (333000, 3330)
 
 
@@ -137,11 +136,11 @@ def test_missing_trm_uses_the_latest_from_the_history(client):
 
     r = post(client, "/api/movimiento", aporte(fondo={"valor_total": 100, "trm": None}))
     assert r.status_code == 201
-    assert client.get("/api/all").json()["historial"][-1]["trm"] == 3900
+    assert db_rows("historial_fondo")[-1]["trm"] == 3900
 
     r = post(client, "/api/fondo", {"fecha": "2026-01-12", "valor_total": 120})
     assert r.status_code == 201
-    assert client.get("/api/all").json()["historial"][-1]["trm"] == 3900
+    assert db_rows("historial_fondo")[-1]["trm"] == 3900
 
 
 def test_no_trm_and_no_history_responds_400(client):
@@ -152,7 +151,7 @@ def test_no_trm_and_no_history_responds_400(client):
     r = post(client, "/api/fondo", {"fecha": "2026-01-10", "valor_total": 100})
     assert r.status_code == 400
     assert r.json()["detail"] == "No hay una TRM disponible; ingresa una"
-    assert client.get("/api/all").json()["historial"] == []
+    assert db_rows("historial_fondo") == []
 
 
 def test_standalone_fondo_requires_a_positive_value_but_the_movimiento_accepts_zero(client):
@@ -190,13 +189,14 @@ def test_validation_errors_are_in_spanish_without_echoing_the_value(client, camp
 
 def test_persona_is_stored_trimmed_and_the_date_normalized(client):
     post(client, "/api/movimiento", aporte(persona="  Ana ", fecha="2026-01-10 08:30"))
-    mov = client.get("/api/all").json()["movimientos"][0]
+    mov = db_rows("movimientos")[0]
     assert mov["persona"] == "Ana"
     assert mov["fecha"] == "2026-01-10T08:30"
 
 
-def test_retiro_total_is_documented_in_the_schema(client):
-    props = client.get("/openapi.json").json()["components"]["schemas"]["Movimiento"]["properties"]
+def test_retiro_total_is_documented_in_the_schema(client, monkeypatch):
+    monkeypatch.setenv("ENABLE_DOCS", "1")
+    props = TestClient(create_app()).get("/openapi.json").json()["components"]["schemas"]["Movimiento"]["properties"]
     assert "recibió" in props["retiro_total"]["description"]
     assert "recibió" in props["monto"]["description"]
 
@@ -227,7 +227,7 @@ def test_concurrent_full_balance_withdrawals_let_only_one_through(client, monkey
 
     assert second_request_started.is_set()
     assert statuses == [201, 400]
-    assert len(client.get("/api/all").json()["movimientos"]) == 2
+    assert len(db_rows("movimientos")) == 2
 
 
 def test_startup_logs_structured_configuration(tmp_path, monkeypatch, caplog):

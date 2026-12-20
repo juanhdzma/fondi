@@ -33,6 +33,7 @@ STATUS_MESSAGES = {
 _MESSAGES = {
     "greater_than": lambda ctx: messages.must_be_greater(ctx["gt"]),
     "greater_than_equal": lambda ctx: messages.must_be_at_least(ctx["ge"]),
+    "less_than_equal": lambda ctx: messages.must_be_at_most(ctx["le"]),
     "string_too_short": lambda ctx: f"debe tener al menos {ctx['min_length']} caracteres",
     "string_too_long": lambda ctx: f"no puede pasar de {ctx['max_length']} caracteres",
     "value_error": lambda ctx: str(ctx["error"]),

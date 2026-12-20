@@ -1,4 +1,5 @@
 import pytest
+from .helpers import db_all, db_rows
 
 from tests.helpers import ADMIN, aporte, retiro
 
@@ -30,7 +31,7 @@ def test_preview_matches_what_the_post_stores(client):
         persona="Ana", fecha="2026-01-12T00:00", monto=50, fondo={"valor_total": 270, "trm": 3300},
     ))
     assert r.status_code == 201
-    stored = [m for m in client.get("/api/all").json()["movimientos"] if m["fecha"] == "2026-01-12T00:00"][0]
+    stored = [m for m in db_rows("movimientos") if m["fecha"] == "2026-01-12T00:00"][0]
     assert stored["cuotas"] == pytest.approx(body["cuotas"])
     assert stored["precio_cuota_dia"] == pytest.approx(body["precio_antes"])
 
@@ -63,7 +64,7 @@ def test_rejects_unknown_or_inactive_people_and_bad_input(client):
 
 def test_preview_is_public_and_writes_nothing(client):
     assert preview(client).status_code == 200
-    assert client.get("/api/all").json()["movimientos"] == []
+    assert db_rows("movimientos") == []
 
 
 def test_fund_preview_first_record_and_changes(client):
@@ -82,15 +83,13 @@ def test_fund_preview_needs_shares_once_there_is_history(client):
     assert client.get("/api/fondo/preview?valor_total=0").status_code == 422
 
 
-def test_all_carries_the_deduped_history_and_the_fund_block(client):
-    empty = client.get("/api/all").json()
-    assert empty["fondo"] == {"ultima": None, "cuotas_circ": 0, "precio_cuota": 1}
+def test_all_carries_the_last_valuation_the_meta_and_no_raw_tables(client):
+    assert client.get("/api/all").json()["fondo"] == {"ultima": None}
     client.post("/api/movimiento", headers=ADMIN, json=aporte(fecha="2026-01-10T09:00"))
     client.post("/api/fondo", headers=ADMIN, json={"fecha": "2026-01-10T18:00", "valor_total": 130, "trm": 3300})
     client.post("/api/fondo", headers=ADMIN, json={"fecha": "2026-01-09T10:00", "valor_total": 90, "trm": 3300})
+    assert [h["fecha"][:10] for h in db_all()["historial"]] == ["2026-01-09", "2026-01-10"]
     body = client.get("/api/all").json()
-    assert [h["fecha"][:10] for h in body["historial"]] == ["2026-01-09", "2026-01-10"]
-    assert body["historial"][-1]["valor_total"] == 130
-    assert body["fondo"]["ultima"]["valor_total"] == 130
-    assert body["fondo"]["cuotas_circ"] == 100 and body["fondo"]["precio_cuota"] == pytest.approx(1.3)
+    assert set(body) == {"fondo", "meta", "avisos"}
+    assert body["fondo"]["ultima"]["valor_total"] == 130 and body["fondo"]["ultima"]["fecha"] == "2026-01-10T18:00"
     assert [r["valor"] for r in body["meta"]["rangos_hero"]] == ["1W", "2W", "1M", "3M", "6M", "1A", "todo"]

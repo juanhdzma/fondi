@@ -1,7 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from app.db import get_conn, init_db, insert_participante
+from app.db import get_conn, init_db, insert_row
 from app.main import create_app
 
 TEAM = ("Ana", "Patico", "Otro", "Beto", "Cata", "Berta", "Carlos")
@@ -20,7 +20,7 @@ def client(request, tmp_path, monkeypatch):
         if request.node.get_closest_marker("team"):
             with get_conn() as conn:
                 for name in TEAM:
-                    insert_participante(conn, {"fecha": "2000-01-01T00:00", "nombre": name, "accion": "agregar"})
+                    insert_row(conn, "participantes_config", {"fecha": "2000-01-01T00:00", "nombre": name, "accion": "agregar"})
         yield c
 
 

@@ -103,7 +103,7 @@ Copy `.env.example` to `.env`. Everything has a default; only the password matte
 
 Fondi is built for a trusted home network, not the public internet.
 
-- **Reads are public.** `GET /api/all` and `/api/export` need no auth: anyone who can reach the URL can read every contribution, the fund value and each person's shares.
+- **Reads are public.** Every `GET` (`/api/resumen`, `/api/participantes`, `/api/movimientos/vista`, `/api/export` and the rest) needs no auth: anyone who can reach the URL can read every contribution, the fund value and each person's shares.
 - **Writes need `ADMIN_PASSWORD`**, checked server-side on every request. It defaults to `admin` so a missing variable never locks you out; set your own.
 - **Failed logins are rate-limited** per client (10 per 5 minutes; IPv6 clients are counted per /64). Behind a reverse proxy set `TRUST_PROXY=1` so the limit counts real clients; leave it off when the port is exposed directly.
 - **Port 8080 is plain HTTP**, meant for a LAN only. The admin password travels in a header on every write.

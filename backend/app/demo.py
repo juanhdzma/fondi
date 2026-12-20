@@ -3,6 +3,7 @@ import json
 from datetime import date, timedelta
 from pathlib import Path
 
+from .dates import today_local
 from .db import db_path, fetch_all, init_db, replace_all
 
 DEMO_DATA = Path(__file__).with_name("demo_data.json")
@@ -19,7 +20,7 @@ def shifted_demo_data(today: date) -> dict[str, list[dict]]:
 
 
 def seed_demo(today: date | None = None) -> None:
-    data = shifted_demo_data(today or date.today())
+    data = shifted_demo_data(today or today_local())
     init_db()
     replace_all(data["historial_fondo"], data["movimientos"], data["participantes_config"])
 

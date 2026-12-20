@@ -24,3 +24,12 @@ def test_accepted_formats_are_normalized(raw, expected):
 def test_non_real_dates_or_other_formats_are_rejected(raw):
     with pytest.raises(DomainError, match="no es una fecha válida"):
         normalize_fecha(raw)
+
+
+def test_today_local_is_the_bogota_date_not_the_utc_one():
+    from datetime import date, datetime, timezone
+
+    from app.dates import today_local
+
+    assert today_local(datetime(2026, 1, 1, 2, 0, tzinfo=timezone.utc)) == date(2025, 12, 31)
+    assert today_local(datetime(2026, 1, 1, 5, 0, tzinfo=timezone.utc)) == date(2026, 1, 1)

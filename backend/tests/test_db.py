@@ -3,7 +3,7 @@ import sqlite3
 import pytest
 
 from app import db as db_module
-from app.db import get_conn, insert_historial, last_trm, replace_all
+from app.db import get_conn, insert_row, last_trm, replace_all
 
 from .helpers import ADMIN
 
@@ -15,7 +15,7 @@ def history_row(fecha, trm):
 def insert_history(*rows):
     with get_conn() as conn:
         for row in rows:
-            insert_historial(conn, row)
+            insert_row(conn, "historial_fondo", row)
 
 
 def latest_trm():

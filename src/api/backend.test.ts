@@ -40,7 +40,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 const trmBody = (trm = 4000, fresca = true) => json({ trm, fresca });
 const HERO = { rangos: { '1M': { puntos: [], cambio_pct: null, cambio_cop_pct: null, cambio_trm_pct: null, spots: { usd: null, cop: null, trm: null } } } };
-const FONDO = { ultima: { fecha: '2026-01-01', valor_total: 1, precio_cuota: 1, cuotas_circ: 1, trm: 4000 }, cuotas_circ: 1, precio_cuota: 1 };
+const FONDO = { ultima: { fecha: '2026-01-01', valor_total: 1, precio_cuota: 1, cuotas_circ: 1, trm: 4000 } };
 
 type Reply = Response | Promise<Response>;
 
@@ -107,7 +107,7 @@ describe('fetchTRM', () => {
 });
 
 describe('fetchAll', () => {
-  const meta = { ...DEFAULT_META, tolerancia_cuotas: 0.5 };
+  const meta = { ...DEFAULT_META, trm_desviacion_aviso: 0.5 };
   const avisos = [{ codigo: 'cuotas_inconsistentes', mensaje: 'x' }];
 
   it('trm:false no pide la TRM', async () => {
@@ -122,7 +122,7 @@ describe('fetchAll', () => {
     const result = await fetchAll();
     expect(calls.some(url => url.includes(TRM_URL))).toBe(true);
     expect(result.trm?.real).toBe(true);
-    expect(S.meta.tolerancia_cuotas).toBe(0.5);
+    expect(S.meta.trm_desviacion_aviso).toBe(0.5);
     expect(S.avisos).toHaveLength(1);
     expect(S.fondo).toEqual(FONDO);
   });
@@ -135,9 +135,9 @@ describe('fetchAll', () => {
   });
 
   it('un meta parcial se mezcla con los defaults', async () => {
-    serve({ all: { meta: { tolerancia_cuotas: 0.5 } } });
+    serve({ all: { meta: { trm_desviacion_aviso: 0.5 } } });
     await fetchAll({ trm: false });
-    expect(S.meta).toEqual({ ...DEFAULT_META, tolerancia_cuotas: 0.5 });
+    expect(S.meta).toEqual({ ...DEFAULT_META, trm_desviacion_aviso: 0.5 });
   });
 
   it('un backend viejo sin meta deja los defaults', async () => {

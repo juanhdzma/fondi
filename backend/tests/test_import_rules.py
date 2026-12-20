@@ -3,7 +3,7 @@ import pytest
 from app.db import TABLES
 from app.domain import ENUM_COLUMNS
 
-from .helpers import HIST_HEADER, MOV_HEADER, PART_HEADER, assert_db_empty, assert_rechazado, import_sheets, mov_sheet
+from .helpers import HIST_HEADER, MOV_HEADER, PART_HEADER, assert_db_empty, assert_rechazado, db_rows, import_sheets, mov_sheet
 
 HISTORIAL_ROW = ["2026-01-01", 100, 1, 100, 4000]
 RETIRO_ROW = ["2026-01-01", "Ana", "retiro", 10, 1, -10, 0, 0]
@@ -55,7 +55,7 @@ def test_a_blank_text_cell_in_an_optional_number_column_counts_as_zero(client):
     r = import_sheets(client, mov_sheet(["2026-01-01", "Ana", "retiro", 10, 1, -10, "  ", " "]))
 
     assert r.status_code == 200
-    movimiento = client.get("/api/all").json()["movimientos"][0]
+    movimiento = db_rows("movimientos")[0]
     assert (movimiento["monto_cop"], movimiento["trm_dia"]) == (0, 0)
 
 

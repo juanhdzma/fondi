@@ -1,12 +1,8 @@
-from .domain import calcular_movimiento, calcular_valuacion, validate_saldo
+from .domain import calcular_movimiento, calcular_valuacion, share_pct, validate_saldo
 
 
 def change_pct(new, current):
     return (new - current) / current * 100 if current > 0 else 0.0
-
-
-def _share_pct(part, total):
-    return max(0, part) / total * 100 if total > 0 else 0.0
 
 
 def preview_movimiento(m, persona, total_cuotas, persona_cuotas, current_price):
@@ -20,8 +16,8 @@ def preview_movimiento(m, persona, total_cuotas, persona_cuotas, current_price):
         "cuotas_nuevas": calculated.cuotas_nuevas,
         "precio_despues": calculated.precio_despues,
         "cambio_precio_pct": change_pct(calculated.precio_despues, current_price),
-        "participacion_antes_pct": _share_pct(persona_cuotas, total_cuotas),
-        "participacion_despues_pct": _share_pct(persona_cuotas + calculated.cuotas, total_cuotas + calculated.cuotas),
+        "participacion_antes_pct": share_pct(persona_cuotas, total_cuotas),
+        "participacion_despues_pct": share_pct(persona_cuotas + calculated.cuotas, total_cuotas + calculated.cuotas),
         "fondo_huerfano": m.retiro_total and calculated.cuotas_nuevas == 0,
     }
 

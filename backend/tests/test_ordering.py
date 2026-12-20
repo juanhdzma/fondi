@@ -1,4 +1,4 @@
-from .helpers import HIST_HEADER, MOV_HEADER, import_sheets
+from .helpers import HIST_HEADER, MOV_HEADER, db_all, import_sheets
 
 PART_HEADER = ["fecha", "nombre", "accion"]
 
@@ -29,7 +29,7 @@ def test_get_all_orders_each_table_by_date_then_insertion_id_and_keeps_one_valua
     })
     assert r.status_code == 200
 
-    data = client.get("/api/all").json()
+    data = db_all()
     assert [h["valor_total"] for h in data["historial"]] == [100, 210, 300]
     assert [m["persona"] for m in data["movimientos"]] == ["Dani", "Beto", "Ana", "Cata"]
     assert [(p["fecha"], p["accion"]) for p in data["participantes_config"]] == [

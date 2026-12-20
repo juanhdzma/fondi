@@ -18,29 +18,21 @@ def test_cop_of_a_movement(tipo, monto_cop, trm_dia, expected):
     assert cop_del_movimiento(tipo, 250, monto_cop, trm_dia, 4200) == expected
 
 
-def movimientos(*cuotas):
-    return [{"cuotas": c} for c in cuotas]
-
-
-def historial(*cuotas_circ):
-    return [{"cuotas_circ": c} for c in cuotas_circ]
-
-
 def test_avisos_difference_is_tolerated_up_to_the_limit():
     assert AVISO_CUOTAS_DIFERENCIA == 0.01
-    assert build_avisos(movimientos(0.01), historial(0)) == []
-    assert [a["codigo"] for a in build_avisos(movimientos(0.011), historial(0))] == ["cuotas_inconsistentes"]
-    assert [a["codigo"] for a in build_avisos(movimientos(), historial(0.011))] == ["cuotas_inconsistentes"]
+    assert build_avisos(0.01, 0) == []
+    assert [a["codigo"] for a in build_avisos(0.011, 0)] == ["cuotas_inconsistentes"]
+    assert [a["codigo"] for a in build_avisos(0, 0.011)] == ["cuotas_inconsistentes"]
 
 
 def test_avisos_without_history_never_warn():
-    assert build_avisos(movimientos(100), []) == []
-    assert build_avisos([], []) == []
+    assert build_avisos(100, None) == []
+    assert build_avisos(0, None) == []
 
 
-def test_avisos_sum_every_movement_and_compare_with_the_last_valuation_only():
-    assert build_avisos(movimientos(60, 40, -10), historial(500, 200, 90)) == []
-    avisos = build_avisos(movimientos(60, 40), historial(100, 100, 250))
+def test_avisos_compare_the_movement_total_with_the_last_valuation():
+    assert build_avisos(90, 90) == []
+    avisos = build_avisos(100, 250)
     assert [a["codigo"] for a in avisos] == ["cuotas_inconsistentes"]
     assert "100,0000" in avisos[0]["mensaje"] and "250,0000" in avisos[0]["mensaje"]
 
@@ -71,3 +63,34 @@ def test_check_enum_lists_the_options_in_spanish():
     with pytest.raises(DomainError, match="agregar, quitar, ocultar, mostrar"):
         check_enum("borrar", "accion")
     assert set(ENUM_COLUMNS) == {"tipo", "accion"}
+
+
+def test_shared_figures_have_one_definition():
+    from app.domain import PRECIO_BASE, current_price, period_gain_pct, resolve_write_trm, share_pct
+
+    assert current_price([]) == PRECIO_BASE
+    assert current_price([{"precio_cuota": 1.5}, {"precio_cuota": 2.5}]) == 2.5
+    assert share_pct(25, 100) == 25 and share_pct(-5, 100) == 0 and share_pct(5, 0) == 0
+    assert period_gain_pct(0, 10, 110) == pytest.approx(10.0)
+    assert period_gain_pct(0, 10, 10) is None
+    assert resolve_write_trm(4000, 3900) == 4000
+    assert resolve_write_trm(None, 3900) == 3900
+    with pytest.raises(DomainError, match="TRM"):
+        resolve_write_trm(None, None)
+
+
+@pytest.mark.parametrize("name", ["x\u202eevil", "a\u200bb", "ana\u2066"])
+def test_names_with_format_characters_are_rejected(name):
+    from app.domain import clean_name
+
+    with pytest.raises(DomainError, match="control"):
+        clean_name(name)
+
+
+def test_names_are_stored_in_nfc_form():
+    import unicodedata
+
+    from app.domain import clean_name
+
+    decomposed = unicodedata.normalize("NFD", "José")
+    assert clean_name(decomposed) == "José" and len(clean_name(decomposed)) == 4

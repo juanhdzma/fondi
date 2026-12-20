@@ -5,7 +5,7 @@ from openpyxl import load_workbook
 
 from app.xlsx import build_workbook
 
-from .helpers import ADMIN, HIST_HEADER, MOV_HEADER, XLSX, xlsx_bytes
+from .helpers import ADMIN, HIST_HEADER, MOV_HEADER, XLSX, db_all, db_rows, xlsx_bytes
 
 EVIL_NAMES = ["=1+1", '=HYPERLINK("http://e.com","x")', "+cmd|' /C calc'!A0", "-2+3", "@SUM(1)"]
 
@@ -35,7 +35,7 @@ def test_import_requires_auth(client):
     client.post("/api/participante", headers=ADMIN, json={"fecha": "2026-01-01", "nombre": "Viejo", "accion": "agregar"})
     r = client.post("/api/import", files={"file": ("data.xlsx", content, XLSX)})
     assert r.status_code == 401
-    assert [p["nombre"] for p in client.get("/api/all").json()["participantes_config"]] == ["Viejo"]
+    assert [p["nombre"] for p in db_rows("participantes_config")] == ["Viejo"]
 
 
 def test_import_replaces_existing_data(client):
@@ -62,7 +62,7 @@ def test_import_replaces_existing_data(client):
     assert r.status_code == 200
     assert "counts" not in r.json()
 
-    data = client.get("/api/all").json()
+    data = db_all()
     assert len(data["historial"]) == 1
     assert len(data["movimientos"]) == 1
     assert data["participantes_config"] == [{"fecha": "2026-01-10T00:00", "nombre": "Patico", "accion": "agregar"}]
@@ -75,7 +75,7 @@ def test_import_invalid_file_keeps_previous_data(client):
 
     assert r.status_code == 400
     assert r.json()["detail"] == "Archivo xlsx inválido"
-    assert [p["nombre"] for p in client.get("/api/all").json()["participantes_config"]] == ["Viejo"]
+    assert [p["nombre"] for p in db_rows("participantes_config")] == ["Viejo"]
 
 
 def test_reimported_export_leaves_the_db_unchanged(client):
@@ -90,13 +90,13 @@ def test_reimported_export_leaves_the_db_unchanged(client):
     })
     assert r.status_code == 201
 
-    antes = client.get("/api/all").json()
+    antes = db_all()
     export = client.get("/api/export").content
 
     r = client.post("/api/import", headers={"X-Admin-Key": "s3cret"},
                     files={"file": ("fondi-export.xlsx", export, XLSX)})
     assert r.status_code == 200
-    assert client.get("/api/all").json() == antes
+    assert db_all() == antes
 
 
 def test_import_rejects_oversized_file(client):
@@ -113,7 +113,7 @@ def test_export_stores_formula_names_as_text(client):
             "fecha": "2026-01-02", "persona": name, "tipo": "aporte", "monto": 10, "monto_cop": 33000,
             "trm_dia": 3300, "fondo": {"valor_total": 10 * (i + 1), "trm": 3300},
         })
-    before = client.get("/api/all").json()
+    before = db_all()
     raw = client.get("/api/export").content
 
     wb = load_workbook(io.BytesIO(raw))
@@ -122,7 +122,7 @@ def test_export_stores_formula_names_as_text(client):
             assert row[1].data_type == "s" and row[1].value in EVIL_NAMES
 
     assert client.post("/api/import", headers=ADMIN, files={"file": ("e.xlsx", raw, XLSX)}).status_code == 200
-    after = client.get("/api/all").json()
+    after = db_all()
     assert after["participantes_config"] == before["participantes_config"]
     assert after["movimientos"] == before["movimientos"]
     assert [m["persona"] for m in after["movimientos"]] == EVIL_NAMES

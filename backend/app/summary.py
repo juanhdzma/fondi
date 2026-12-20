@@ -1,12 +1,11 @@
-from .domain import TOLERANCIA_CUOTAS
-from .figures import TRM_MAX, cop_resolver, cumulative, daily_snapshots, net, resolve_trm, returns
+from .domain import TOLERANCIA_CUOTAS, current_price, share_pct
+from .figures import group_by_person, cop_resolver, cumulative, daily_snapshots, net, resolve_trm, returns
 from .people import active_names, visible_names
 
 OCULTO_MIN_PCT = 0.5
 
 
-def _participant(name, movimientos, snapshots, price, trm, share_of, active):
-    movs = [m for m in movimientos if m["persona"] == name]
+def _participant(name, movs, snapshots, price, trm, share_of, active):
     cuotas = sum(m["cuotas"] for m in movs)
     value = cuotas * price
     pct, cop_pct = returns(movs, price, trm)
@@ -33,7 +32,7 @@ def build_resumen(historial, movimientos, participantes_log, trm_sent=None):
     days = {h["fecha"][:10]: h for h in snapshots}
     cop_of = cop_resolver(days, trm)
     current = snapshots[-1] if snapshots else None
-    price = current["precio_cuota"] if current else 1.0
+    price = current_price(snapshots)
     value = current["valor_total"] if current else 0.0
 
     contributed = net(movimientos, lambda m: m["monto"])
@@ -42,10 +41,11 @@ def build_resumen(historial, movimientos, participantes_log, trm_sent=None):
     fund = list(cumulative(movimientos, snapshots, cop_of))
 
     total_shares = sum(m["cuotas"] for m in movimientos)
-    share_of = lambda cuotas: max(0, cuotas) / total_shares * 100 if total_shares > 0 else 0.0
+    share_of = lambda cuotas: share_pct(cuotas, total_shares)
     active = set(active_names(participantes_log))
+    by_person = group_by_person(movimientos)
     people = [
-        _participant(name, movimientos, snapshots, price, trm, share_of, active)
+        _participant(name, by_person.get(name, []), snapshots, price, trm, share_of, active)
         for name in visible_names(participantes_log, movimientos)
     ]
     people = sorted((p for p in people if p["cuotas"] > TOLERANCIA_CUOTAS), key=lambda p: -p["cuotas"])

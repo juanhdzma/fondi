@@ -24,7 +24,7 @@ Business logic lives in the backend: it validates and normalizes names and dates
 | Endpoint | Auth | Does |
 |---|---|---|
 | `GET /api/health` | no | `{ok: true}` for the container healthcheck. It runs a `SELECT 1`, so it also fails when the database file became unreadable. |
-| `GET /api/all` | no | `{historial, movimientos, participantes_config, fondo, meta, avisos}`, each table `ORDER BY fecha, id`; `historial` keeps one valuation per day (the latest). `fondo` is `{ultima, cuotas_circ, precio_cuota}`. `meta` has the enums, the share tolerance, the auth limits, the TRM warning threshold and `rangos_hero` (the hero ranges); `avisos` is a list of `{codigo, mensaje}` (for example `cuotas_inconsistentes`). |
+| `GET /api/all` | no | `{fondo, meta, avisos}`, two SQL reads and no tables. `fondo` is `{ultima}`, the latest valuation. `meta` has the enums, the auth limits, the TRM warning threshold and `rangos_hero` (the hero ranges); `avisos` is a list of `{codigo, mensaje}` (for example `cuotas_inconsistentes`). |
 | `GET /api/participantes` | no | Everyone known (active plus anyone with movements): `nombre`, `activo`, `oculto`, `cuotas`, `valor_actual` and `posicion` (rank by shares among the visible, `null` if hidden). |
 | `GET /api/participantes/{nombre}?trm=&hoy=` | no | The person panel: `estado`, `aportes`, `desde`, `ultimo_retiro`, `participacion_pct`, `cuotas`, `lados` (USD and COP: amount, put in, gain, return) and `periodos` (`week`, `month`, `year` points with gaps, `span` and the `actual` flag). `404` for a name never seen. |
 | `GET /api/movimientos/vista?persona=&tipo=&q=&periodo=&hoy=` | no | The Movimientos screen: `participantes` (chips by shares, with `activo`) and `grupos` by month, newest first, each movement with `saldo_pct` for withdrawals. `tipo` and `periodo` are validated (`400`). |
@@ -87,7 +87,7 @@ backend/
     dates.py               Date validation and normalization
     messages.py            Success messages in Spanish
     errors.py              Handlers that turn validation, domain and HTTP errors into `{detail}` in Spanish
-    demo.py, demo_data.json  `python -m app.demo`: loads a demo fund into DB_PATH, dates shifted to the current week
+    demo.py, demo_data.json  `python -m app.demo`: loads a demo fund into DB_PATH, dates shifted to the current week (not copied into the image)
     db.py                  Schema, connection helper, queries and the import swap (`replace_all`)
     backups.py             Atomic snapshots and rotation
     xlsx.py                xlsx export/import format, limits and validation (`InvalidWorkbook` is a `DomainError`)

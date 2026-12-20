@@ -70,6 +70,18 @@ def must_be_at_least(limit: float) -> str:
     return f"debe ser mayor o igual a {limit:g}"
 
 
+def must_be_at_most(limit: float) -> str:
+    return f"debe ser menor o igual a {_es(limit, 0)}"
+
+
+def cuotas_fuera_de_rango(limit: float) -> str:
+    return f"El movimiento deja las cuotas fuera del rango permitido (máximo {_es(limit, 0)})"
+
+
+def trm_requerida() -> str:
+    return "No hay una TRM disponible; ingresa una"
+
+
 def must_be_one_of(options) -> str:
     return f"debe ser uno de estos valores: {', '.join(options)}"
 

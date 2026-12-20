@@ -22,7 +22,8 @@ def test_get_all_empty(client):
     r = client.get("/api/all")
     assert r.status_code == 200
     body = r.json()
-    assert (body["historial"], body["movimientos"], body["participantes_config"]) == ([], [], [])
+    assert set(body) == {"fondo", "meta", "avisos"}
+    assert body["fondo"] == {"ultima": None}
     assert body["avisos"] == []
 
 
@@ -81,3 +82,15 @@ def test_missing_static_dir_does_not_break_the_api(tmp_path, monkeypatch):
     with TestClient(create_app()) as c:
         assert c.get("/api/health").status_code == 200
         assert c.get("/").status_code == 404
+
+
+def test_api_responses_are_never_cached(client):
+    assert client.get("/api/health").headers["cache-control"] == "no-store"
+    assert "cache-control" not in client.get("/does-not-exist").headers
+
+
+@pytest.mark.parametrize("path", ["/docs", "/redoc", "/openapi.json"])
+def test_interactive_docs_are_off_unless_enabled(client, monkeypatch, path):
+    assert client.get(path).status_code == 404
+    monkeypatch.setenv("ENABLE_DOCS", "1")
+    assert TestClient(create_app()).get(path).status_code == 200

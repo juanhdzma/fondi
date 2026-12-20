@@ -1,5 +1,4 @@
-TRM_FALLBACK = 1.0
-TRM_MAX = 1e9
+from .domain import TRM_FALLBACK
 
 
 def by_fecha(rows):
@@ -17,6 +16,17 @@ def resolve_trm(sent, historial):
     if sent is not None and sent > 0:
         return sent
     return next((h["trm"] for h in reversed(by_fecha(historial)) if h["trm"] > 0), TRM_FALLBACK)
+
+
+def group_by_person(movimientos):
+    groups = {}
+    for m in movimientos:
+        groups.setdefault(m["persona"], []).append(m)
+    return groups
+
+
+def shares_by_person(movimientos):
+    return {name: sum(m["cuotas"] for m in movs) for name, movs in group_by_person(movimientos).items()}
 
 
 def signed(m, amount):

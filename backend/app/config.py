@@ -14,6 +14,7 @@ TRM_DESVIACION_AVISO = 0.15
 TRM_URL = "https://www.datos.gov.co/resource/32sa-8pi3.json?$limit=1&$order=vigenciadesde+DESC"
 TRM_TIMEOUT_S = 4
 TRM_TTL_S = 3600
+TRM_RETRY_S = 60
 
 CSP = (
     "default-src 'self'; "
@@ -35,6 +36,7 @@ class Settings:
     trust_proxy: bool
     log_level: str
     app_version: str
+    enable_docs: bool
 
 
 def load_settings() -> Settings:
@@ -50,4 +52,5 @@ def load_settings() -> Settings:
         trust_proxy=env("TRUST_PROXY", "").strip().lower() in ("1", "true", "yes"),
         log_level=env("LOG_LEVEL", "INFO").upper(),
         app_version=env("APP_VERSION", "dev"),
+        enable_docs=env("ENABLE_DOCS", "").strip().lower() in ("1", "true", "yes"),
     )

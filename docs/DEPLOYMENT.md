@@ -17,6 +17,20 @@ services:
       - fondi-db:/data
     networks:
       - proxy
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    pids_limit: 128
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
 
 networks:
   proxy:
@@ -38,7 +52,7 @@ Fondi is built for a trusted network.
 
 - Port 8080 from `docker-compose.yml` is plain HTTP and is meant for a LAN only. The admin password travels in the `X-Admin-Key` header on every write, so on any other network it is readable.
 - Any other use needs a reverse proxy with TLS in front, and the stack above (no published port, `TRUST_PROXY=1`) is the way to run it.
-- `GET /api/all` and `GET /api/export` are public by design: anyone who can reach the URL reads every contribution and each person's shares. Whoever publishes the app must add authentication in the proxy (basic auth, SSO, or a VPN such as Tailscale); the app's own password only protects writes.
+- Every `GET` is public by design (`/api/all`, `/api/resumen`, `/api/participantes`, `/api/movimientos/vista`, `/api/grafica/hero`, `/api/export`): anyone who can reach the URL reads every contribution and each person's shares. None has its own rate limit, so the proxy should limit request rate as well as authenticate. Whoever publishes the app must add authentication in the proxy (basic auth, SSO, or a VPN such as Tailscale); the app's own password only protects writes.
 
 ## Local build with Compose
 
@@ -107,6 +121,7 @@ All variables are optional; the defaults run. This is the only full list: `.env.
 | `BACKUP_INTERVAL_H` | `24` | Hours between automatic DB snapshots. `0` disables them. |
 | `LOG_LEVEL` | `INFO` | Backend log level. |
 | `APP_VERSION` | `dev` | Label written in the startup log line (`version=...`). It is a build argument of the `Dockerfile` (`--build-arg APP_VERSION=...`, forwarded by `docker-compose.yml`); CI sets it to the short commit sha, so the published image logs `version=<sha>` and a local build logs `version=dev`. |
+| `ENABLE_DOCS` | empty (off) | Set to `1` to serve `/docs`, `/redoc` and `/openapi.json`. Off by default: the contract is in `docs/ARCHITECTURE.md` and the API has no use for them in production. |
 | `ALLOWED_ORIGINS` | empty (same origin only) | Comma-separated CORS origins. Only needed when the frontend runs on another origin (`npm run dev`, or a split deploy). The compose file sets it empty. |
 | `SERVE_STATIC` | `1` | `0`, `false` or `no` stops the backend from serving the frontend. |
 | `VITE_API_BASE_URL` | same origin | Build-time API URL for a separately hosted frontend. |
@@ -117,10 +132,10 @@ The login rate limit is 10 failures per 5 minutes per client; IPv6 clients are c
 
 ## CI
 
-`.github/workflows/docker.yml` runs on pushes to `main` and on pull requests, but only when a file under `index.html`, `src/`, `public/`, `e2e/`, `backend/`, `package*.json`, `vite.config.ts`, `playwright.config.ts`, `tsconfig.json`, `Dockerfile`, `.dockerignore` or the workflow itself changes. A docs-only or `docker-compose.yml`-only push runs nothing and publishes nothing. A manual dispatch ignores that filter.
+`.github/workflows/docker.yml` runs on pushes to `main`, on pull requests and on a weekly schedule (Monday, to re-run the dependency audits against new advisories; the schedule ignores the paths filter and never publishes), but the push and pull request triggers only fire when a file under `index.html`, `src/`, `public/`, `e2e/`, `backend/`, `package*.json`, `vite.config.ts`, `playwright.config.ts`, `tsconfig.json`, `Dockerfile`, `.dockerignore` or the workflow itself changes. A docs-only or `docker-compose.yml`-only push runs nothing and publishes nothing. A manual dispatch ignores that filter.
 
-- **`test`**: installs the backend from `requirements-dev.lock` with `--require-hashes`, runs `pytest` and `pip-audit` on `requirements.lock`; then `npm ci`, `npm audit --omit=dev --audit-level=high`, `vitest`, `npm run typecheck` and the Playwright e2e.
-- **`build`** (needs `test`): builds the image and smoke-tests it (`/api/health` answers, the process runs as uid `10001` and the log carries the build's `version`), running it with the same restrictions as `docker-compose.yml` (read-only root, no capabilities). `/api/health` runs a `SELECT 1`, so the smoke test and the container healthcheck notice an unreadable database. A pull request stops there. Only a run on `main` that is not a pull request (a push, or a manual dispatch) logs in to GHCR and pushes that same smoke-tested image as `:latest` and `:<commit sha>`; nothing is rebuilt for publishing. Both jobs have a 20-minute timeout.
+- **`test`**: installs the backend from `requirements-dev.lock` with `--require-hashes`, runs `pytest` and `pip-audit` on `requirements.lock`; then `npm ci`, `npm audit --audit-level=high` (dev dependencies included: the image build runs them), `vitest`, `npm run typecheck` and the Playwright e2e.
+- **`build`** (needs `test`): builds the image and smoke-tests it (`/api/health` answers, the process runs as uid `10001` and the log carries the build's `version`), running it with the same restrictions as `docker-compose.yml` (read-only root, no capabilities). `/api/health` runs a `SELECT 1`, so the smoke test and the container healthcheck notice an unreadable database. A pull request stops there. Only a push or a manual dispatch on `main` logs in to GHCR and pushes that same smoke-tested image as `:latest` and `:<commit sha>`; nothing is rebuilt for publishing. Both jobs have a 20-minute timeout.
 - A new run cancels the previous one only for pull requests; runs on `main` always finish.
 
 ## Dependency locks and base images

@@ -17,6 +17,11 @@ const addParticipants = async (page: Page, names: string[]) => {
   }
 };
 
+const movements = async (page: Page): Promise<{ persona: string; tipo: string }[]> => {
+  const view = await (await page.request.get('/api/movimientos/vista')).json();
+  return view.grupos.flatMap((group: { items: { persona: string; tipo: string }[] }) => group.items);
+};
+
 const pickPerson = async (page: Page, name: string) => {
   await page.getByRole('button', { name: /^Participante / }).click();
   await page.getByRole('radio', { name }).click();
@@ -47,7 +52,7 @@ test('a withdrawal above the person balance is rejected and records nothing', as
   await addParticipants(page, ['Berta', 'Carlos']);
   await contribute(page, 'Berta', '100', '100');
   await contribute(page, 'Carlos', '900', '1000');
-  const before = (await (await page.request.get('/api/all')).json()).movimientos.length;
+  const before = (await movements(page)).length;
 
   await page.getByRole('button', { name: 'Movimiento', exact: true }).click();
   await pickPerson(page, 'Berta');
@@ -60,7 +65,7 @@ test('a withdrawal above the person balance is rejected and records nothing', as
   await expect(page.getByText('Berta tiene 100.0000 cuotas y el retiro pide 500.0000')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Guardar movimiento' })).toHaveCount(0);
 
-  const after = (await (await page.request.get('/api/all')).json()).movimientos;
+  const after = await movements(page);
   expect(after).toHaveLength(before);
   expect(after.some((m: { persona: string; tipo: string }) => m.persona === 'Berta' && m.tipo === 'retiro')).toBe(false);
 

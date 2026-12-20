@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from app.db import get_conn, insert_historial, insert_movimiento, insert_participante
+from app.db import get_conn, insert_row
 from app.figures import resolve_trm
 from app.summary import build_resumen
 
@@ -26,21 +26,21 @@ def assert_same(actual, expected, path="resumen"):
 
 
 @pytest.mark.parametrize("case", CASES, ids=[c["name"] for c in CASES])
-def test_build_resumen_matches_the_frontend_formulas(case):
+def test_build_resumen_matches_the_reference_cases(case):
     actual = build_resumen(case["historial"], case["movimientos"], case["participantes"], case["trm"])
     assert_same(actual, case["expected"])
 
 
 @pytest.mark.parametrize("case", CASES, ids=[c["name"] for c in CASES])
-def test_endpoint_matches_the_frontend_formulas(client, case, monkeypatch):
+def test_endpoint_matches_the_reference_cases(client, case, monkeypatch):
 
     with get_conn() as conn:
         for row in case["historial"]:
-            insert_historial(conn, row)
+            insert_row(conn, "historial_fondo", row)
         for row in case["movimientos"]:
-            insert_movimiento(conn, row)
+            insert_row(conn, "movimientos", row)
         for row in case["participantes"]:
-            insert_participante(conn, row)
+            insert_row(conn, "participantes_config", row)
     query = f"?trm={case['trm']}" if case["trm"] else ""
     r = client.get(f"/api/resumen{query}")
     assert r.status_code == 200

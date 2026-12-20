@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from app.db import get_conn, insert_historial, insert_movimiento
+from app.db import get_conn, insert_row
 from app.hero import _months_back, build_hero, downsample, period_gain_pct, range_spot
 
 CASES = json.loads((Path(__file__).parent / "fixtures" / "hero-cases.json").read_text())
@@ -23,19 +23,19 @@ def assert_points(actual, expected, label):
 
 
 @pytest.mark.parametrize("case", CASES, ids=[c["name"] for c in CASES])
-def test_build_hero_matches_the_frontend_series(case):
+def test_build_hero_matches_the_reference_cases(case):
     hero = build_hero(case["historial"], case["movimientos"], date.fromisoformat(case["hoy"]), case["trm"])
     for key, expected in case["rangos"].items():
         assert_points(hero["rangos"][key]["puntos"], expected, f"{case['name']}:{key}")
 
 
 @pytest.mark.parametrize("case", CASES, ids=[c["name"] for c in CASES])
-def test_endpoint_matches_the_frontend_series(client, case):
+def test_endpoint_matches_the_reference_cases(client, case):
     with get_conn() as conn:
         for row in case["historial"]:
-            insert_historial(conn, row)
+            insert_row(conn, "historial_fondo", row)
         for row in case["movimientos"]:
-            insert_movimiento(conn, row)
+            insert_row(conn, "movimientos", row)
     r = client.get(f"/api/grafica/hero?trm={case['trm']}&hoy={case['hoy']}")
     assert r.status_code == 200
     for key, expected in case["rangos"].items():
@@ -87,7 +87,7 @@ def test_invalid_trm_and_date_are_rejected(client):
 def test_trm_spot_only_with_a_real_trm(client):
     with get_conn() as conn:
         for fecha, valor in (("2026-06-01", 1000), ("2026-06-10", 1100)):
-            insert_historial(conn, {"fecha": fecha, "valor_total": valor, "precio_cuota": 1, "cuotas_circ": valor, "trm": 4000})
+            insert_row(conn, "historial_fondo", {"fecha": fecha, "valor_total": valor, "precio_cuota": 1, "cuotas_circ": valor, "trm": 4000})
     without = client.get("/api/grafica/hero?hoy=2026-06-15").json()["rangos"]["todo"]
     with_trm = client.get("/api/grafica/hero?hoy=2026-06-15&trm=4200").json()["rangos"]["todo"]
     assert without["spots"]["trm"] is None and without["cambio_trm_pct"] is None

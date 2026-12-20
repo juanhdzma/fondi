@@ -26,7 +26,6 @@ export type Movement = {
 export type Meta = {
   tipos: MovementType[];
   acciones: ParticipantAction[];
-  tolerancia_cuotas: number;
   auth_max_fails: number;
   auth_window_s: number;
   trm_desviacion_aviso: number;
@@ -37,7 +36,7 @@ export type Meta = {
 
 export type HeroRangeInfo = { valor: string; nombre: string; corto: string; etiqueta: string; frase: string };
 
-export type Fondo = { ultima: FundSnapshot | null; cuotas_circ: number; precio_cuota: number };
+export type Fondo = { ultima: FundSnapshot | null };
 
 export type HeroPointData = {
   fecha: string;
@@ -158,7 +157,7 @@ export type Resumen = {
   pasos: { hay_participantes: boolean; hay_movimientos: boolean };
 };
 
-export const EMPTY_FONDO: Fondo = { ultima: null, cuotas_circ: 0, precio_cuota: 1 };
+export const EMPTY_FONDO: Fondo = { ultima: null };
 
 export const EMPTY_HERO_RANGE: HeroRange = {
   puntos: [],
@@ -188,7 +187,6 @@ export const EMPTY_RESUMEN: Resumen = {
 export const DEFAULT_META: Meta = {
   tipos: [...MOVEMENT_TYPES],
   acciones: [...PARTICIPANT_ACTIONS],
-  tolerancia_cuotas: 1e-6,
   auth_max_fails: 10,
   auth_window_s: 300,
   trm_desviacion_aviso: 0.15,

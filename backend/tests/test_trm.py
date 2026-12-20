@@ -105,3 +105,37 @@ def test_fetch_remote_reads_the_value_with_the_configured_timeout(monkeypatch):
     monkeypatch.setattr(trm_module.urllib.request, "urlopen", fake_urlopen)
     assert trm_module.fetch_remote() == 4123.45
     assert seen["timeout"] == 4 and "datos.gov.co" in seen["url"]
+
+
+def test_a_failure_is_not_retried_inside_the_retry_window(remote):
+    calls, outcomes = remote
+    outcomes.extend([OSError("sin red"), 4100.0])
+    clock = Clock()
+    provider = TrmProvider(clock)
+    assert provider.get() is None and provider.get() is None
+    assert len(calls) == 1
+    clock.now += 61
+    assert provider.get() == {"trm": 4100.0, "fresca": True}
+    assert len(calls) == 2
+
+
+def test_concurrent_requests_share_one_upstream_call(monkeypatch):
+    import threading
+    import time
+
+    calls = []
+
+    def slow():
+        calls.append(1)
+        time.sleep(0.2)
+        raise OSError("caído")
+
+    monkeypatch.setattr(trm_module, "fetch_remote", slow)
+    provider = TrmProvider()
+    results = []
+    threads = [threading.Thread(target=lambda: results.append(provider.get())) for _ in range(8)]
+    started = time.monotonic()
+    [t.start() for t in threads]
+    [t.join() for t in threads]
+    assert len(calls) == 1 and results == [None] * 8
+    assert time.monotonic() - started < 1

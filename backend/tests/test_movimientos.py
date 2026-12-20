@@ -3,7 +3,7 @@ import pytest
 import app.routes as routes
 from app.db import fetch_all
 
-from .helpers import ADMIN, aporte, insert_raw_movement, retiro
+from .helpers import ADMIN, aporte, db_all, db_rows, insert_raw_movement, retiro
 
 pytestmark = pytest.mark.team
 
@@ -12,7 +12,7 @@ def test_movimiento_saves_both_rows(client):
     r = client.post("/api/movimiento", json=aporte(persona="Patico"), headers=ADMIN)
     assert r.status_code == 201
 
-    data = client.get("/api/all").json()
+    data = db_all()
     assert [m["persona"] for m in data["movimientos"]] == ["Patico"]
     assert len(data["historial"]) == 1
     assert data["movimientos"][0]["cuotas"] == 100
@@ -20,10 +20,14 @@ def test_movimiento_saves_both_rows(client):
 
 
 def test_movimiento_is_atomic_when_the_valuation_insert_fails(client, monkeypatch):
-    def failing_insert(conn, row):
-        raise RuntimeError("disk full")
+    real_insert = routes.insert_row
 
-    monkeypatch.setattr(routes, "insert_historial", failing_insert)
+    def failing_insert(conn, table, row):
+        if table == "historial_fondo":
+            raise RuntimeError("disk full")
+        real_insert(conn, table, row)
+
+    monkeypatch.setattr(routes, "insert_row", failing_insert)
     with pytest.raises(RuntimeError):
         client.post("/api/movimiento", json=aporte(), headers=ADMIN)
 
@@ -39,7 +43,7 @@ def test_movimiento_computes_shares_in_the_backend(client):
     ))
     assert r.status_code == 201
 
-    data = client.get("/api/all").json()
+    data = db_all()
     assert data["movimientos"][1]["cuotas"] == 50
     assert data["historial"][1]["precio_cuota"] == 2
     assert data["historial"][1]["cuotas_circ"] == 150
@@ -49,7 +53,7 @@ def test_movimiento_with_invalid_fondo_stores_nothing(client):
     r = client.post("/api/movimiento", json=aporte(fondo={"valor_total": -1, "trm": 3300}), headers=ADMIN)
     assert r.status_code == 422
 
-    data = client.get("/api/all").json()
+    data = db_all()
     assert data["movimientos"] == []
     assert data["historial"] == []
 
@@ -73,7 +77,7 @@ def test_movimiento_with_invalid_fondo_stores_nothing(client):
 def test_movimiento_rejects_invalid_data(client, campo, valor):
     r = client.post("/api/movimiento", json=aporte(**{campo: valor}), headers=ADMIN)
     assert r.status_code == 422
-    assert client.get("/api/all").json()["movimientos"] == []
+    assert db_rows("movimientos") == []
 
 
 def test_validation_error_returns_readable_text(client):
@@ -118,7 +122,7 @@ def test_withdrawal_above_balance_is_rejected(client):
     r = client.post("/api/movimiento", json=retiro(persona="Patico", monto=200), headers=ADMIN)
     assert r.status_code == 400
 
-    assert len(client.get("/api/all").json()["movimientos"]) == 2
+    assert len(db_rows("movimientos")) == 2
 
 
 def test_withdrawing_all_value_without_the_flag_leaves_zero_shares_and_base_price(client):
@@ -127,7 +131,7 @@ def test_withdrawing_all_value_without_the_flag_leaves_zero_shares_and_base_pric
     r = client.post("/api/movimiento", headers=ADMIN, json=retiro(fecha="2026-01-11T00:00"))
     assert r.status_code == 201
 
-    data = client.get("/api/all").json()
+    data = db_all()
     assert data["movimientos"][-1]["cuotas"] == -100
     assert data["historial"][-1]["cuotas_circ"] == 0
     assert data["historial"][-1]["precio_cuota"] == 1
@@ -142,7 +146,7 @@ def _mov(client, fecha, persona, tipo, monto, despues, **extra):
 
 
 def _cuotas(client, persona=None):
-    movs = client.get("/api/all").json()["movimientos"]
+    movs = db_rows("movimientos")
     return sum(m["cuotas"] for m in movs if persona is None or m["persona"] == persona)
 
 
@@ -161,7 +165,7 @@ def test_total_withdrawal_burns_exact_shares_with_the_real_amount(client):
     r = _mov(client, "2026-03-02T10:00", "Ana", "retiro", 1150.00, 760.50, retiro_total=True)
     assert r.status_code == 201
 
-    data = client.get("/api/all").json()
+    data = db_all()
     assert _cuotas(client, "Ana") == 0
     assert data["movimientos"][-1]["precio_cuota_dia"] == pytest.approx(1150.00 / cuotas_ana)
     assert data["historial"][-1]["cuotas_circ"] == pytest.approx(cuotas_beto)
@@ -174,7 +178,7 @@ def test_contribution_into_a_fund_with_float_residue_prices_at_one(client):
     r = _mov(client, "2026-03-05T10:00", "Ana", "aporte", 500, 500)
 
     assert r.status_code == 201
-    assert client.get("/api/all").json()["movimientos"][-1]["precio_cuota_dia"] == 1
+    assert db_rows("movimientos")[-1]["precio_cuota_dia"] == 1
 
 
 def test_total_withdrawal_of_the_last_holder_leaves_the_fund_without_shares(client):
@@ -182,7 +186,7 @@ def test_total_withdrawal_of_the_last_holder_leaves_the_fund_without_shares(clie
 
     r = _mov(client, "2026-01-02T10:00", "Ana", "retiro", 99.5, 0.5, retiro_total=True)
     assert r.status_code == 201
-    ultimo = client.get("/api/all").json()["historial"][-1]
+    ultimo = db_rows("historial_fondo")[-1]
     assert ultimo["cuotas_circ"] == 0
     assert ultimo["precio_cuota"] == 1
 
@@ -192,4 +196,4 @@ def test_total_withdrawal_is_rejected_without_shares_or_on_an_aporte(client):
 
     assert _mov(client, "2026-01-02T10:00", "Beto", "retiro", 10, 90, retiro_total=True).status_code == 400
     assert _mov(client, "2026-01-02T10:00", "Ana", "aporte", 10, 110, retiro_total=True).status_code == 422
-    assert len(client.get("/api/all").json()["movimientos"]) == 1
+    assert len(db_rows("movimientos")) == 1

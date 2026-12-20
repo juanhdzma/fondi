@@ -2,7 +2,8 @@ import io
 
 from openpyxl import Workbook
 
-from app.db import get_conn, insert_historial, insert_movimiento
+from app.db import fetch_all, get_conn, insert_row
+from app.figures import daily_snapshots
 
 ADMIN = {"X-Admin-Key": "s3cret"}
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -56,13 +57,26 @@ def import_sheets(client, sheets):
 
 def insert_raw_movement(cuotas, persona="Ana", fecha="2026-01-10T00:00"):
     with get_conn() as conn:
-        insert_movimiento(conn, {
+        insert_row(conn, "movimientos", {
             "fecha": fecha, "persona": persona, "tipo": "aporte", "monto": 1, "precio_cuota_dia": 1,
             "cuotas": cuotas, "monto_cop": 4000, "trm_dia": 4000,
         })
-        insert_historial(conn, {"fecha": fecha, "valor_total": 1, "precio_cuota": 1, "cuotas_circ": cuotas, "trm": 4000})
+        insert_row(conn, "historial_fondo", {"fecha": fecha, "valor_total": 1, "precio_cuota": 1, "cuotas_circ": cuotas, "trm": 4000})
 
 
-def assert_db_empty(client):
-    data = client.get("/api/all").json()
+def db_rows(table):
+    return fetch_all()[table]
+
+
+def db_all():
+    data = fetch_all()
+    return {
+        "historial": daily_snapshots(data["historial_fondo"]),
+        "movimientos": data["movimientos"],
+        "participantes_config": data["participantes_config"],
+    }
+
+
+def assert_db_empty(client=None):
+    data = db_all()
     assert (data["historial"], data["movimientos"], data["participantes_config"]) == ([], [], [])

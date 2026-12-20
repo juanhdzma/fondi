@@ -8,7 +8,7 @@ from openpyxl import Workbook
 from app import config, xlsx
 from app.xlsx import InvalidWorkbook, parse_workbook
 
-from .helpers import ADMIN, HIST_HEADER, XLSX, xlsx_bytes
+from .helpers import ADMIN, HIST_HEADER, XLSX, db_rows, xlsx_bytes
 
 HEADER = ["fecha", "persona", "tipo", "monto", "cuotas"]
 
@@ -55,7 +55,7 @@ def test_a_tiny_file_with_a_far_away_cell_is_rejected_without_materializing_the_
 
     assert r.status_code == 400
     assert r.json()["detail"] == "La hoja 'movimientos' supera el máximo de 100.000 filas"
-    assert client.get("/api/all").json()["movimientos"] == []
+    assert db_rows("movimientos") == []
 
 
 def test_a_far_away_column_is_rejected_by_the_column_limit(client):
@@ -119,7 +119,7 @@ def test_zip_bomb_small_compressed_and_huge_decompressed_is_rejected(client):
 
     assert r.status_code == 400
     assert r.json()["detail"] == "El archivo descomprimido supera el máximo de 20 MB"
-    assert client.get("/api/all").json()["movimientos"] == []
+    assert db_rows("movimientos") == []
 
 
 def test_uncompressed_size_limit_is_checked_before_loading_the_workbook(monkeypatch):

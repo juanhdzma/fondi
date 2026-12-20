@@ -70,6 +70,8 @@ async def security_headers(request: Request, call_next):
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "no-referrer"
     response.headers["X-Frame-Options"] = "DENY"
+    if request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
     return response
 
 
@@ -78,7 +80,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # uvicorn solo configura sus propios loggers: sin esto los INFO de cada escritura se pierden.
     logging.basicConfig(level=settings.log_level, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 
-    app = FastAPI(title="fondi-backend", lifespan=_make_lifespan(settings))
+    docs = {} if settings.enable_docs else {"docs_url": None, "redoc_url": None, "openapi_url": None}
+    app = FastAPI(title="fondi-backend", lifespan=_make_lifespan(settings), **docs)
     app.add_middleware(BodySizeLimit, max_bytes=MAX_IMPORT_BYTES + REQUEST_BODY_MARGIN_BYTES)
     # Solo se usa en dev (front en :8080, back en :8000); X-Admin-Key fuerza preflight en cada POST.
     app.add_middleware(

@@ -82,41 +82,34 @@ def _insert_rows(conn, table, rows):
     )
 
 
-def insert_historial(conn, row):
-    _insert_rows(conn, "historial_fondo", [row])
-
-
-def insert_movimiento(conn, row):
-    _insert_rows(conn, "movimientos", [row])
-
-
-def insert_participante(conn, row):
-    _insert_rows(conn, "participantes_config", [row])
+def insert_row(conn, table, row):
+    _insert_rows(conn, table, [row])
 
 
 # ORDER BY explícito: sin él el orden es el de inserción (el del xlsx tras un import) y el
 # front resuelve "última acción/valuación" por posición.
+def _select(conn, table, order="fecha, id", limit=""):
+    return conn.execute(f"SELECT {', '.join(TABLES[table])} FROM {table} ORDER BY {order} {limit}")
+
+
 def fetch_all():
     with get_conn() as conn:
-        return {
-            table: [
-                dict(r) for r in conn.execute(
-                    f"SELECT {', '.join(columns)} FROM {table} ORDER BY fecha, id"
-                )
-            ]
-            for table, columns in TABLES.items()
-        }
+        return {table: [dict(r) for r in _select(conn, table)] for table in TABLES}
 
 
 def participant_log(conn):
-    return [dict(r) for r in conn.execute("SELECT fecha, nombre, accion FROM participantes_config ORDER BY fecha, id")]
+    return [dict(r) for r in _select(conn, "participantes_config")]
 
 
 def movement_names(conn):
     return [r["persona"] for r in conn.execute("SELECT DISTINCT persona FROM movimientos")]
 
 
-def sum_cuotas(conn, persona=None):
+def fund_cuotas(conn):
+    return conn.execute("SELECT COALESCE(SUM(cuotas), 0) FROM movimientos").fetchone()[0]
+
+
+def sum_cuotas(conn, persona):
     row = conn.execute(
         "SELECT COALESCE(SUM(cuotas), 0) AS total, "
         "COALESCE(SUM(CASE WHEN persona = ? THEN cuotas END), 0) AS persona FROM movimientos",
@@ -137,9 +130,7 @@ def last_trm(conn):
 
 
 def last_snapshot(conn):
-    row = conn.execute(
-        "SELECT fecha, valor_total, precio_cuota, cuotas_circ, trm FROM historial_fondo ORDER BY fecha DESC, id DESC LIMIT 1"
-    ).fetchone()
+    row = _select(conn, "historial_fondo", "fecha DESC, id DESC", "LIMIT 1").fetchone()
     return dict(row) if row else None
 
 

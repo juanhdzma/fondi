@@ -1,6 +1,6 @@
 import pytest
 
-from .helpers import ADMIN, aporte, insert_raw_movement
+from .helpers import ADMIN, aporte, db_rows, insert_raw_movement
 
 NO_SHARES = "No hay cuotas en circulación — registra primero un aporte"
 
@@ -12,7 +12,7 @@ def post_fondo(client, valor, fecha="2026-02-01"):
 
 
 def history(client):
-    return client.get("/api/all").json()["historial"]
+    return db_rows("historial_fondo")
 
 
 def test_first_valuation_prices_at_one_and_mints_shares_equal_to_value(client):
@@ -80,8 +80,7 @@ def test_post_fondo(client):
     r = client.post("/api/fondo", json=payload, headers={"X-Admin-Key": "s3cret"})
     assert r.status_code == 201
 
-    r = client.get("/api/all")
-    assert r.json()["historial"] == [{"fecha": "2026-01-10T00:00", "valor_total": 400.0, "precio_cuota": 1.0, "cuotas_circ": 400.0, "trm": 3300.0}]
+    assert db_rows("historial_fondo") == [{"fecha": "2026-01-10T00:00", "valor_total": 400.0, "precio_cuota": 1.0, "cuotas_circ": 400.0, "trm": 3300.0}]
 
 
 def test_fondo_rejects_non_finite_values(client):

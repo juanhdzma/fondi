@@ -5,7 +5,7 @@ import threading
 import time
 import urllib.request
 
-from .config import TRM_TIMEOUT_S, TRM_TTL_S, TRM_URL
+from .config import TRM_RETRY_S, TRM_TIMEOUT_S, TRM_TTL_S, TRM_URL
 
 log = logging.getLogger("fondi")
 
@@ -21,17 +21,41 @@ def fetch_remote() -> float:
 class TrmProvider:
     def __init__(self, clock=time.monotonic):
         self._clock = clock
-        self._lock = threading.Lock()
+        self._state_lock = threading.Lock()
+        self._fetch_lock = threading.Lock()
         self._trm = None
         self._fetched_at = 0.0
+        self._failed_at = None
 
     def get(self):
-        with self._lock:
-            if self._trm is not None and self._clock() - self._fetched_at < TRM_TTL_S:
-                return {"trm": self._trm, "fresca": True}
+        answered, value = self._answer_without_fetching()
+        if answered:
+            return value
+        # Un solo fetch a la vez y fuera de _state_lock: los demás esperan a lo sumo un timeout y
+        # releen el resultado (o el fallo reciente) sin repetir la llamada.
+        with self._fetch_lock:
+            answered, value = self._answer_without_fetching()
+            if answered:
+                return value
             try:
-                self._trm, self._fetched_at = fetch_remote(), self._clock()
-                return {"trm": self._trm, "fresca": True}
+                trm = fetch_remote()
             except Exception as error:
                 log.warning("TRM no disponible: %s", error)
-                return None if self._trm is None else {"trm": self._trm, "fresca": False}
+                with self._state_lock:
+                    self._failed_at = self._clock()
+                    return self._stale()
+            with self._state_lock:
+                self._trm, self._fetched_at, self._failed_at = trm, self._clock(), None
+            return {"trm": trm, "fresca": True}
+
+    def _answer_without_fetching(self):
+        with self._state_lock:
+            now = self._clock()
+            if self._trm is not None and now - self._fetched_at < TRM_TTL_S:
+                return True, {"trm": self._trm, "fresca": True}
+            if self._failed_at is not None and now - self._failed_at < TRM_RETRY_S:
+                return True, self._stale()
+        return False, None
+
+    def _stale(self):
+        return None if self._trm is None else {"trm": self._trm, "fresca": False}

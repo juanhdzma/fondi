@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from app.db import get_conn, insert_historial, insert_movimiento, insert_participante
+from app.db import get_conn, insert_row
 from app.movements_view import build_vista
 from app.participants import build_panel, build_participantes
 
@@ -27,27 +27,27 @@ def _vista(case, query):
 def _seed(case):
     with get_conn() as conn:
         for row in case["historial"]:
-            insert_historial(conn, row)
+            insert_row(conn, "historial_fondo", row)
         for row in case["movimientos"]:
-            insert_movimiento(conn, row)
+            insert_row(conn, "movimientos", row)
         for row in case["participantes"]:
-            insert_participante(conn, row)
+            insert_row(conn, "participantes_config", row)
 
 
 @pytest.mark.parametrize("case", CASES, ids=IDS)
-def test_participantes_match_the_frontend_formulas(case):
+def test_participantes_match_the_reference_cases(case):
     actual = build_participantes(case["historial"], case["movimientos"], case["participantes"])
     assert_same(actual, case["expected"]["participantes"])
 
 
 @pytest.mark.parametrize("case", CASES, ids=IDS)
-def test_vistas_match_the_frontend_formulas(case):
+def test_vistas_match_the_reference_cases(case):
     for entry in case["expected"]["vistas"]:
         assert_same(_vista(case, entry["query"]), entry["expected"], str(entry["query"]))
 
 
 @pytest.mark.parametrize("case", CASES, ids=IDS)
-def test_paneles_match_the_frontend_formulas(case):
+def test_paneles_match_the_reference_cases(case):
     for name, expected in case["expected"]["paneles"].items():
         actual = build_panel(
             name, case["historial"], case["movimientos"], case["participantes"], case["trm"], date.fromisoformat(case["hoy"]),
@@ -56,7 +56,7 @@ def test_paneles_match_the_frontend_formulas(case):
 
 
 @pytest.mark.parametrize("case", [c for c in CASES if c["movimientos"] == sorted(c["movimientos"], key=lambda m: m["fecha"])], ids=lambda c: c["name"])
-def test_endpoints_match_the_frontend_formulas(client, case):
+def test_endpoints_match_the_reference_cases(client, case):
     _seed(case)
     trm = f"&trm={case['trm']}" if case["trm"] else ""
     assert_same(client.get("/api/participantes").json(), case["expected"]["participantes"])

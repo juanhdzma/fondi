@@ -1,7 +1,7 @@
 import calendar
 from datetime import date, timedelta
 
-from .domain import HERO_RANGES
+from .domain import HERO_RANGES, period_gain_pct
 from .figures import cop_resolver, cumulative, daily_snapshots, resolve_trm
 
 MAX_LINE_POINTS = 150
@@ -24,12 +24,6 @@ def range_cutoff(cutoff, today):
 
 def _day(fecha):
     return date.fromisoformat(fecha[:10])
-
-
-def period_gain_pct(start_gain, end_gain, end_value):
-    gained = end_gain - start_gain
-    capital = end_value - gained
-    return gained / capital * 100 if capital > 0 else None
 
 
 def range_spot(series, today):

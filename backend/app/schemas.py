@@ -4,7 +4,7 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validat
 
 from .dates import normalize_fecha
 from .domain import (
-    COLUMN_BOUNDS, ENUM_COLUMNS, POSITIVE, clean_name, validate_aporte_cop, validate_retiro_total,
+    COLUMN_BOUNDS, ENUM_COLUMNS, TRM_BOUND, USD_BOUND, clean_name, validate_aporte_cop, validate_retiro_total,
 )
 
 Fecha = Annotated[str, AfterValidator(normalize_fecha)]
@@ -22,15 +22,15 @@ class FondoMovimiento(BaseModel):
 
     # ge=0 y no gt=0: un retiro total deja el fondo en 0 con 0 cuotas, y eso es válido.
     valor_total: float = Field(**COLUMN_BOUNDS["valor_total"])
-    trm: float | None = Field(default=None, **POSITIVE, description=TRM_DESCRIPTION)
+    trm: float | None = Field(default=None, **TRM_BOUND, description=TRM_DESCRIPTION)
 
 
 class Fondo(BaseModel):
     model_config = STRICT_FINITE
 
     fecha: Fecha
-    valor_total: float = Field(**POSITIVE)
-    trm: float | None = Field(default=None, **POSITIVE, description=TRM_DESCRIPTION)
+    valor_total: float = Field(**USD_BOUND)
+    trm: float | None = Field(default=None, **TRM_BOUND, description=TRM_DESCRIPTION)
 
 
 class Movimiento(BaseModel):

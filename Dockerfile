@@ -22,7 +22,7 @@ ENV DB_PATH=/data/fondi.db \
 # /data is created and chowned BEFORE VOLUME so a new volume inherits that owner and the
 # process doesn't need root. A volume left by an older image stays root-owned and needs a
 # one-time chown (see docs/DEPLOYMENT.md, Upgrading).
-RUN useradd --uid 10001 fondi && mkdir -p /data && chown fondi:fondi /data
+RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin fondi && mkdir -p /data && chown fondi:fondi /data
 VOLUME /data
 USER fondi
 EXPOSE 8000

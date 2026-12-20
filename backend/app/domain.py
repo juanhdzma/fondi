@@ -8,7 +8,15 @@ from . import messages
 # cuotas y el siguiente aporte calculaba precio 0 / 2e-13 = 0 y respondía 400 para siempre.
 TOLERANCIA_CUOTAS = 1e-6
 
-PRECIO_BASE = 1
+PRECIO_BASE = 1.0
+
+# Topes absurdos, no naturales: un valor finito pero enorme desborda a inf al calcular cuotas y deja
+# la lectura en 500 sobre un log append-only.
+MAX_USD = 1e12
+MAX_COP = 1e16
+MAX_TRM = 1e9
+MAX_CUOTAS = 1e15
+TRM_FALLBACK = 1.0
 
 TIPOS = ("aporte", "retiro")
 ACCIONES = ("agregar", "quitar", "ocultar", "mostrar")
@@ -16,16 +24,20 @@ ENUM_COLUMNS = {"tipo": TIPOS, "accion": ACCIONES}
 
 POSITIVE = {"gt": 0}
 NON_NEGATIVE = {"ge": 0}
+USD_BOUND = {**POSITIVE, "le": MAX_USD}
+TRM_BOUND = {**POSITIVE, "le": MAX_TRM}
 # Misma tabla para la API (Field) y el import xlsx. `trm` aquí es la del import: la API la exige
 # > 0 cuando viene, pero un xlsx viejo puede traer filas con 0.
 COLUMN_BOUNDS = {
-    "monto": POSITIVE,
-    "valor_total": NON_NEGATIVE,
-    "precio_cuota": NON_NEGATIVE,
-    "trm": NON_NEGATIVE,
-    "precio_cuota_dia": NON_NEGATIVE,
-    "monto_cop": NON_NEGATIVE,
-    "trm_dia": NON_NEGATIVE,
+    "monto": USD_BOUND,
+    "valor_total": {**NON_NEGATIVE, "le": MAX_USD},
+    "precio_cuota": {**NON_NEGATIVE, "le": MAX_USD},
+    "cuotas_circ": {**NON_NEGATIVE, "le": MAX_CUOTAS},
+    "cuotas": {"ge": -MAX_CUOTAS, "le": MAX_CUOTAS},
+    "trm": {**NON_NEGATIVE, "le": MAX_TRM},
+    "precio_cuota_dia": {**NON_NEGATIVE, "le": MAX_USD},
+    "monto_cop": {**NON_NEGATIVE, "le": MAX_COP},
+    "trm_dia": {**NON_NEGATIVE, "le": MAX_TRM},
 }
 
 MOVEMENT_PERIODS = (
@@ -71,6 +83,8 @@ def check_bound(value: float, column: str) -> None:
         raise DomainError(messages.must_be_greater(bound["gt"]))
     if "ge" in bound and not value >= bound["ge"]:
         raise DomainError(messages.must_be_at_least(bound["ge"]))
+    if "le" in bound and not value <= bound["le"]:
+        raise DomainError(messages.must_be_at_most(bound["le"]))
 
 
 def check_enum(value: str, column: str) -> str:
@@ -106,7 +120,13 @@ def calcular_movimiento(
     if tipo == "retiro":
         cuotas = -cuotas
     cuotas_nuevas = cuotas_actuales + cuotas
+    _validate_cuotas(cuotas, cuotas_nuevas)
     return MovimientoCalculado(precio_antes, cuotas, cuotas_nuevas, _precio(valor_fondo, cuotas_nuevas))
+
+
+def _validate_cuotas(*cuotas: float) -> None:
+    if not all(abs(c) <= MAX_CUOTAS for c in cuotas):
+        raise DomainError(messages.cuotas_fuera_de_rango(MAX_CUOTAS))
 
 
 # Quema exactamente las cuotas de la persona y el monto es lo que recibió de verdad: el precio
@@ -148,6 +168,7 @@ def calcular_valuacion(valor_total: float, cuotas_circ: float, tiene_historial: 
         if tiene_historial:
             raise DomainError("No hay cuotas en circulación — registra primero un aporte")
         cuotas_circ = valor_total
+    _validate_cuotas(cuotas_circ)
     return ValuacionCalculada(_precio(valor_total, cuotas_circ), cuotas_circ)
 
 
@@ -157,9 +178,9 @@ def clean_name(value: str) -> str:
         raise DomainError("no puede estar vacío")
     if len(name) > NAME_MAX_LENGTH:
         raise DomainError(f"no puede pasar de {NAME_MAX_LENGTH} caracteres")
-    if any(unicodedata.category(c) == "Cc" for c in name):
+    if any(unicodedata.category(c) in ("Cc", "Cf") for c in name):
         raise DomainError("no puede tener caracteres de control")
-    return name
+    return unicodedata.normalize("NFC", name)
 
 
 # El COP de un aporte es su costo: sin él la ganancia en pesos no se puede calcular.
@@ -175,11 +196,30 @@ def cop_del_movimiento(tipo: str, monto: float, monto_cop: float, trm_dia: float
     return monto_cop, trm_dia
 
 
-def build_avisos(movimientos: list[dict], historial: list[dict]) -> list[dict]:
-    if not historial:
+def build_avisos(total_cuotas: float, ultima_cuotas_circ: float | None) -> list[dict]:
+    if ultima_cuotas_circ is None:
         return []
-    total = sum(m["cuotas"] for m in movimientos)
-    ultima = historial[-1]["cuotas_circ"]
-    if abs(total - ultima) > AVISO_CUOTAS_DIFERENCIA:
-        return [messages.aviso_cuotas_inconsistentes(total, ultima)]
+    if abs(total_cuotas - ultima_cuotas_circ) > AVISO_CUOTAS_DIFERENCIA:
+        return [messages.aviso_cuotas_inconsistentes(total_cuotas, ultima_cuotas_circ)]
     return []
+
+
+def share_pct(part: float, total: float) -> float:
+    return max(0, part) / total * 100 if total > 0 else 0.0
+
+
+def current_price(snapshots: list[dict]) -> float:
+    return snapshots[-1]["precio_cuota"] if snapshots else PRECIO_BASE
+
+
+def period_gain_pct(start_gain: float, end_gain: float, end_value: float):
+    gained = end_gain - start_gain
+    capital = end_value - gained
+    return gained / capital * 100 if capital > 0 else None
+
+
+def resolve_write_trm(sent: float | None, last: float | None) -> float:
+    trm = sent if sent is not None else last
+    if trm is None:
+        raise DomainError(messages.trm_requerida())
+    return trm

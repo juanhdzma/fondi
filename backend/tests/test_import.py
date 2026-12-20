@@ -4,9 +4,7 @@ import pytest
 
 from app.xlsx import _native_fecha
 
-from .helpers import (
-    ADMIN, HIST_HEADER, MOV_HEADER, PART_HEADER, XLSX, aporte, assert_rechazado, import_sheets, mov_sheet, xlsx_bytes,
-)
+from .helpers import ADMIN, HIST_HEADER, MOV_HEADER, PART_HEADER, XLSX, aporte, assert_rechazado, db_all, db_rows, import_sheets, mov_sheet, xlsx_bytes
 
 pytestmark = pytest.mark.team
 
@@ -31,7 +29,7 @@ def test_date_in_accepted_formats_is_normalized(client):
         [dt.date(2026, 1, 11), "F", "agregar"],
     ]})
     assert r.status_code == 200
-    fechas = {p["nombre"]: p["fecha"] for p in client.get("/api/all").json()["participantes_config"]}
+    fechas = {p["nombre"]: p["fecha"] for p in db_rows("participantes_config")}
     assert fechas == {
         "A": "2026-01-10", "B": "2026-01-10T08:30", "C": "2026-01-10T08:30:15",
         "D": "2026-01-10", "E": "2026-01-10T09:05", "F": "2026-01-11",
@@ -55,7 +53,7 @@ def test_row_with_data_but_no_date_aborts_and_the_empty_one_is_skipped(client):
         PART_HEADER, ["2026-01-01", "Ana", "agregar"], [None, None, None], ["  ", None, None],
     ]})
     assert r.status_code == 200
-    assert len(client.get("/api/all").json()["participantes_config"]) == 1
+    assert len(db_rows("participantes_config")) == 1
 
 
 @pytest.mark.parametrize("monto,fragmento", [(0, "debe ser mayor que 0"), (-5, "debe ser mayor que 0")])
@@ -81,7 +79,7 @@ def test_persona_with_spaces_is_stored_trimmed(client):
         "participantes_config": [PART_HEADER, ["2026-01-01", " Ana  ", "agregar"]],
     })
     assert r.status_code == 200
-    data = client.get("/api/all").json()
+    data = db_all()
     assert data["movimientos"][0]["persona"] == "Ana"
     assert data["participantes_config"][0]["nombre"] == "Ana"
 
@@ -100,7 +98,7 @@ def test_retiro_above_balance_and_negative_balance_still_import(client):
         ["2026-01-02", "Ana", "retiro", 500, 1, -500, None, None],
     ))
     assert r.status_code == 200
-    assert [m["cuotas"] for m in client.get("/api/all").json()["movimientos"]] == [100, -500]
+    assert [m["cuotas"] for m in db_rows("movimientos")] == [100, -500]
 
 
 def test_import_responds_with_message(client):
@@ -120,12 +118,12 @@ def test_export_with_retiro_total_and_datetimes_round_trips(client):
     client.post("/api/movimiento", headers=ADMIN, json=aporte(
         fecha="2026-01-11", tipo="retiro", monto_cop=0, retiro_total=True, fondo={"valor_total": 0},
     ))
-    antes = client.get("/api/all").json()
+    antes = db_all()
 
     export = client.get("/api/export").content
     r = client.post("/api/import", headers=ADMIN, files={"file": ("e.xlsx", export)})
     assert r.status_code == 200
-    assert client.get("/api/all").json() == antes
+    assert db_all() == antes
     assert antes["movimientos"][0]["fecha"] == "2026-01-10T08:30:15"
 
 
@@ -137,7 +135,7 @@ def test_excel_datetimes_keep_minutes_and_seconds_only_when_present(client):
         [dt.datetime(2026, 1, 10, 23, 59, 59), "C", "agregar"],
     ]})
     assert r.status_code == 200
-    fechas = {p["nombre"]: p["fecha"] for p in client.get("/api/all").json()["participantes_config"]}
+    fechas = {p["nombre"]: p["fecha"] for p in db_rows("participantes_config")}
     assert fechas == {"A": "2026-01-10T00:30", "B": "2026-01-10T00:00:07", "C": "2026-01-10T23:59:59"}
 
 
@@ -159,7 +157,7 @@ def test_import_normalizes_tipo_and_rejects_unknown_values(client):
     r = client.post("/api/import", headers={"X-Admin-Key": "s3cret"},
                     files={"file": ("data.xlsx", ok, XLSX)})
     assert r.status_code == 200
-    assert client.get("/api/all").json()["movimientos"][0]["tipo"] == "aporte"
+    assert db_rows("movimientos")[0]["tipo"] == "aporte"
 
     malo = xlsx_bytes({"movimientos": [
         MOV_HEADER,
@@ -171,7 +169,7 @@ def test_import_normalizes_tipo_and_rejects_unknown_values(client):
     assert "fila 2" in r.json()["detail"]
 
     # El import inválido no debe haber borrado lo que ya estaba.
-    assert len(client.get("/api/all").json()["movimientos"]) == 1
+    assert len(db_rows("movimientos")) == 1
 
 
 def test_import_rejects_aporte_without_monto_cop(client):
@@ -197,7 +195,7 @@ def test_import_rejects_non_finite_cells(client):
                     files={"file": ("data.xlsx", content, XLSX)})
     assert r.status_code == 400
     assert "finito" in r.json()["detail"]
-    assert client.get("/api/all").json()["movimientos"] == []
+    assert db_rows("movimientos") == []
 
 
 def test_import_accepts_google_sheet_aliases(client):
@@ -214,7 +212,7 @@ def test_import_accepts_google_sheet_aliases(client):
     r = client.post("/api/import", headers={"X-Admin-Key": "s3cret"},
                     files={"file": ("data.xlsx", content, XLSX)})
     assert r.status_code == 200
-    data = client.get("/api/all").json()
+    data = db_all()
     assert data["historial"][0]["valor_total"] == 100
     assert data["movimientos"][0]["monto_cop"] == 400000
     assert data["movimientos"][0]["trm_dia"] == 4000
