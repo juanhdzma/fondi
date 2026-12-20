@@ -22,8 +22,9 @@ def test_get_all_empty(client):
     r = client.get("/api/all")
     assert r.status_code == 200
     body = r.json()
-    assert set(body) == {"fondo", "meta", "avisos"}
-    assert body["fondo"] == {"ultima": None}
+    assert set(body) == {"fondo", "meta", "avisos", "participantes_resumen"}
+    assert body["fondo"] == {"ultima": None, "frescura": None}
+    assert body["participantes_resumen"] == "0 activos"
     assert body["avisos"] == []
 
 

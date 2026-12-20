@@ -6,7 +6,6 @@
   "participantes": [],
   "trm": null,
   "expected": {
-   "trm": 1,
    "tiene_valuacion": false,
    "valor_total": 0,
    "valor_cop": 0,
@@ -45,7 +44,6 @@
    }
   ],
   "expected": {
-   "trm": 4000,
    "tiene_valuacion": true,
    "valor_total": 1000,
    "valor_cop": 4000000,
@@ -95,7 +93,6 @@
    }
   ],
   "expected": {
-   "trm": 4100,
    "tiene_valuacion": false,
    "valor_total": 0,
    "valor_cop": 0,
@@ -212,7 +209,6 @@
    }
   ],
   "expected": {
-   "trm": 4200,
    "tiene_valuacion": true,
    "valor_total": 1900,
    "valor_cop": 7980000,
@@ -384,7 +380,6 @@
    }
   ],
   "expected": {
-   "trm": 4010,
    "tiene_valuacion": true,
    "valor_total": 1560,
    "valor_cop": 6255600,
@@ -444,7 +439,7 @@
      "ganancia_monto": 36.36363633999997,
      "serie_ganancia": [
       0,
-      -1.9999987443952705e-8,
+      -1.9999987443952705e-08,
       36.363636339999985
      ],
      "activo": true
@@ -506,7 +501,6 @@
    }
   ],
   "expected": {
-   "trm": 4500,
    "tiene_valuacion": true,
    "valor_total": 800,
    "valor_cop": 3600000,
@@ -617,7 +611,6 @@
    }
   ],
   "expected": {
-   "trm": 4100,
    "tiene_valuacion": true,
    "valor_total": 1200,
    "valor_cop": 4920000,
@@ -723,7 +716,6 @@
    }
   ],
   "expected": {
-   "trm": 4000,
    "tiene_valuacion": true,
    "valor_total": 0,
    "valor_cop": 0,
@@ -818,7 +810,6 @@
    }
   ],
   "expected": {
-   "trm": 4000,
    "tiene_valuacion": true,
    "valor_total": 0,
    "valor_cop": 0,
@@ -937,7 +928,6 @@
    }
   ],
   "expected": {
-   "trm": 4000,
    "tiene_valuacion": true,
    "valor_total": 1000,
    "valor_cop": 4000000,
@@ -1036,7 +1026,6 @@
    }
   ],
   "expected": {
-   "trm": 4000,
    "tiene_valuacion": true,
    "valor_total": 1000,
    "valor_cop": 4000000,

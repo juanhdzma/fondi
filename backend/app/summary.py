@@ -52,7 +52,6 @@ def build_resumen(historial, movimientos, participantes_log, trm_sent=None):
     hidden = max(0.0, 100 - sum(p["participacion_pct"] for p in people))
 
     return {
-        "trm": trm,
         "tiene_valuacion": current is not None,
         "valor_total": value,
         "valor_cop": value * trm,

@@ -8,6 +8,7 @@ import { participantColorStyle } from '../../utils/participant-color';
 import { Icon } from '../common/Icon';
 import { PageHeading } from '../common/PageHeading';
 import { Segmented } from '../common/Segmented';
+import { EmptyState } from '../common/States';
 import { SelectMenu } from '../common/SelectMenu';
 import { Skeleton } from '../common/Skeleton';
 import { useDebounced, useRemote } from '../common/useRemote';
@@ -16,11 +17,10 @@ import { MovementTimeline } from './MovementTimeline';
 import { PersonPanel } from './PersonPanel';
 
 const SEARCH_DELAY_MS = 250;
-const SEARCH_MAX_LENGTH = 80;
 
 function TimelineSkeleton() {
   return (
-    <div aria-busy="true" aria-label="Cargando movimientos">
+    <div role="status" aria-busy="true" aria-label="Cargando movimientos">
       {[0, 1, 2, 3].map(index => (
         <div className="skeleton-row" key={index}>
           <Skeleton width={48} height={32} />
@@ -86,7 +86,7 @@ export function Movements({ loading, revision }: { loading: boolean; revision: n
         <label className="mov-search">
           <Icon name="search" />
           <span className="sr-only">Buscar movimientos</span>
-          <input type="search" maxLength={SEARCH_MAX_LENGTH} placeholder="Buscar por nombre o monto" value={query} onChange={event => setQuery(event.target.value)} />
+          <input type="search" maxLength={S.meta.busqueda_max || undefined} placeholder="Buscar por nombre o monto" value={query} onChange={event => setQuery(event.target.value)} />
         </label>
         <Segmented
           className="mov-type"
@@ -104,9 +104,9 @@ export function Movements({ loading, revision }: { loading: boolean; revision: n
           {waiting ? (
             <TimelineSkeleton />
           ) : view.error && !view.data ? (
-            <div className="empty"><div className="empty-title">No se pudieron cargar los movimientos</div><p className="empty-text">{view.error}</p></div>
+            <EmptyState title="No se pudieron cargar los movimientos" text={view.error} />
           ) : !groups.length ? (
-            <div className="empty"><div className="empty-title">Sin movimientos</div><p className="empty-text">{filtered ? 'Ningún movimiento coincide con los filtros.' : 'Los aportes y retiros aparecerán aquí.'}</p></div>
+            <EmptyState title="Sin movimientos" text={filtered ? 'Ningún movimiento coincide con los filtros.' : 'Los aportes y retiros aparecerán aquí.'} />
           ) : (
             <MovementTimeline groups={groups} />
           )}

@@ -6,24 +6,24 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from fastapi.responses import StreamingResponse
 
 from .auth import AdminGuard
-from .dates import today_local
+from .dates import freshness, today_local
 from . import messages
-from .config import AUTH_MAX_FAILS, AUTH_WINDOW_S, MAX_IMPORT_BYTES, TRM_DESVIACION_AVISO
+from .config import AUTH_MAX_FAILS, AUTH_WINDOW_S, MAX_IMPORT_BYTES
 from .db import (
     begin_write, fetch_all, fund_cuotas, get_conn, has_historial, insert_row, last_snapshot, last_trm,
     movement_names, participant_log, replace_all, sum_cuotas,
 )
 from .domain import (
-    ACCIONES, CHART_PERIODS, HERO_RANGES, MAX_TRM, MAX_USD, MOVEMENT_PERIOD_DAYS, MOVEMENT_PERIODS, NAME_MAX_LENGTH,
-    TIPOS, DomainError, build_avisos, calcular_movimiento, calcular_valuacion, check_enum,
+    CHART_PERIODS, HERO_DEFAULT_RANGE, HERO_RANGES, MAX_TRM, MAX_USD, MOVEMENT_PERIOD_DAYS, MOVEMENT_PERIODS, NAME_MAX_LENGTH,
+    TIPO_LABELS, TIPOS, DomainError, build_avisos, calcular_movimiento, calcular_valuacion, check_enum,
     cop_del_movimiento, current_price, resolve_write_trm, validate_saldo,
 )
 from .movements_view import build_vista
 from .participants import build_panel, build_participantes, known_names
-from .people import resolve_action, resolve_active
+from .people import active_names, hidden_names, resolve_action, resolve_active
 from .hero import build_hero
-from .preview import preview_fondo, preview_movimiento
-from .schemas import Fondo, Movimiento, MovimientoPreview, Participante, Resumen
+from .preview import preview_conversion, preview_fondo, preview_movimiento
+from .schemas import ConversionPreview, Fondo, Movimiento, MovimientoPreview, Participante, Resumen
 from .summary import build_resumen
 from .trm import TrmProvider
 from .xlsx import build_workbook, parse_workbook
@@ -44,11 +44,12 @@ def _write_trm(conn, sent: float | None) -> float:
 
 def _build_meta() -> dict:
     return {
-        "tipos": list(TIPOS),
-        "acciones": list(ACCIONES),
-        "auth_max_fails": AUTH_MAX_FAILS,
-        "auth_window_s": AUTH_WINDOW_S,
-        "trm_desviacion_aviso": TRM_DESVIACION_AVISO,
+        "tipos": [
+            {"valor": tipo, "etiqueta": TIPO_LABELS[tipo][0], "etiqueta_filtro": TIPO_LABELS[tipo][1]} for tipo in TIPOS
+        ],
+        "auth_aviso": messages.auth_aviso(AUTH_MAX_FAILS, AUTH_WINDOW_S),
+        "busqueda_max": NAME_MAX_LENGTH,
+        "rango_hero_defecto": HERO_DEFAULT_RANGE,
         "periodos_movimientos": [[value, label] for value, label, _ in MOVEMENT_PERIODS],
         "periodos_grafica": [[value, label] for value, label in CHART_PERIODS],
         "rangos_hero": [
@@ -74,12 +75,15 @@ def build_router(guard: AdminGuard, trm_provider: TrmProvider | None = None) -> 
         return {"ok": True}
 
     @router.get("/all")
-    def get_all():
+    def get_all(hoy: date | None = None):
         with get_conn() as conn:
             ultima = last_snapshot(conn)
             total = fund_cuotas(conn)
+            log = participant_log(conn)
+        active = set(active_names(log))
         return {
-            "fondo": {"ultima": ultima},
+            "participantes_resumen": messages.participantes_resumen(len(active), len(active & hidden_names(log))),
+            "fondo": {"ultima": ultima, "frescura": freshness(ultima["fecha"], hoy or today_local()) if ultima else None},
             "meta": _build_meta(),
             "avisos": build_avisos(total, ultima["cuotas_circ"] if ultima else None),
         }
@@ -103,6 +107,12 @@ def build_router(guard: AdminGuard, trm_provider: TrmProvider | None = None) -> 
             total_cuotas, persona_cuotas = sum_cuotas(conn, persona)
             current = last_snapshot(conn)
         return preview_movimiento(m, persona, total_cuotas, persona_cuotas, current_price([current] if current else []))
+
+    @router.post("/movimiento/conversion")
+    def post_movimiento_conversion(c: ConversionPreview):
+        with get_conn() as conn:
+            reference = c.trm if c.trm is not None else last_trm(conn)
+        return preview_conversion(c.monto, c.monto_cop, c.trm_dia, reference)
 
     @router.get("/fondo/preview")
     def get_fondo_preview(valor_total: float = Query(gt=0, le=MAX_USD, allow_inf_nan=False)):

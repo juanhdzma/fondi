@@ -11,7 +11,7 @@ from app.backups import AUTO, PREIMPORT, backup_db, seconds_until_next_auto_back
 from app.db import init_db
 from app.main import _periodic_backup
 
-from .helpers import XLSX, xlsx_bytes
+from .helpers import ADMIN, XLSX, xlsx_bytes
 
 T0 = dt.datetime(2026, 1, 1, 12, 0, 0, tzinfo=dt.timezone.utc)
 
@@ -191,14 +191,14 @@ def test_the_wait_counts_from_the_newest_auto_backup(db, tmp_path):
 
 
 def test_import_backs_up_the_db(client, tmp_path):
-    client.post("/api/participante", headers={"X-Admin-Key": "s3cret"},
+    client.post("/api/participante", headers=ADMIN,
                 json={"fecha": "2026-01-01T00:00", "nombre": "Viejo", "accion": "agregar"})
 
     content = xlsx_bytes({"participantes_config": [
         ["fecha", "nombre", "accion"],
         ["2026-01-10", "Nuevo", "agregar"],
     ]})
-    r = client.post("/api/import", headers={"X-Admin-Key": "s3cret"},
+    r = client.post("/api/import", headers=ADMIN,
                     files={"file": ("data.xlsx", content, XLSX)})
     assert r.status_code == 200
 

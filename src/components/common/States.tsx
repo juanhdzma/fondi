@@ -42,3 +42,12 @@ export function SetupSteps({ steps, onAction }: { steps: Array<{ label: string; 
     </motion.section>
   );
 }
+
+export function EmptyState({ title, text }: { title: string; text?: string }) {
+  return (
+    <div className="empty">
+      <div className="empty-title">{title}</div>
+      {text && <p className="empty-text">{text}</p>}
+    </div>
+  );
+}

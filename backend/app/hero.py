@@ -5,6 +5,7 @@ from .domain import HERO_RANGES, period_gain_pct
 from .figures import cop_resolver, cumulative, daily_snapshots, resolve_trm
 
 MAX_LINE_POINTS = 150
+POINT_FIELDS = ("fecha", "eje", "ganancia_periodo", "cambio_pct", "cambio_cop_pct")
 DAY_MS = 86_400_000
 HALF_DAY_MS = DAY_MS // 2
 
@@ -101,7 +102,6 @@ def _series(rows, cutoff, today):
         point["cambio_cop_pct"] = None if first else period_gain_pct(
             base["ganancia_cop"], point["ganancia_cop"], point["valor"] * point["trm"],
         )
-        del point["recortado"]
     return points
 
 
@@ -121,7 +121,7 @@ def build_hero(historial, movimientos, today, trm_sent=None):
             spots["cop"] = range_spot([p["valor"] * p["trm"] for p in points], current["valor_total"] * trm)
             spots["trm"] = range_spot([p["trm"] for p in points], trm) if real_trm else None
         ranges[key] = {
-            "puntos": points,
+            "puntos": [{key: point[key] for key in POINT_FIELDS} for point in points],
             "cambio_pct": end["cambio_pct"] if end else None,
             "cambio_cop_pct": end["cambio_cop_pct"] if end else None,
             "cambio_trm_pct": (trm - base["trm"]) / base["trm"] * 100 if real_trm and base and base["trm"] and len(points) > 1 else None,

@@ -67,3 +67,10 @@ class TestEstado:
 
     def test_a_single_movement_that_leaves_zero_shares_is_closed_not_new(self):
         assert participant_state([movement("A", "retiro", 0, "2026-01-01")])["estado"] == "cerrado"
+
+
+def test_an_exact_name_wins_over_a_case_variant():
+    log = [event("2026-01-01", "Ana", "agregar"), event("2026-01-01", "ana", "agregar")]
+    assert resolve_active("ana", log) == "ana"
+    assert resolve_active("Ana", log) == "Ana"
+    assert resolve_active("ANA", log) == "Ana"

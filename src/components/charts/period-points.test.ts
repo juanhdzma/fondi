@@ -3,8 +3,8 @@ import type { PeriodPointData } from '../../state/state';
 import { currentPeriodPoint, toPoints } from './period-points';
 
 const point = (inicio: string, actual = false): PeriodPointData => ({
-  fecha: inicio, valor: 0, invertido: 0, aportado_cop: 0, trm: 4000, inicio, periodo: 0, periodo_cop: 0,
-  periodo_pct: null, periodo_cop_pct: null, aporte: 0, first: false, gap: false, span: 1, actual,
+  valor: 0, invertido: 0, inicio, etiqueta: '', etiqueta_larga: '', etiqueta_actual: '', span_texto: '', periodo: 0,
+  periodo_cop: 0, periodo_pct: null, aporte: 0, first: false, gap: false, actual,
 });
 
 describe('toPoints', () => {

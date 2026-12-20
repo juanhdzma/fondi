@@ -8,7 +8,7 @@ pytestmark = pytest.mark.team
 
 
 @pytest.mark.parametrize("body,expected", [
-    (aporte(monto_cop=0), "Un aporte necesita un monto en COP mayor que 0"),
+    (aporte(monto_cop=0, trm_dia=0), "Un aporte necesita el monto en COP o la TRM aplicada, mayor que 0"),
     (aporte(retiro_total=True), "Retiro total solo aplica a un retiro"),
     (aporte(tipo="regalo"), "Tipo: debe ser uno de estos valores: aporte, retiro"),
     ({**aporte(), "cuotas": 5}, "Campo no permitido: cuotas"),

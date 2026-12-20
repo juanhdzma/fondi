@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COP, compact, fmt, fmt0, fmtN, fmtN0, fmtQuota, fmtSigned, fmtSignedPct, fmtQuotaUsd, signStr } from './format';
+import { COP, compact, fmt, fmt0, fmtN, fmtN0, fmtQuota, fmtShare, fmtSigned, fmtSignedPct, fmtQuotaUsd, signStr } from './format';
 
 describe('money formatting', () => {
   it('prefixes USD amounts with US$', () => {
@@ -15,6 +15,10 @@ describe('money formatting', () => {
     expect(compact(12450)).toBe('12,5k');
     expect(compact(950)).toBe('950');
     expect(compact(5034871)).toBe('5,0M');
+    expect(compact(1_000_000)).toBe('1,0M');
+    expect(compact(999_999)).toBe('1.000,0k');
+    expect(compact(9999)).toBe('9.999');
+    expect(compact(10_000)).toBe('10,0k');
   });
 });
 
@@ -46,6 +50,11 @@ describe('signed formatting', () => {
 });
 
 describe('plain numbers', () => {
+  it('fmtShare rounds a share to whole percent', () => {
+    expect(fmtShare(33.4)).toBe('33%');
+    expect(fmtShare(66.6)).toBe('67%');
+  });
+
   it('fmtN and fmtN0 turn null and undefined into 0', () => {
     expect(fmtN(null)).toBe('0,00');
     expect(fmtN(undefined)).toBe('0,00');

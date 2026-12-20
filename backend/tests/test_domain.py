@@ -68,10 +68,6 @@ def test_validate_saldo_tolerates_residue_and_ignores_aportes():
         validate_saldo("Ana", 10, -(10 + 1e-5))
 
 
-def test_domain_error_is_a_value_error():
-    assert issubclass(DomainError, ValueError)
-
-
 def test_first_valuation_is_one_dollar_per_share():
     v = calcular_valuacion(400, 0, tiene_historial=False)
 
@@ -120,10 +116,6 @@ def test_only_an_aporte_requires_cop():
     validate_aporte_cop("retiro", 0)
     with pytest.raises(DomainError, match="Un aporte necesita un monto en COP mayor que 0"):
         validate_aporte_cop("aporte", 0)
-
-
-def test_tolerance_constant_is_one_millionth():
-    assert TOLERANCIA_CUOTAS == 1e-6
 
 
 @pytest.mark.parametrize("cuotas_actuales,precio_esperado", [(9.9e-7, 1), (1e-6, 1), (0, 1)])

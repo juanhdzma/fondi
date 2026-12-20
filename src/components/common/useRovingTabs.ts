@@ -19,5 +19,14 @@ export function rovingKeyDown<T extends string>(
 }
 
 export function useRovingTabs<T extends string>(ids: readonly T[], select: (id: T) => void, domId: (id: T) => string) {
-  return (index: number) => (event: KeyboardEvent) => rovingKeyDown(event, index, ids, select, domId);
+  const onKeyDown = (index: number) => (event: KeyboardEvent) => rovingKeyDown(event, index, ids, select, domId);
+  const tabProps = (id: T, index: number, selected: boolean, panelId: string) => ({
+    id: domId(id),
+    role: 'tab' as const,
+    'aria-controls': panelId,
+    'aria-selected': selected,
+    tabIndex: selected ? 0 : -1,
+    onKeyDown: onKeyDown(index),
+  });
+  return { onKeyDown, tabProps };
 }

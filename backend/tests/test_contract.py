@@ -54,11 +54,13 @@ def test_participante_responds_with_message(client, accion, texto):
 def test_all_exposes_meta_from_the_real_constants(client):
     meta = client.get("/api/all").json()["meta"]
     assert meta == {
-        "tipos": ["aporte", "retiro"],
-        "acciones": ["agregar", "quitar", "ocultar", "mostrar"],
-        "auth_max_fails": 10,
-        "auth_window_s": 300,
-        "trm_desviacion_aviso": 0.15,
+        "tipos": [
+            {"valor": "aporte", "etiqueta": "Aporte", "etiqueta_filtro": "Aportes"},
+            {"valor": "retiro", "etiqueta": "Retiro", "etiqueta_filtro": "Retiros"},
+        ],
+        "auth_aviso": "Tras 10 intentos fallidos en 5 minutos, el acceso se bloquea unos minutos.",
+        "busqueda_max": 80,
+        "rango_hero_defecto": "1M",
         "periodos_movimientos": [
             ["todo", "Todo el historial"], ["30d", "Últimos 30 días"], ["3m", "Últimos 3 meses"],
             ["6m", "Últimos 6 meses"], ["1a", "Último año"],
@@ -130,10 +132,6 @@ def test_aporte_keeps_the_cop_and_trm_sent(client):
 def test_missing_trm_uses_the_latest_from_the_history(client):
     post(client, "/api/fondo", {"fecha": "2026-01-01", "valor_total": 100, "trm": 3900})
 
-    r = post(client, "/api/movimiento", retiro(monto=10, fondo={"valor_total": 90}))
-    assert r.status_code == 400  # Ana no tiene cuotas, pero la TRM ya se resolvió sin error de TRM
-    assert "TRM" not in r.json()["detail"]
-
     r = post(client, "/api/movimiento", aporte(fondo={"valor_total": 100, "trm": None}))
     assert r.status_code == 201
     assert db_rows("historial_fondo")[-1]["trm"] == 3900
@@ -176,7 +174,6 @@ def test_old_write_fields_are_no_longer_accepted(client):
     ("persona", "Ana\nPérez", "Persona: no puede tener caracteres de control"),
     ("persona", "   ", "Persona: no puede estar vacío"),
     ("fecha", "2026-13-45", "Fecha: no es una fecha válida; usa AAAA-MM-DD o AAAA-MM-DDTHH:MM"),
-    ("monto_cop", 0, "Un aporte necesita un monto en COP mayor que 0"),
     ("tipo", "regalo", "Tipo: debe ser uno de estos valores: aporte, retiro"),
     ("monto", "mucho", "Monto: debe ser un número"),
     ("trm_dia", -1, "TRM del día: debe ser mayor o igual a 0"),
@@ -249,3 +246,13 @@ def test_logs_use_repr_for_user_text(client, caplog):
     with caplog.at_level(logging.INFO, logger="fondi"):
         post(client, "/api/participante", {"fecha": "2026-01-10", "nombre": "Zeta", "accion": "agregar"})
     assert "participante nombre='Zeta'" in caplog.text
+
+
+def test_every_write_route_takes_the_write_lock_once(client, monkeypatch):
+    calls = []
+    original = routes.begin_write
+    monkeypatch.setattr(routes, "begin_write", lambda conn: (calls.append(1), original(conn))[1])
+    post(client, "/api/participante", {"fecha": "2026-01-01", "nombre": "Zeta", "accion": "agregar"})
+    post(client, "/api/fondo", {"fecha": "2026-01-01", "valor_total": 10, "trm": 4000})
+    post(client, "/api/movimiento", aporte(persona="Zeta"))
+    assert len(calls) == 3

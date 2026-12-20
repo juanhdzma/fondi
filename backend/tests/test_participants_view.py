@@ -8,10 +8,11 @@ from app.db import get_conn, insert_row
 from app.movements_view import build_vista
 from app.participants import build_panel, build_participantes
 
-from .test_resumen import assert_same
+from .helpers import assert_same
 
 CASES = json.loads((Path(__file__).parent / "fixtures" / "participants-cases.json").read_text())
 IDS = [c["name"] for c in CASES]
+from .helpers import ADMIN
 
 
 def _vista(case, query):
@@ -84,7 +85,7 @@ def test_panel_of_an_unknown_participant_is_404(client):
 
 
 def test_panel_accepts_names_with_slashes_and_accents(client):
-    client.post("/api/participante", headers={"X-Admin-Key": "s3cret"}, json={"fecha": "2026-01-01", "nombre": "Ana/Ñu", "accion": "agregar"})
+    client.post("/api/participante", headers=ADMIN, json={"fecha": "2026-01-01", "nombre": "Ana/Ñu", "accion": "agregar"})
     r = client.get("/api/participantes/Ana%2F%C3%91u")
     assert r.status_code == 200
     assert r.json()["nombre"] == "Ana/Ñu"

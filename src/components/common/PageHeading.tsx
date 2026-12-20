@@ -1,16 +1,15 @@
 import type { ReactNode } from 'react';
 import { S } from '../../state/state';
-import { daysSince, freshness, greeting } from '../../utils/dates';
+import { greeting } from '../../utils/dates';
 
 export function PageHeading({ title, children }: { title: string; children?: ReactNode }) {
-  const last = S.fondo.ultima;
-  const age = last ? daysSince(last.fecha) : null;
+  const freshness = S.fondo.frescura;
   return (
     <div className="page-heading page-heading-actions">
       <div>
         <div className="page-greeting">{greeting()}</div>
         <h1>{title}</h1>
-        {last && <div className={`page-freshness${age !== null && age > 7 ? ' stale' : ''}`}>{freshness(last.fecha)}</div>}
+        {freshness && <div className={`page-freshness${freshness.obsoleta ? ' stale' : ''}`}>{freshness.texto}</div>}
       </div>
       {children}
     </div>

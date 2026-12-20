@@ -1,5 +1,7 @@
 import io
 
+import pytest
+
 from openpyxl import Workbook
 
 from app.db import fetch_all, get_conn, insert_row
@@ -80,3 +82,18 @@ def db_all():
 def assert_db_empty(client=None):
     data = db_all()
     assert (data["historial"], data["movimientos"], data["participantes_config"]) == ([], [], [])
+
+
+def assert_same(actual, expected, path="result"):
+    if isinstance(expected, dict):
+        assert expected.keys() <= actual.keys(), path
+        for key in expected:
+            assert_same(actual[key], expected[key], f"{path}.{key}")
+    elif isinstance(expected, list):
+        assert len(actual) == len(expected), path
+        for index, (a, e) in enumerate(zip(actual, expected)):
+            assert_same(a, e, f"{path}[{index}]")
+    elif isinstance(expected, float):
+        assert actual == pytest.approx(expected, rel=1e-9, abs=1e-9), path
+    else:
+        assert actual == expected, path

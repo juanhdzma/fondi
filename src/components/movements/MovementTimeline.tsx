@@ -1,49 +1,37 @@
 import { motion } from 'motion/react';
-import type { MovementRow } from '../../state/state';
+import type { MovementGroup, MovementRow } from '../../state/state';
 import { staggered, reveal } from '../../theme/motion';
-import { COP, fmt, fmtN0, fmtPct, signStr } from '../../utils/format';
-import { fmtDateShort, monthYearParts, normDate } from '../../utils/dates';
+import { fmt, signStr } from '../../utils/format';
 import { withOccurrenceKeys } from './occurrence-keys';
 import { tone } from '../../utils/tone';
 
-type Group = { mes: string; items: MovementRow[] };
-
 function Entry({ movement }: { movement: MovementRow }) {
-  const signed = movement.tipo === 'aporte' ? movement.monto : -movement.monto;
-  const time = normDate(movement.fecha).split('T')[1];
   return (
     <>
       <div className="timeline-row">
-        <span className="timeline-who"><b>{movement.persona}</b> <span>· {fmtDateShort(movement.fecha)}{time ? `, ${time.slice(0, 5)}` : ''}</span></span>
-        <b className={`timeline-amount ${tone(signed)}`}><span className="sr-only">{movement.tipo === 'aporte' ? 'Aporte de ' : 'Retiro de '}</span>{signStr(signed)}{fmt(movement.monto)}</b>
+        <span className="timeline-who"><b>{movement.persona}</b> <span>· {movement.cuando}</span></span>
+        <b className={`timeline-amount ${tone(movement.monto_firmado)}`}><span className="sr-only">{movement.etiqueta_tipo} de </span>{signStr(movement.monto_firmado)}{fmt(movement.monto)}</b>
       </div>
-      <div className="timeline-meta">
-        {movement.tipo === 'retiro'
-          ? `Retiró ${fmtPct(movement.saldo_pct ?? 0)}% de su saldo`
-          : `${movement.monto_cop ? COP(movement.monto_cop) : '—'} · TRM ${movement.trm_dia ? fmtN0(movement.trm_dia) : '—'}`}
-      </div>
+      <div className="timeline-meta">{movement.detalle}</div>
     </>
   );
 }
 
-export function MovementTimeline({ groups }: { groups: Group[] }) {
-  return groups.map((group, groupIndex) => {
-    const [month, year] = monthYearParts(group.mes);
-    return (
-      <motion.div className="mov-month-group" key={group.mes} {...reveal(staggered(groupIndex))}>
-        <div className="mov-month-label">
-          <b>{month}</b>
-          <span>{year}</span>
-          <small>{group.items.length} mov.</small>
-        </div>
-        <ol className="timeline">
-          {withOccurrenceKeys(group.items).map(({ movement, key }) => (
-            <li key={key} className={`timeline-item ${movement.tipo}`}>
-              <Entry movement={movement} />
-            </li>
-          ))}
-        </ol>
-      </motion.div>
-    );
-  });
+export function MovementTimeline({ groups }: { groups: MovementGroup[] }) {
+  return groups.map((group, groupIndex) => (
+    <motion.div className="mov-month-group" key={group.mes} {...reveal(staggered(groupIndex))}>
+      <div className="mov-month-label">
+        <b>{group.titulo}</b>
+        <span>{group.anio}</span>
+        <small>{group.conteo}</small>
+      </div>
+      <ol className="timeline">
+        {withOccurrenceKeys(group.items).map(({ movement, key }) => (
+          <li key={key} className={`timeline-item ${movement.tipo}`}>
+            <Entry movement={movement} />
+          </li>
+        ))}
+      </ol>
+    </motion.div>
+  ));
 }

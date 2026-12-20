@@ -1,6 +1,4 @@
-from .helpers import HIST_HEADER, MOV_HEADER, db_all, import_sheets
-
-PART_HEADER = ["fecha", "nombre", "accion"]
+from .helpers import HIST_HEADER, MOV_HEADER, PART_HEADER, db_all, import_sheets
 
 
 def test_get_all_orders_each_table_by_date_then_insertion_id_and_keeps_one_valuation_per_day(client):

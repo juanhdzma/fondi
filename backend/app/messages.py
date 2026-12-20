@@ -100,3 +100,72 @@ def participante_ya_existe(nombre: str) -> str:
 
 def trm_no_disponible() -> str:
     return "No se pudo obtener la TRM"
+
+
+def aporte_sin_conversion() -> str:
+    return "Un aporte necesita el monto en COP o la TRM aplicada, mayor que 0"
+
+
+def movimiento_detalle(tipo: str, saldo_pct: float | None, monto_cop: float, trm_dia: float) -> str:
+    if tipo == "retiro":
+        return f"Retiró {_es(saldo_pct or 0.0, 2)}% de su saldo"
+    return f"{cop(monto_cop) if monto_cop else '—'} · TRM {_es(trm_dia, 0) if trm_dia else '—'}"
+
+
+def aviso_trm(deviation_pct: float, above: bool) -> str:
+    side = "por encima" if above else "por debajo"
+    return f"Confirma: {round(deviation_pct)}% {side} de la TRM de hoy; se guardará esta tasa."
+
+
+def auth_aviso(max_fails: int, window_s: int) -> str:
+    fails = _plural(max_fails, "intento fallido", "intentos fallidos")
+    minutes = _plural(round(window_s / 60), "minuto", "minutos")
+    return f"Tras {fails} en {minutes}, el acceso se bloquea unos minutos."
+
+
+def frescura(days: int, last_valuation: str) -> str:
+    ago = "hoy" if days <= 0 else "ayer" if days == 1 else f"hace {days} días"
+    return f"Actualizado {ago} · última valuación {last_valuation}"
+
+
+def participantes_resumen(active: int, hidden: int) -> str:
+    text = _plural(active, "activo", "activos")
+    return f"{text} · {_plural(hidden, 'oculto', 'ocultos')}" if hidden else text
+
+
+_GRAIN_UNITS = {"week": "semanas", "month": "meses", "year": "años"}
+
+
+def periodo_span(grain: str, span: int) -> str:
+    return f"{span} {_GRAIN_UNITS[grain]}"
+
+
+def panel_aviso(estado: str, ultimo_retiro: str) -> dict | None:
+    if estado == "nuevo":
+        return {"titulo": "Todavía no ha aportado.", "detalle": "Sus cifras aparecerán después del primer aporte."}
+    if estado == "cerrado":
+        return {"titulo": f"Retiró todo su dinero el {ultimo_retiro}.", "detalle": "Esto es su historial en el fondo."}
+    return None
+
+
+def panel_resumen(estado: str, share_pct: float, aportes: int, desde: str) -> str:
+    parts = [f"{int(share_pct + 0.5)}% del fondo"] if estado == "activo" else []
+    parts.append(_plural(aportes, "aporte", "aportes"))
+    if desde:
+        parts.append(f"desde {desde}")
+    return " · ".join(parts)
+
+
+def lado_titulo(moneda: str, closed: bool) -> str:
+    where = "en dólares" if moneda == "usd" else "en pesos"
+    return f"{'Retiró' if closed else 'Hoy tiene'}, {where}"
+
+
+def lado_etiqueta_puesto(closed: bool) -> str:
+    return "Puso en total" if closed else "Tiene puesto"
+
+
+def lado_etiqueta_ganancia(gain: float, closed: bool) -> str:
+    if closed:
+        return "Ganó" if gain >= 0 else "Perdió"
+    return "Va ganando" if gain >= 0 else "Va perdiendo"

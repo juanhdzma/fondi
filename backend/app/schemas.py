@@ -2,12 +2,17 @@ from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
-from .dates import normalize_fecha
+from .dates import normalize_fecha, now_local
 from .domain import (
-    COLUMN_BOUNDS, ENUM_COLUMNS, TRM_BOUND, USD_BOUND, clean_name, validate_aporte_cop, validate_retiro_total,
+    COLUMN_BOUNDS, ENUM_COLUMNS, TRM_BOUND, USD_BOUND, clean_name, validate_aporte_conversion, validate_retiro_total,
 )
 
 Fecha = Annotated[str, AfterValidator(normalize_fecha)]
+
+
+def _now() -> str:
+    return now_local()
+
 Name = Annotated[str, AfterValidator(clean_name)]
 
 # `inf` pasa cualquier gt/ge y `nan` no tiene constraint: un monto infinito se guardaba con 201
@@ -28,7 +33,7 @@ class FondoMovimiento(BaseModel):
 class Fondo(BaseModel):
     model_config = STRICT_FINITE
 
-    fecha: Fecha
+    fecha: Fecha = Field(default_factory=_now, description="Si falta, se usa la hora actual de Colombia.")
     valor_total: float = Field(**USD_BOUND)
     trm: float | None = Field(default=None, **TRM_BOUND, description=TRM_DESCRIPTION)
 
@@ -36,15 +41,15 @@ class Fondo(BaseModel):
 class Movimiento(BaseModel):
     model_config = STRICT_FINITE
 
-    fecha: Fecha
+    fecha: Fecha = Field(default_factory=_now, description="Si falta, se usa la hora actual de Colombia.")
     persona: Name
     tipo: Literal[*ENUM_COLUMNS["tipo"]]
     monto: float = Field(
         **COLUMN_BOUNDS["monto"],
         description="USD del movimiento. Con retiro_total=true es lo que la persona recibió; si no, lo retirado.",
     )
-    monto_cop: float = Field(default=0, **COLUMN_BOUNDS["monto_cop"], description="COP pagados; obligatorio en un aporte. En un retiro se ignora.")
-    trm_dia: float = Field(default=0, **COLUMN_BOUNDS["trm_dia"], description="TRM del aporte. En un retiro se ignora y se usa fondo.trm.")
+    monto_cop: float = Field(default=0, **COLUMN_BOUNDS["monto_cop"], description="COP pagados. En un aporte hace falta este o trm_dia; el otro se deriva de monto. En un retiro se ignora.")
+    trm_dia: float = Field(default=0, **COLUMN_BOUNDS["trm_dia"], description="TRM aplicada al aporte (COP por USD). En un retiro se ignora y se usa fondo.trm.")
     fondo: FondoMovimiento
     retiro_total: bool = Field(
         default=False,
@@ -53,7 +58,7 @@ class Movimiento(BaseModel):
 
     @model_validator(mode="after")
     def aporte_con_cop(self):
-        validate_aporte_cop(self.tipo, self.monto_cop)
+        validate_aporte_conversion(self.tipo, self.monto_cop, self.trm_dia)
         validate_retiro_total(self.tipo, self.retiro_total)
         return self
 
@@ -73,10 +78,19 @@ class MovimientoPreview(BaseModel):
         return self
 
 
+class ConversionPreview(BaseModel):
+    model_config = STRICT_FINITE
+
+    monto: float = Field(**COLUMN_BOUNDS["monto"])
+    monto_cop: float = Field(default=0, **COLUMN_BOUNDS["monto_cop"])
+    trm_dia: float = Field(default=0, **COLUMN_BOUNDS["trm_dia"])
+    trm: float | None = Field(default=None, **TRM_BOUND, description="TRM de hoy contra la que se compara la del aporte.")
+
+
 class Participante(BaseModel):
     model_config = STRICT_FINITE
 
-    fecha: Fecha
+    fecha: Fecha = Field(default_factory=_now, description="Si falta, se usa la hora actual de Colombia.")
     nombre: Name
     accion: Literal[*ENUM_COLUMNS["accion"]]
 
@@ -107,7 +121,6 @@ class ResumenPasos(BaseModel):
 
 
 class Resumen(BaseModel):
-    trm: float
     tiene_valuacion: bool
     valor_total: float
     valor_cop: float

@@ -1,7 +1,8 @@
 import pytest
-from .helpers import db_all, db_rows
 
-from tests.helpers import ADMIN, aporte, retiro
+from app.db import get_conn, insert_row
+
+from .helpers import ADMIN, aporte, db_all, db_rows, insert_raw_movement, retiro
 
 pytestmark = pytest.mark.team
 
@@ -52,7 +53,7 @@ def test_withdrawal_above_the_balance_uses_the_backend_message(client):
 def test_total_withdrawal_burns_the_exact_shares_and_flags_an_empty_fund(client):
     client.post("/api/movimiento", headers=ADMIN, json=aporte())
     body = preview(client, tipo="retiro", monto=120, valor_total=0, retiro_total=True).json()
-    assert body["cuotas"] == -100 and body["cuotas_nuevas"] == 0 and body["fondo_huerfano"] is True
+    assert body["cuotas"] == -100 and "cuotas_nuevas" not in body and body["fondo_huerfano"] is True
 
 
 def test_rejects_unknown_or_inactive_people_and_bad_input(client):
@@ -84,12 +85,34 @@ def test_fund_preview_needs_shares_once_there_is_history(client):
 
 
 def test_all_carries_the_last_valuation_the_meta_and_no_raw_tables(client):
-    assert client.get("/api/all").json()["fondo"] == {"ultima": None}
+    assert client.get("/api/all").json()["fondo"] == {"ultima": None, "frescura": None}
     client.post("/api/movimiento", headers=ADMIN, json=aporte(fecha="2026-01-10T09:00"))
     client.post("/api/fondo", headers=ADMIN, json={"fecha": "2026-01-10T18:00", "valor_total": 130, "trm": 3300})
     client.post("/api/fondo", headers=ADMIN, json={"fecha": "2026-01-09T10:00", "valor_total": 90, "trm": 3300})
     assert [h["fecha"][:10] for h in db_all()["historial"]] == ["2026-01-09", "2026-01-10"]
     body = client.get("/api/all").json()
-    assert set(body) == {"fondo", "meta", "avisos"}
+    assert set(body) == {"fondo", "meta", "avisos", "participantes_resumen"}
     assert body["fondo"]["ultima"]["valor_total"] == 130 and body["fondo"]["ultima"]["fecha"] == "2026-01-10T18:00"
     assert [r["valor"] for r in body["meta"]["rangos_hero"]] == ["1W", "2W", "1M", "3M", "6M", "1A", "todo"]
+
+
+def test_a_partial_withdrawal_that_empties_the_fund_is_not_flagged_as_orphan(client):
+    client.post("/api/movimiento", headers=ADMIN, json=aporte(monto=100, fondo={"valor_total": 100, "trm": 3300}))
+    body = preview(client, tipo="retiro", monto=100, valor_total=0, retiro_total=False).json()
+    assert body["fondo_huerfano"] is False
+    assert preview(client, tipo="retiro", monto=100, valor_total=0, retiro_total=True).json()["fondo_huerfano"] is True
+
+
+def test_a_worthless_fund_previews_a_zero_change_instead_of_dividing_by_zero(client):
+    insert_raw_movement(100)
+    with get_conn() as conn:
+        insert_row(conn, "historial_fondo", {"fecha": "2026-01-11T00:00", "valor_total": 0, "precio_cuota": 0, "cuotas_circ": 100, "trm": 4000})
+    r = client.get("/api/fondo/preview?valor_total=5")
+    assert (r.status_code, r.json()["cambio_pct"]) == (200, 0.0)
+
+
+def test_a_negative_balance_counts_as_no_share_of_the_fund(client):
+    insert_raw_movement(-5, persona="Ana")
+    insert_raw_movement(100, persona="Beto")
+    r = preview(client, persona="Ana", monto=10, valor_total=200)
+    assert (r.status_code, r.json().get("participacion_antes_pct")) == (200, 0), r.text

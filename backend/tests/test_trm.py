@@ -139,3 +139,14 @@ def test_concurrent_requests_share_one_upstream_call(monkeypatch):
     [t.join() for t in threads]
     assert len(calls) == 1 and results == [None] * 8
     assert time.monotonic() - started < 1
+
+
+def test_the_cache_expires_exactly_at_the_ttl(remote):
+    calls, outcomes = remote
+    outcomes.extend([4100.0, 4200.0])
+    clock = Clock()
+    provider = TrmProvider(clock)
+    provider.get()
+    clock.now += 3600
+    assert provider.get() == {"trm": 4200.0, "fresca": True}
+    assert len(calls) == 2

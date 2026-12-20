@@ -1,22 +1,15 @@
 import { API_BASE_URL } from '../state/config';
-import { DEFAULT_META, EMPTY_FONDO, S } from '../state/state';
-import type { Aviso, Fondo, FundPreview, HeroRange, Meta, MovementPreview, MovementsView, Participant, ParticipantPanel, Resumen } from '../state/state';
-import { todayLocal } from '../utils/dates';
+import { EMPTY_FUND, EMPTY_META, S } from '../state/state';
+import type { ConversionPreview, Fund, FundPreview, FundSummary, HeroRange, Meta, MovementPreview, MovementsView, Notice, Participant, ParticipantPanel } from '../state/state';
 
 export type WriteResult = { ok: boolean; message: string };
 type Payload = Record<string, unknown>;
-
-const STATUS_MESSAGES: Record<number, string> = {
-  401: 'La clave de administrador no es correcta',
-  413: 'El archivo es demasiado grande',
-  429: 'Demasiados intentos fallidos, espera unos minutos',
-};
 
 export async function parseResponse<T = unknown>(r: Response): Promise<T> {
   if (r.ok) return r.json();
   const body = await r.json().catch(() => null);
   const detail = typeof body?.detail === 'string' ? body.detail : '';
-  throw new Error(detail || STATUS_MESSAGES[r.status] || `El servidor respondió con error ${r.status}`);
+  throw new Error(detail || `El servidor respondió con error ${r.status}`);
 }
 
 async function postJSON(path: string, body: Payload, adminKey: string): Promise<WriteResult> {
@@ -59,13 +52,11 @@ export async function postImportXlsx(file: File, adminKey: string): Promise<Writ
   return parseResponse(r);
 }
 
-// El backend consulta datos.gov.co con su propio timeout y caché; si no responde en este margen
-// (más que los 4 s del backend) la página no se queda en skeleton por una TRM que tiene fallback.
 const TRM_TIMEOUT_MS = 6000;
 const FALLBACK_TRM = 4000;
 const TRM_CACHE_KEY = 'fondi:last-trm';
 
-function ultimaTrm() {
+function lastTrm() {
   try {
     const trm = Number(localStorage.getItem(TRM_CACHE_KEY));
     return Number.isFinite(trm) && trm > 0 ? trm : null;
@@ -74,8 +65,6 @@ function ultimaTrm() {
   }
 }
 
-// `real` distingue una TRM verdadera (del backend o la caché local) del valor de emergencia, que
-// nunca se guarda ni se manda al backend. `cached` es true si la tasa no es la del día.
 export async function fetchTRM() {
   try {
     const { trm, fresca } = await fetch(`${API_BASE_URL}/api/trm`, { signal: AbortSignal.timeout(TRM_TIMEOUT_MS) }).then(r => parseResponse<{ trm: number; fresca: boolean }>(r));
@@ -85,7 +74,7 @@ export async function fetchTRM() {
     try { localStorage.setItem(TRM_CACHE_KEY, String(trm)); } catch {}
     return { cached: !fresca, real: true };
   } catch {
-    const cached = ultimaTrm();
+    const cached = lastTrm();
     S.trm = cached || FALLBACK_TRM;
     S.trmReal = cached !== null;
     return { cached: true, real: S.trmReal };
@@ -99,11 +88,16 @@ function queryString(params: Record<string, string | number | undefined>) {
   return text ? `?${text}` : '';
 }
 
-const trmParam = () => (S.trmReal && S.trm ? { trm: S.trm } : {});
+export const currentTrm = () => (S.trmReal ? S.trm : null);
 
-const resumenUrl = () => `${API_BASE_URL}/api/resumen${queryString(trmParam())}`;
+const trmParam = () => {
+  const trm = currentTrm();
+  return trm ? { trm } : {};
+};
 
-const heroUrl = () => `${API_BASE_URL}/api/grafica/hero${queryString({ ...trmParam(), hoy: todayLocal() })}`;
+const summaryUrl = () => `${API_BASE_URL}/api/resumen${queryString(trmParam())}`;
+
+const heroUrl = () => `${API_BASE_URL}/api/grafica/hero${queryString(trmParam())}`;
 
 function postPreview<T>(path: string, body: Payload, signal?: AbortSignal): Promise<T> {
   return fetch(`${API_BASE_URL}${path}`, {
@@ -117,46 +111,47 @@ function postPreview<T>(path: string, body: Payload, signal?: AbortSignal): Prom
 export const fetchMovementPreview = (body: Payload, signal?: AbortSignal) =>
   postPreview<MovementPreview>('/api/movimiento/preview', body, signal);
 
+export const fetchConversionPreview = (body: Payload, signal?: AbortSignal) =>
+  postPreview<ConversionPreview>('/api/movimiento/conversion', body, signal);
+
 export const fetchFundPreview = ({ valor_total }: { valor_total: number }, signal?: AbortSignal) =>
   fetch(`${API_BASE_URL}/api/fondo/preview${queryString({ valor_total })}`, { signal }).then(r => parseResponse<FundPreview>(r));
 
 type MovementsFilters = { person: string; type: string; query: string; period: string };
 
 export function fetchMovementsView({ person, type, query, period }: MovementsFilters, signal?: AbortSignal) {
-  const params = { persona: person, tipo: type === 'all' ? '' : type, q: query.trim(), periodo: period === 'todo' ? '' : period, hoy: todayLocal() };
+  const params = { persona: person, tipo: type, q: query.trim(), periodo: period };
   return fetch(`${API_BASE_URL}/api/movimientos/vista${queryString(params)}`, { signal }).then(r => parseResponse<MovementsView>(r));
 }
 
 export function fetchParticipantPanel(name: string, signal?: AbortSignal) {
-  const params = { ...trmParam(), hoy: todayLocal() };
-  return fetch(`${API_BASE_URL}/api/participantes/${encodeURIComponent(name)}${queryString(params)}`, { signal }).then(r => parseResponse<ParticipantPanel>(r));
+  return fetch(`${API_BASE_URL}/api/participantes/${encodeURIComponent(name)}${queryString(trmParam())}`, { signal }).then(r => parseResponse<ParticipantPanel>(r));
 }
 
-type AllResponse = { fondo?: Fondo; meta?: Partial<Meta>; avisos?: Aviso[] };
+type AllResponse = { fondo?: Fund; meta?: Partial<Meta>; avisos?: Notice[]; participantes_resumen?: string };
 
 export async function fetchAll({ trm = true } = {}) {
-  // La TRM va en paralelo, no antes: nunca rechaza (tiene fallback) y los datos del fondo no
-  // dependen de ella, así que no tiene por qué demorar el render.
-  const trmListo = trm ? fetchTRM() : Promise.resolve(null);
+  const trmReady = trm ? fetchTRM() : Promise.resolve(null);
   let error = null;
   try {
     const load = <T>(url: string) => fetch(url).then(r => parseResponse<T>(r));
-    const afterTrm = <T>(url: () => string) => trmListo.then(() => load<T>(url()));
+    const afterTrm = <T>(url: () => string) => trmReady.then(() => load<T>(url()));
     const [data, resumen, participantes, heroData] = await Promise.all([
       load<AllResponse>(`${API_BASE_URL}/api/all`),
-      afterTrm<Resumen>(resumenUrl),
+      afterTrm<FundSummary>(summaryUrl),
       load<Participant[]>(`${API_BASE_URL}/api/participantes`),
       afterTrm<{ rangos: Record<string, HeroRange> }>(heroUrl),
     ]);
 
-    S.fondo = data.fondo ?? EMPTY_FONDO;
+    S.fondo = data.fondo ?? EMPTY_FUND;
+    S.participantesResumen = data.participantes_resumen ?? '';
     S.participantes = participantes;
-    S.meta = { ...DEFAULT_META, ...data.meta };
+    S.meta = { ...EMPTY_META, ...data.meta };
     S.avisos = data.avisos ?? [];
     S.resumen = resumen;
     S.hero = heroData.rangos;
   } catch (err) {
     error = err instanceof Error ? err.message : String(err);
   }
-  return { error, trm: await trmListo };
+  return { error, trm: await trmReady };
 }

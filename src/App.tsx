@@ -55,7 +55,7 @@ export function App() {
     void refresh();
   };
 
-  const tabKeys = useRovingTabs(TAB_IDS, setTab, id => `nav-${id}`);
+  const { tabProps } = useRovingTabs(TAB_IDS, setTab, id => `nav-${id}`);
 
   const loadError = error && !loading && (
     <LoadError message={error} hasData={S.fondo.ultima !== null} onRetry={retry} />
@@ -70,7 +70,7 @@ export function App() {
     <>
       <header className="header">
         <div className="header-left">
-          <img className="logo" src="/fondi.svg" width="32" height="32" alt="Fondi" />
+          <img className="logo" src="/fondi.svg" width="32" height="32" alt="" />
           <span className="header-title">Fondi</span>
         </div>
         <nav className="header-nav" role="tablist" aria-label="Secciones">
@@ -80,13 +80,8 @@ export function App() {
               <button
                 key={item.id}
                 className={`nav-btn${active ? ' active' : ''}`}
-                role="tab"
-                id={`nav-${item.id}`}
-                aria-controls={`tab-${item.id}`}
-                aria-selected={active}
-                tabIndex={active ? 0 : -1}
+                {...tabProps(item.id, index, active, `tab-${item.id}`)}
                 onClick={() => setTab(item.id)}
-                onKeyDown={tabKeys(index)}
               >
                 {active && <motion.span className="nav-active" layoutId="active-navigation" transition={springTransition} />}
                 <Icon name={item.icon} className="nav-icon" />

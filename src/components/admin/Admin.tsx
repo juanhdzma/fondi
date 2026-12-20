@@ -4,17 +4,17 @@ import { S } from '../../state/state';
 import { quickTransition, revealWithExit } from '../../theme/motion';
 import { PageHeading } from '../common/PageHeading';
 import { AdminLock } from './AdminLock';
-import { ConfirmDialog } from './ConfirmDialog';
-import { FundForm } from './FundForm';
-import { ImportPanel } from './ImportPanel';
-import { MovementForm } from './MovementForm';
-import { ParticipantsPanel } from './ParticipantsPanel';
-import { TaskButton } from './TaskButton';
-import { useAdminActions } from './useAdminActions';
-import { useFundForm } from './useFundForm';
-import { useImport } from './useImport';
-import { useMovementForm } from './useMovementForm';
-import { useParticipants } from './useParticipants';
+import { FundForm } from './fund/FundForm';
+import { useFundForm } from './fund/useFundForm';
+import { ImportPanel } from './import/ImportPanel';
+import { useImport } from './import/useImport';
+import { MovementForm } from './movement/MovementForm';
+import { useMovementForm } from './movement/useMovementForm';
+import { ParticipantsPanel } from './participants/ParticipantsPanel';
+import { useParticipants } from './participants/useParticipants';
+import { ConfirmDialog } from './shared/ConfirmDialog';
+import { TaskButton } from './shared/TaskButton';
+import { useAdminActions } from './shared/useAdminActions';
 
 type Props = { onRefresh: () => Promise<void> };
 

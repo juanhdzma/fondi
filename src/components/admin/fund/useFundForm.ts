@@ -1,0 +1,28 @@
+import { useState } from 'react';
+import { currentTrm, fetchFundPreview, postFondo } from '../../../api/backend';
+import type { FundPreview } from '../../../state/state';
+import { parseMoneyValue } from '../../../utils/money-input';
+import { SAVING } from '../shared/types';
+import type { AdminActions } from '../shared/useAdminActions';
+import { useDateTimePick } from '../shared/useDateTimePick';
+import { usePreview } from '../shared/usePreview';
+
+export function useFundForm(actions: AdminActions, adminKey: string) {
+  const { status, mutate } = actions;
+  const pick = useDateTimePick();
+  const [value, setValue] = useState('');
+
+  const totalValue = parseMoneyValue(value);
+  const preview = usePreview<{ valor_total: number }, FundPreview>(totalValue > 0 ? { valor_total: totalValue } : null, fetchFundPreview);
+
+  const submit = async () => {
+    if (!totalValue) return status('fund', 'Ingresa el valor del fondo', 'err');
+    if (pick.fecha === '') return status('fund', 'Selecciona una fecha', 'err');
+    const payload = { ...(pick.fecha && { fecha: pick.fecha }), valor_total: totalValue, trm: currentTrm() };
+    await mutate('fund', SAVING, () => postFondo(payload, adminKey), () => setValue(''));
+  };
+
+  return { value, setValue, pick, totalValue, preview, submit };
+}
+
+export type FundFormState = ReturnType<typeof useFundForm>;

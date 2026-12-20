@@ -3,22 +3,19 @@ import { AnimatePresence, motion } from 'motion/react';
 import { S, type PanelSide, type ParticipantPanel } from '../../state/state';
 import { quickTransition, springTransition, revealWithExit, reveal } from '../../theme/motion';
 import { COP, fmt, fmt0, fmtSigned, fmtSignedPct, signStr } from '../../utils/format';
-import { fmtDateShort, normDate } from '../../utils/dates';
 import { tone } from '../../utils/tone';
 import { ParticipantBars } from '../charts/ParticipantBars';
-import { periodToDateLabel } from '../charts/period-labels';
 import { currentPeriodPoint, toPoints, type Period, type PeriodPoint } from '../charts/period-points';
 import { useRovingTabs } from '../common/useRovingTabs';
 import { ShareRing } from './ShareRing';
 
-const PERIOD_NAMES: Record<Period, string> = { week: 'Semana', month: 'Mes', year: 'Año' };
-
 function PeriodStats({ period, points }: { period: Period; points: PeriodPoint[] }) {
   const point = currentPeriodPoint(points);
+  const periodName = S.meta.periodos_grafica.find(([value]) => value === period)?.[1] ?? '';
   return (
     <section className="period-stats" aria-label="Cifras del período en curso">
       <div className="period-stats-head">
-        <b>{point ? periodToDateLabel(point, period) : `${PERIOD_NAMES[period]} en curso`}</b>
+        <b>{point ? point.etiqueta_actual : `${periodName} en curso`}</b>
       </div>
       {point ? (
         <dl className="period-stats-grid">
@@ -33,65 +30,41 @@ function PeriodStats({ period, points }: { period: Period; points: PeriodPoint[]
   );
 }
 
-function sideTexts(side: PanelSide, closed: boolean) {
+function Side({ side }: { side: PanelSide }) {
   const money = side.moneda === 'usd' ? fmt0 : COP;
-  const where = side.moneda === 'usd' ? 'en dólares' : 'en pesos';
-  return {
-    key: side.moneda,
-    title: `${closed ? 'Retiró' : 'Hoy tiene'}, ${where}`,
-    top: money(side.arriba),
-    put: money(side.puesto),
-    gainText: money(Math.abs(side.ganancia)),
-  };
+  return (
+    <section>
+      <h3>{side.titulo}</h3>
+      <b>{money(side.arriba)}</b>
+      <dl>
+        <div><dt>{side.etiqueta_puesto}</dt><dd>{money(side.puesto)}</dd></div>
+        <div><dt>{side.etiqueta_ganancia}</dt><dd className={tone(side.ganancia)}>{signStr(side.ganancia)}{money(Math.abs(side.ganancia))} · {fmtSignedPct(side.ganancia_pct)}</dd></div>
+      </dl>
+    </section>
+  );
 }
 
-const gainLabel = (gain: number, closed: boolean) => closed ? (gain >= 0 ? 'Ganó' : 'Perdió') : gain >= 0 ? 'Va ganando' : 'Va perdiendo';
-
 export function PersonPanel({ panel, period, setPeriod }: { panel: ParticipantPanel; period: Period; setPeriod: (period: Period) => void }) {
-  const { nombre: name, estado, aportes, desde, participacion_pct: share } = panel;
+  const { nombre: name, estado, participacion_pct: share, aviso } = panel;
   const periods = S.meta.periodos_grafica;
   const summaries = useMemo(
     () => Object.fromEntries(periods.map(([value]) => [value, toPoints(panel.periodos[value])])) as Record<Period, PeriodPoint[]>,
     [panel, periods],
   );
-  const since = desde ? `desde ${fmtDateShort(desde)} ${normDate(desde).slice(0, 4)}` : '';
-  const periodKeys = useRovingTabs(periods.map(([value]) => value), setPeriod, id => `period-tab-${id}`);
-  const closed = estado === 'cerrado';
+  const { tabProps } = useRovingTabs(periods.map(([value]) => value), setPeriod, id => `period-tab-${id}`);
 
   return (
     <motion.section className={`card person-panel ${estado}`} {...reveal(springTransition)}>
-      {estado !== 'activo' && (
-        <p className="person-notice" role="status">
-          {estado === 'nuevo'
-            ? <><b>Todavía no ha aportado.</b> Sus cifras aparecerán después del primer aporte.</>
-            : <><b>Retiró todo su dinero el {fmtDateShort(panel.ultimo_retiro)}.</b> Esto es su historial en el fondo.</>}
-        </p>
-      )}
+      {aviso && <p className="person-notice" role="status"><b>{aviso.titulo}</b> {aviso.detalle}</p>}
       <div className="person-top">
         <div className="person-head">
           <ShareRing name={name} share={share} />
           <div>
-            <h2>{name} <span className={`person-status${estado === 'activo' ? ' on' : ''}`}>{estado === 'activo' ? 'Activo' : 'Inactivo'}</span></h2>
-            <span>{estado === 'activo' ? `${share.toFixed(0)}% del fondo · ` : ''}{aportes} {aportes === 1 ? 'aporte' : 'aportes'}{since ? ` · ${since}` : ''}</span>
+            <h2>{name} <span className={`person-status${estado === 'activo' ? ' on' : ''}`}>{panel.etiqueta_estado}</span></h2>
+            <span>{panel.resumen}</span>
           </div>
         </div>
-        {estado !== 'nuevo' && (
-          <div className="person-figs">
-            {panel.lados.map(side => {
-              const text = sideTexts(side, closed);
-              return (
-                <section key={text.key}>
-                  <h3>{text.title}</h3>
-                  <b>{text.top}</b>
-                  <dl>
-                    <div><dt>{closed ? 'Puso en total' : 'Tiene puesto'}</dt><dd>{text.put}</dd></div>
-                    <div><dt>{gainLabel(side.ganancia, closed)}</dt><dd className={tone(side.ganancia)}>{signStr(side.ganancia)}{text.gainText} · {fmtSignedPct(side.ganancia_pct)}</dd></div>
-                  </dl>
-                </section>
-              );
-            })}
-          </div>
-        )}
+        {estado !== 'nuevo' && <div className="person-figs">{panel.lados.map(side => <Side key={side.moneda} side={side} />)}</div>}
       </div>
       {estado !== 'nuevo' && (
         <div className="person-chart">
@@ -104,16 +77,11 @@ export function PersonPanel({ panel, period, setPeriod }: { panel: ParticipantPa
                 return (
                   <button
                     key={value}
-                    id={`period-tab-${value}`}
                     type="button"
-                    role="tab"
-                    aria-controls="period-panel"
-                    aria-selected={active}
-                    tabIndex={active ? 0 : -1}
                     className={`period-tab${active ? ' active' : ''}`}
                     aria-label={`${label}${pct === null ? '' : `, período en curso ${fmtSignedPct(pct)}`}`}
+                    {...tabProps(value, index, active, 'period-panel')}
                     onClick={() => setPeriod(value)}
-                    onKeyDown={periodKeys(index)}
                   >
                     {label}
                     {pct !== null && <small className={tone(pct)}>{fmtSignedPct(pct)}</small>}

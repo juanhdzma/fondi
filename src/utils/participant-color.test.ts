@@ -3,7 +3,9 @@ import { PARTICIPANT_COLOR_COUNT } from '../state/config';
 import { S, type Participant } from '../state/state';
 import { participantColorStyle } from './participant-color';
 
-const person = (nombre: string, posicion: number | null): Participant => ({ nombre, activo: true, oculto: posicion === null, cuotas: 1, valor_actual: 1, posicion });
+const person = (nombre: string, posicion: number | null): Participant => ({
+  nombre, activo: true, oculto: posicion === null, elegible: posicion !== null, cuotas: 1, valor_actual: 1, posicion, retiro_total: null,
+});
 
 beforeEach(() => { S.participantes = []; });
 

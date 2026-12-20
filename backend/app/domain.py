@@ -19,6 +19,7 @@ MAX_CUOTAS = 1e15
 TRM_FALLBACK = 1.0
 
 TIPOS = ("aporte", "retiro")
+TIPO_LABELS = {"aporte": ("Aporte", "Aportes"), "retiro": ("Retiro", "Retiros")}
 ACCIONES = ("agregar", "quitar", "ocultar", "mostrar")
 ENUM_COLUMNS = {"tipo": TIPOS, "accion": ACCIONES}
 
@@ -49,6 +50,8 @@ MOVEMENT_PERIODS = (
 )
 MOVEMENT_PERIOD_DAYS = {value: days for value, _, days in MOVEMENT_PERIODS}
 CHART_PERIODS = (("week", "Semana"), ("month", "Mes"), ("year", "Año"))
+
+HERO_DEFAULT_RANGE = "1M"
 
 # (clave, nombre, corto, etiqueta, frase, corte): el corte es (unidad, cantidad) hacia atrás desde hoy.
 HERO_RANGES = (
@@ -189,11 +192,21 @@ def validate_aporte_cop(tipo: str, monto_cop: float) -> None:
         raise DomainError("Un aporte necesita un monto en COP mayor que 0")
 
 
+def validate_aporte_conversion(tipo: str, monto_cop: float, trm_dia: float) -> None:
+    if tipo == "aporte" and monto_cop <= 0 and trm_dia <= 0:
+        raise DomainError(messages.aporte_sin_conversion())
+
+
 # Los retiros no guardan COP propio: usan la TRM de la valuación que se registra con ellos.
+# En un aporte alcanza con uno de los dos datos: el otro se deriva de monto.
 def cop_del_movimiento(tipo: str, monto: float, monto_cop: float, trm_dia: float, trm: float) -> tuple[float, float]:
     if tipo == "retiro":
         return monto * trm, trm
-    return monto_cop, trm_dia
+    if monto_cop > 0 and trm_dia > 0:
+        return monto_cop, trm_dia
+    if monto_cop > 0:
+        return monto_cop, monto_cop / monto
+    return monto * trm_dia, trm_dia
 
 
 def build_avisos(total_cuotas: float, ultima_cuotas_circ: float | None) -> list[dict]:

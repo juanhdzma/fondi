@@ -21,9 +21,11 @@ def test_movimiento_saves_both_rows(client):
 
 def test_movimiento_is_atomic_when_the_valuation_insert_fails(client, monkeypatch):
     real_insert = routes.insert_row
+    attempts = []
 
     def failing_insert(conn, table, row):
         if table == "historial_fondo":
+            attempts.append(table)
             raise RuntimeError("disk full")
         real_insert(conn, table, row)
 
@@ -31,6 +33,7 @@ def test_movimiento_is_atomic_when_the_valuation_insert_fails(client, monkeypatc
     with pytest.raises(RuntimeError):
         client.post("/api/movimiento", json=aporte(), headers=ADMIN)
 
+    assert attempts == ["historial_fondo"]
     assert fetch_all()["movimientos"] == []
     assert fetch_all()["historial_fondo"] == []
 
@@ -67,7 +70,6 @@ def test_movimiento_with_invalid_fondo_stores_nothing(client):
     ("persona", ""),
     ("persona", "x" * 81),
     ("persona", "Ana\nPérez"),
-    ("monto_cop", 0),
     ("monto_cop", -1),
     ("trm_dia", -1),
     ("fondo", {"valor_total": 100, "trm": -1}),
@@ -97,7 +99,7 @@ def test_movimiento_rejects_non_finite_amounts(client, literal):
         '"monto_cop":330000,"trm_dia":3300,"fondo":{"valor_total":100,"trm":3300}}' % literal
     )
     r = client.post("/api/movimiento", content=body,
-                    headers={"X-Admin-Key": "s3cret", "Content-Type": "application/json"})
+                    headers={**ADMIN, "Content-Type": "application/json"})
     assert r.status_code == 422
     assert client.get("/api/all").status_code == 200
 
@@ -109,7 +111,7 @@ def test_movimiento_rejects_client_sent_shares(client):
         '"fondo":{"valor_total":100,"trm":3300}}'
     )
     r = client.post("/api/movimiento", content=body,
-                    headers={"X-Admin-Key": "s3cret", "Content-Type": "application/json"})
+                    headers={**ADMIN, "Content-Type": "application/json"})
     assert r.status_code == 422
     assert r.json()["detail"] == "Campo no permitido: cuotas"
 
@@ -118,9 +120,9 @@ def test_withdrawal_above_balance_is_rejected(client):
     client.post("/api/movimiento", json=aporte(persona="Patico"), headers=ADMIN)
     client.post("/api/movimiento", json=aporte(persona="Otro", fondo={"valor_total": 200, "trm": 3300}), headers=ADMIN)
 
-    # Un cero de más en el retiro: dejaría a Patico con -900 cuotas y sin forma de deshacerlo.
     r = client.post("/api/movimiento", json=retiro(persona="Patico", monto=200), headers=ADMIN)
     assert r.status_code == 400
+    assert r.json()["detail"] == "Patico tiene 100.0000 cuotas y el retiro pide 200.0000"
 
     assert len(db_rows("movimientos")) == 2
 
@@ -138,7 +140,7 @@ def test_withdrawing_all_value_without_the_flag_leaves_zero_shares_and_base_pric
 
 
 def _mov(client, fecha, persona, tipo, monto, despues, **extra):
-    return client.post("/api/movimiento", headers={"X-Admin-Key": "s3cret"}, json={
+    return client.post("/api/movimiento", headers=ADMIN, json={
         "fecha": fecha, "persona": persona, "tipo": tipo, "monto": monto,
         "monto_cop": monto * 4000 if tipo == "aporte" else 0, "trm_dia": 4000 if tipo == "aporte" else 0,
         "fondo": {"valor_total": despues, "trm": 4000}, **extra,
@@ -152,7 +154,7 @@ def _cuotas(client, persona=None):
 
 def _fondo_con_ganancia(client):
     _mov(client, "2026-01-01T10:00", "Ana", "aporte", 1000.37, 1000.37)
-    client.post("/api/fondo", headers={"X-Admin-Key": "s3cret"},
+    client.post("/api/fondo", headers=ADMIN,
                 json={"fecha": "2026-02-01T10:00", "valor_total": 1103.91, "trm": 4000})
     _mov(client, "2026-02-02T10:00", "Beto", "aporte", 733.13, 1837.04)
 

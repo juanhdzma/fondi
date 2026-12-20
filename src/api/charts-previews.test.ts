@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_META, EMPTY_FONDO, EMPTY_RESUMEN, S } from '../state/state';
+import { EMPTY_FUND, EMPTY_META, EMPTY_SUMMARY, S } from '../state/state';
 import { fetchAll, fetchFundPreview, fetchMovementPreview } from './backend';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
@@ -24,7 +24,7 @@ function stubNetwork(handler: (url: string, init?: Init) => Response | Promise<R
 function serve({ all = {}, trm = trmBody() } = {}) {
   stubNetwork(url => {
     if (url.includes('/api/trm')) return trm;
-    if (url.includes('/api/resumen')) return json(EMPTY_RESUMEN);
+    if (url.includes('/api/resumen')) return json(EMPTY_SUMMARY);
     if (url.includes('/api/grafica/hero')) return json(HERO);
     if (url.includes('/api/participantes')) return json([]);
     return json({ historial: [], movimientos: [], participantes_config: [], ...all });
@@ -35,35 +35,35 @@ beforeEach(() => {
   vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} });
   S.trm = null;
   S.trmReal = false;
-  S.meta = { ...DEFAULT_META };
-  S.fondo = EMPTY_FONDO;
+  S.meta = { ...EMPTY_META };
+  S.fondo = EMPTY_FUND;
   S.hero = {};
 });
 
 afterEach(() => vi.unstubAllGlobals());
 
-describe('fetchAll y la serie del gráfico', () => {
+describe('fetchAll and the chart series', () => {
   const heroCall = () => calls.find(url => url.includes('/api/grafica/hero'));
 
-  it('guarda las series por rango que resuelve el backend', async () => {
+  it('stores the per-range series the backend resolves', async () => {
     serve();
     await fetchAll({ trm: false });
     expect(S.hero).toEqual(HERO.rangos);
   });
 
-  it('manda hoy en hora local y la TRM real', async () => {
+  it('sends the real rate and no client date', async () => {
     serve({ trm: trmBody(4100) });
     await fetchAll();
-    expect(heroCall()).toMatch(/\/api\/grafica\/hero\?trm=4100&hoy=\d{4}-\d{2}-\d{2}$/);
+    expect(heroCall()).toMatch(/\/api\/grafica\/hero\?trm=4100$/);
   });
 
-  it('sin TRM real solo manda hoy', async () => {
+  it('without a real rate sends nothing', async () => {
     serve();
     await fetchAll({ trm: false });
-    expect(heroCall()).toMatch(/\/api\/grafica\/hero\?hoy=\d{4}-\d{2}-\d{2}$/);
+    expect(heroCall()).toMatch(/\/api\/grafica\/hero$/);
   });
 
-  it('ya no ordena ni deduplica el historial: lo recibe resuelto', async () => {
+  it('no longer sorts or dedupes the history: it receives it resolved', async () => {
     serve({ all: { historial: [{ fecha: '2026-03-01' }, { fecha: '2026-01-01' }] } });
     await fetchAll({ trm: false });
     expect(S).not.toHaveProperty('historial');
@@ -71,7 +71,7 @@ describe('fetchAll y la serie del gráfico', () => {
 });
 
 describe('previews', () => {
-  it('fetchMovementPreview hace POST público con el cuerpo en JSON', async () => {
+  it('fetchMovementPreview POSTs the body as JSON without the admin key', async () => {
     stubNetwork(() => json({ cuotas: 5 }));
     const signal = new AbortController().signal;
     expect(await fetchMovementPreview({ persona: 'Ana', monto: 5 }, signal)).toEqual({ cuotas: 5 });
@@ -82,12 +82,12 @@ describe('previews', () => {
     expect(inits[0].signal).toBe(signal);
   });
 
-  it('el detail de un 400 del preview llega como mensaje', async () => {
+  it('the detail of a preview 400 arrives as the message', async () => {
     stubNetwork(() => json({ detail: 'Ana tiene 5.0000 cuotas y el retiro pide 10.0000' }, 400));
     await expect(fetchMovementPreview({}, undefined)).rejects.toThrow('Ana tiene 5.0000 cuotas y el retiro pide 10.0000');
   });
 
-  it('fetchFundPreview pide el valor por query string', async () => {
+  it('fetchFundPreview sends the value in the query string', async () => {
     stubNetwork(() => json({ precio_cuota: 1.1 }));
     await fetchFundPreview({ valor_total: 1100.5 }, undefined);
     expect(calls[0]).toMatch(/\/api\/fondo\/preview\?valor_total=1100.5$/);

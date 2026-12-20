@@ -35,14 +35,11 @@ function barOptions(onArea: (pad: Pad) => void, thickness: (width: number) => nu
   };
 }
 
-// Reporta el chartArea para alinear las filas HTML del eje con el centro de cada categoría.
 const areaSync: Plugin<'bar'> = {
   id: 'areaSync',
   afterLayout: chart => (chart.options as BarOptions)._onArea?.({ left: chart.chartArea.left, right: chart.width - chart.chartArea.right }),
 };
 
-// Chips sobre el cero en los períodos sin barras: "Inicio" en el primero (su ganancia siempre sería
-// 0) y "Sin valor" donde no hubo valuación. Si el chip no entra en el ancho del período, queda "—".
 function periodChips(points: PeriodPoint[], withStart: boolean): Plugin<'bar'> {
   return {
     id: 'periodChips',
@@ -110,8 +107,8 @@ export function gainChart(canvas: HTMLCanvasElement, points: PeriodPoint[], onAr
       y1: { display: false, min: copRange.min, max: copRange.max },
     },
   };
-  // Con barThickness fijo Chart.js junta las barras del grupo sin espacio; el borde transparente
-  // deja una separación de 2px sin volver al reparto por categoría que las separaba demasiado.
+  // With a fixed barThickness Chart.js packs the group's bars with no gap; the transparent border
+  // leaves 2px apart without going back to the per-category split that spread them too far.
   const bars = { barThickness: thickness(canvas.parentElement?.clientWidth ?? 600), borderRadius: 4, borderWidth: { left: 1, right: 1 }, borderColor: 'transparent' };
   return new Chart(canvas, {
     type: 'bar',

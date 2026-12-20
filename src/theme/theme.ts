@@ -25,7 +25,7 @@ const subscribe = (callback: () => void) => {
 };
 
 export function useTheme() {
-  return useSyncExternalStore(subscribe, currentTheme);
+  return useSyncExternalStore(subscribe, currentTheme, (): Theme => 'dark');
 }
 
 export function cssVar(name: string) {

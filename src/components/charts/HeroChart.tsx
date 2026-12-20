@@ -1,9 +1,10 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, type KeyboardEvent } from 'react';
 import { Chart, type ChartDataset, type ChartOptions, type Plugin } from 'chart.js/auto';
 import { compact, fmt0, fmtSigned } from '../../utils/format';
 import { gainPhrase } from '../../utils/gain-phrase';
 import { cssVar, useTheme, withAlpha } from '../../theme/theme';
 import { dismissTooltipOutside, crosshairHooks, xAxis } from './chart-options';
+import { EmptyState } from '../common/States';
 import { zeroStop, type HeroPoint } from './hero-series';
 import { rangeLabel } from './ranges';
 import { computeCalendarTicks } from './ticks';
@@ -14,6 +15,8 @@ type HeroChartProps = { range: string; points: HeroPoint[]; onHover: (point: Her
 export function HeroChart({ range, points, onHover }: HeroChartProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const theme = useTheme();
+  const chartRef = useRef<Chart | null>(null);
+  const cursor = useRef(-1);
   const hoverRef = useRef(onHover);
   useLayoutEffect(() => { hoverRef.current = onHover; });
 
@@ -102,20 +105,41 @@ export function HeroChart({ range, points, onHover }: HeroChartProps) {
       plugins: [endDot, { id: 'heroCrosshair', ...crosshairHooks(muted, () => hoverRef.current(null)) }],
       options,
     });
+    chartRef.current = chart;
+    cursor.current = -1;
     const stopOutsideDismiss = dismissTooltipOutside(chart, canvas.current);
     return () => {
       stopOutsideDismiss();
       chart.destroy();
+      chartRef.current = null;
     };
   }, [points, theme]);
 
-  if (!points.length) return <div className="empty"><div className="empty-title">Sin historial</div><p className="empty-text">El gráfico aparecerá después de la primera valuación.</p></div>;
+  if (!points.length) return <EmptyState title="Sin historial" text="El gráfico aparecerá después de la primera valuación." />;
+
+  const showPoint = (index: number) => {
+    const chart = chartRef.current;
+    if (!chart) return;
+    cursor.current = index;
+    chart.setActiveElements(index < 0 ? [] : [{ datasetIndex: 0, index }]);
+    chart.update('none');
+    hoverRef.current(index < 0 ? null : points[index]);
+  };
+
+  const browse = (event: KeyboardEvent) => {
+    const last = points.length - 1;
+    const target = { ArrowRight: Math.min(last, cursor.current + 1), ArrowLeft: Math.max(0, cursor.current < 0 ? last : cursor.current - 1), Home: 0, End: last }[event.key];
+    if (event.key === 'Escape') showPoint(-1);
+    if (target === undefined) return;
+    event.preventDefault();
+    showPoint(target);
+  };
 
   const gain = points.at(-1)!.ganancia_periodo;
 
   return (
     <>
-      <div className="hero-canvas">
+      <div className="hero-canvas" tabIndex={0} role="group" aria-label="Ganancia del fondo en el período. Usa las flechas para recorrer los puntos y Escape para salir." onKeyDown={browse} onBlur={() => showPoint(-1)}>
         <canvas ref={canvas} role="img" aria-label="Ganancia del fondo en el período" aria-describedby="chart-hero-summary" />
       </div>
       <p className="sr-only" id="chart-hero-summary">

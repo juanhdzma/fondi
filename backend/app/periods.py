@@ -1,8 +1,11 @@
 from datetime import date, timedelta
 
+from . import messages
+from .dates import LONG_MONTHS, SHORT_MONTHS, short_date
 from .domain import CHART_PERIODS, period_gain_pct
 
 RECENT_PERIODS = 12
+UNREAD_FIELDS = ("aportado_cop", "trm", "periodo_cop_pct", "span")
 GRAINS = tuple(value for value, _ in CHART_PERIODS)
 PERIOD_LIMIT = {"week": RECENT_PERIODS, "month": RECENT_PERIODS, "year": None}
 
@@ -23,8 +26,24 @@ def next_bucket(day: date, grain: str) -> date:
     return day + timedelta(days=7)
 
 
-def _gap(start: date) -> dict:
+def period_labels(grain: str, start: date, fecha: str) -> dict:
+    if grain == "year":
+        label = long = str(start.year)
+        current = f"{start.year} a la fecha"
+    elif grain == "month":
+        label = f"{SHORT_MONTHS[start.month - 1]} {str(start.year)[2:]}"
+        long = f"{LONG_MONTHS[start.month - 1]} de {start.year}"
+        current = f"{LONG_MONTHS[start.month - 1].capitalize()} al {int(fecha[8:10])}" if fecha else ""
+    else:
+        label = short_date(start.isoformat())
+        long = f"semana del {label}"
+        current = f"Esta semana (desde el {label})"
+    return {"etiqueta": label, "etiqueta_larga": long, "etiqueta_actual": current}
+
+
+def _gap(start: date, grain: str) -> dict:
     return {
+        **period_labels(grain, start, ""), "span_texto": "",
         "fecha": "", "valor": 0, "invertido": 0, "aportado_cop": 0, "trm": 0, "inicio": start.isoformat(),
         "periodo": 0, "periodo_cop": 0, "periodo_pct": None, "periodo_cop_pct": None, "aporte": 0,
         "first": False, "gap": True, "span": 0, "actual": False,
@@ -45,7 +64,7 @@ def period_summary(rows: list[dict], grain: str, trm: float, today: date) -> lis
         if points:
             missing = next_bucket(previous["start"], grain)
             while missing < start:
-                points.append(_gap(missing))
+                points.append(_gap(missing, grain))
                 span += 1
                 missing = next_bucket(missing, grain)
         row_trm = row["trm"] or trm
@@ -53,6 +72,8 @@ def period_summary(rows: list[dict], grain: str, trm: float, today: date) -> lis
         gain_cop = row["valor"] * row_trm - row["aportado_cop"]
         points.append({
             **row,
+            **period_labels(grain, start, row["fecha"]),
+            "span_texto": messages.periodo_span(grain, span) if span > 1 else "",
             "trm": row_trm,
             "inicio": start.isoformat(),
             "periodo": gain_usd - previous["usd"],

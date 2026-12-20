@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { daysSince, fmtDateShort, freshness, greeting, monthYearParts, normDate, todayLocal } from './dates';
+import { fmtDateShort, greeting, localNow, normDate, todayLocal } from './dates';
 
 describe('greeting', () => {
   it('depends on the local hour', () => {
@@ -15,20 +15,6 @@ describe('greeting', () => {
     [19, 0, 'Buenas noches'],
   ])('switches at the boundary: %i:%i is %s', (hour, minute, expected) => {
     expect(greeting(new Date(2026, 8, 26, hour, minute))).toMatch(new RegExp(`^${expected} ·`));
-  });
-});
-
-describe('freshness', () => {
-  const now = new Date(2026, 8, 26, 10);
-
-  it('counts calendar days, not 24h blocks', () => {
-    expect(daysSince('2026-09-25T23:50', now)).toBe(1);
-    expect(daysSince('2026-09-26T08:00', now)).toBe(0);
-  });
-
-  it('describes the last valuation', () => {
-    expect(freshness('2026-09-24T18:40', now)).toBe('Actualizado hace 2 días · última valuación 24 sep, 18:40');
-    expect(freshness('2026-09-26', now)).toBe('Actualizado hoy · última valuación 26 sep');
   });
 });
 
@@ -53,8 +39,8 @@ describe('normDate', () => {
     ['', ''],
     [null, ''],
     [undefined, ''],
-    ['no es fecha', 'no es fecha'],
-  ])('normaliza %j a %j', (input, expected) => {
+    ['not a date', 'not a date'],
+  ])('normalizes %j to %j', (input, expected) => {
     expect(normDate(input)).toBe(expected);
   });
 });
@@ -70,9 +56,8 @@ describe('fmtDateShort', () => {
   });
 });
 
-describe('monthYearParts', () => {
-  it('returns the capitalized short month and the year', () => {
-    expect(monthYearParts('2026-01')).toEqual(['Ene', '2026']);
-    expect(monthYearParts('2025-12')).toEqual(['Dic', '2025']);
+describe('localNow', () => {
+  it('returns the local day and the HH:MM time', () => {
+    expect(localNow()).toEqual({ day: todayLocal(), time: expect.stringMatching(/^\d{2}:\d{2}$/) });
   });
 });

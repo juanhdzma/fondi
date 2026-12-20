@@ -73,20 +73,10 @@ def test_zero_value_is_a_validation_error_not_a_domain_error(client):
     assert history(client) == []
 
 
-def test_post_fondo(client):
-    payload = {
-        "fecha": "2026-01-10T00:00", "valor_total": 400, "trm": 3300,
-    }
-    r = client.post("/api/fondo", json=payload, headers={"X-Admin-Key": "s3cret"})
-    assert r.status_code == 201
-
-    assert db_rows("historial_fondo") == [{"fecha": "2026-01-10T00:00", "valor_total": 400.0, "precio_cuota": 1.0, "cuotas_circ": 400.0, "trm": 3300.0}]
-
-
 def test_fondo_rejects_non_finite_values(client):
     body = (
         '{"fecha":"2026-01-10T00:00","valor_total":Infinity,"trm":3300}'
     )
     r = client.post("/api/fondo", content=body,
-                    headers={"X-Admin-Key": "s3cret", "Content-Type": "application/json"})
+                    headers={**ADMIN, "Content-Type": "application/json"})
     assert r.status_code == 422

@@ -87,9 +87,9 @@ def test_persona_with_spaces_is_stored_trimmed(client):
 def test_aporte_without_cop_follows_the_same_rule_as_the_api(client):
     assert_rechazado(client, mov_sheet(["2026-01-01", "Ana", "aporte", 100, 1, 100, None, None]),
                      "movimientos fila 2", "Un aporte necesita un monto en COP mayor que 0")
-    r = client.post("/api/movimiento", headers=ADMIN, json=aporte(monto_cop=0))
+    r = client.post("/api/movimiento", headers=ADMIN, json=aporte(monto_cop=0, trm_dia=0))
     assert r.status_code == 422
-    assert r.json()["detail"] == "Un aporte necesita un monto en COP mayor que 0"
+    assert r.json()["detail"] == "Un aporte necesita el monto en COP o la TRM aplicada, mayor que 0"
 
 
 def test_retiro_above_balance_and_negative_balance_still_import(client):
@@ -154,7 +154,7 @@ def test_import_normalizes_tipo_and_rejects_unknown_values(client):
         MOV_HEADER,
         ["2026-01-10", "Patico", " Aporte ", 100, 1.0, 100, 330000, 3300],
     ]})
-    r = client.post("/api/import", headers={"X-Admin-Key": "s3cret"},
+    r = client.post("/api/import", headers=ADMIN,
                     files={"file": ("data.xlsx", ok, XLSX)})
     assert r.status_code == 200
     assert db_rows("movimientos")[0]["tipo"] == "aporte"
@@ -163,7 +163,7 @@ def test_import_normalizes_tipo_and_rejects_unknown_values(client):
         MOV_HEADER,
         ["2026-01-10", "Patico", "regalo", 100, 1.0, 100, 330000, 3300],
     ]})
-    r = client.post("/api/import", headers={"X-Admin-Key": "s3cret"},
+    r = client.post("/api/import", headers=ADMIN,
                     files={"file": ("data.xlsx", malo, XLSX)})
     assert r.status_code == 400
     assert "fila 2" in r.json()["detail"]
@@ -178,7 +178,7 @@ def test_import_rejects_aporte_without_monto_cop(client):
         ["2026-01-10", "Patico", "aporte", 100, 1.0, 100, 330000, 3300],
         ["2026-01-11", "Patico", "aporte", 50, 1.0, 50, None, None],
     ]})
-    r = client.post("/api/import", headers={"X-Admin-Key": "s3cret"},
+    r = client.post("/api/import", headers=ADMIN,
                     files={"file": ("data.xlsx", content, XLSX)})
     assert r.status_code == 400
     assert "fila 3" in r.json()["detail"]
@@ -191,7 +191,7 @@ def test_import_rejects_non_finite_cells(client):
         ["fecha", "persona", "tipo", "monto", "cuotas"],
         ["2026-01-10", "Patico", "aporte", "inf", 100],
     ]})
-    r = client.post("/api/import", headers={"X-Admin-Key": "s3cret"},
+    r = client.post("/api/import", headers=ADMIN,
                     files={"file": ("data.xlsx", content, XLSX)})
     assert r.status_code == 400
     assert "finito" in r.json()["detail"]
@@ -209,7 +209,7 @@ def test_import_accepts_google_sheet_aliases(client):
             ["2026-01-10", "Ana", "aporte", 100, 100, 400000, 4000],
         ],
     })
-    r = client.post("/api/import", headers={"X-Admin-Key": "s3cret"},
+    r = client.post("/api/import", headers=ADMIN,
                     files={"file": ("data.xlsx", content, XLSX)})
     assert r.status_code == 200
     data = db_all()

@@ -1,4 +1,6 @@
-from .domain import calcular_movimiento, calcular_valuacion, share_pct, validate_saldo
+from . import messages
+from .config import TRM_DESVIACION_AVISO
+from .domain import calcular_movimiento, calcular_valuacion, cop_del_movimiento, share_pct, validate_saldo
 
 
 def change_pct(new, current):
@@ -13,7 +15,6 @@ def preview_movimiento(m, persona, total_cuotas, persona_cuotas, current_price):
     return {
         "precio_antes": calculated.precio_antes,
         "cuotas": calculated.cuotas,
-        "cuotas_nuevas": calculated.cuotas_nuevas,
         "precio_despues": calculated.precio_despues,
         "cambio_precio_pct": change_pct(calculated.precio_despues, current_price),
         "participacion_antes_pct": share_pct(persona_cuotas, total_cuotas),
@@ -29,3 +30,12 @@ def preview_fondo(valor_total, total_cuotas, has_historial, current_price):
         "cambio_pct": change_pct(valuation.precio_cuota, current_price),
         "primer_registro": not has_historial,
     }
+
+
+def preview_conversion(monto, monto_cop, trm_dia, reference):
+    if monto_cop <= 0 and trm_dia <= 0:
+        return {"monto_cop": 0.0, "trm_aplicada": 0.0, "aviso": None}
+    cop, rate = cop_del_movimiento("aporte", monto, monto_cop, trm_dia, 0)
+    deviation = abs(rate - reference) / reference if reference else 0.0
+    aviso = messages.aviso_trm(deviation * 100, rate > reference) if deviation > TRM_DESVIACION_AVISO else None
+    return {"monto_cop": cop, "trm_aplicada": rate, "aviso": aviso}

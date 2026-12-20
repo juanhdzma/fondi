@@ -33,7 +33,7 @@ export function computeCalendarTicks(timestamps: number[]) {
   } else if (spanDays > 8) {
     step = value => value + 4 * DAY_MS;
     first = start;
-    minGap = 3 * 86400000;
+    minGap = 3 * DAY_MS;
   } else {
     step = value => value + DAY_MS;
     first = start;

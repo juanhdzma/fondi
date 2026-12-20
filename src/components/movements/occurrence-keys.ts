@@ -1,4 +1,3 @@
-// Clave estable: fecha + persona + tipo + monto, con un contador solo para duplicados exactos.
 type Keyable = { fecha: string; persona: string; tipo: string; monto: number };
 
 export function withOccurrenceKeys<T extends Keyable>(movs: T[]) {
