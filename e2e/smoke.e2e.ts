@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 test('a first contribution recorded in Admin shows up in Resumen and Movimientos', async ({ page }) => {
-  await page.route('https://www.datos.gov.co/**', route => route.fulfill({ json: [{ valor: '4000' }] }));
+  await page.route('**/api/trm', route => route.fulfill({ json: { trm: 4000, fresca: true } }));
   await page.goto('/');
 
   await page.locator('#nav-admin').click();

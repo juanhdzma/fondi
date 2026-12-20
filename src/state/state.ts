@@ -32,7 +32,49 @@ export type Meta = {
   trm_desviacion_aviso: number;
   periodos_movimientos: Array<[string, string]>;
   periodos_grafica: Array<[Period, string]>;
+  rangos_hero: HeroRangeInfo[];
 };
+
+export type HeroRangeInfo = { valor: string; nombre: string; corto: string; etiqueta: string; frase: string };
+
+export type Fondo = { ultima: FundSnapshot | null; cuotas_circ: number; precio_cuota: number };
+
+export type HeroPointData = {
+  fecha: string;
+  eje: string;
+  valor: number;
+  aportado: number;
+  ganancia: number;
+  ganancia_cop: number;
+  trm: number;
+  precio_cuota: number;
+  ganancia_periodo: number;
+  cambio_pct: number | null;
+  cambio_cop_pct: number | null;
+};
+
+export type Spot = { min: number; max: number; at: number };
+
+export type HeroRange = {
+  puntos: HeroPointData[];
+  cambio_pct: number | null;
+  cambio_cop_pct: number | null;
+  cambio_trm_pct: number | null;
+  spots: { usd: Spot | null; cop: Spot | null; trm: Spot | null };
+};
+
+export type MovementPreview = {
+  precio_antes: number;
+  cuotas: number;
+  cuotas_nuevas: number;
+  precio_despues: number;
+  cambio_precio_pct: number;
+  participacion_antes_pct: number;
+  participacion_despues_pct: number;
+  fondo_huerfano: boolean;
+};
+
+export type FundPreview = { precio_cuota: number; cambio_pct: number; primer_registro: boolean };
 
 export type Period = 'week' | 'month' | 'year';
 
@@ -116,6 +158,16 @@ export type Resumen = {
   pasos: { hay_participantes: boolean; hay_movimientos: boolean };
 };
 
+export const EMPTY_FONDO: Fondo = { ultima: null, cuotas_circ: 0, precio_cuota: 1 };
+
+export const EMPTY_HERO_RANGE: HeroRange = {
+  puntos: [],
+  cambio_pct: null,
+  cambio_cop_pct: null,
+  cambio_trm_pct: null,
+  spots: { usd: null, cop: null, trm: null },
+};
+
 export const EMPTY_RESUMEN: Resumen = {
   trm: 1,
   tiene_valuacion: false,
@@ -148,13 +200,22 @@ export const DEFAULT_META: Meta = {
     ['1a', 'Último año'],
   ],
   periodos_grafica: [['week', 'Semana'], ['month', 'Mes'], ['year', 'Año']],
+  rangos_hero: [
+    { valor: '1W', nombre: '1 semana', corto: '1S', etiqueta: '1 semana', frase: 'En la última semana' },
+    { valor: '2W', nombre: '2 semanas', corto: '2S', etiqueta: '2 semanas', frase: 'En las últimas 2 semanas' },
+    { valor: '1M', nombre: '1 mes', corto: '1M', etiqueta: '1 mes', frase: 'En el último mes' },
+    { valor: '3M', nombre: '3 meses', corto: '3M', etiqueta: '3 meses', frase: 'En los últimos 3 meses' },
+    { valor: '6M', nombre: '6 meses', corto: '6M', etiqueta: '6 meses', frase: 'En los últimos 6 meses' },
+    { valor: '1A', nombre: '1 año', corto: '1A', etiqueta: '1 año', frase: 'En el último año' },
+    { valor: 'todo', nombre: 'Todo', corto: 'Todo', etiqueta: 'todo el período', frase: 'Desde el inicio' },
+  ],
 };
 
 export const S: {
   trm: number | null;
   trmReal: boolean;
-  historial: FundSnapshot[];
-  movimientos: Movement[];
+  fondo: Fondo;
+  hero: Record<string, HeroRange>;
   participantes: Participant[];
   meta: Meta;
   avisos: Aviso[];
@@ -162,8 +223,8 @@ export const S: {
 } = {
   trm: null,
   trmReal: false,
-  historial: [],
-  movimientos: [],
+  fondo: EMPTY_FONDO,
+  hero: {},
   participantes: [],
   meta: { ...DEFAULT_META },
   avisos: [],

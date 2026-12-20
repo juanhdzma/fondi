@@ -4,8 +4,8 @@ import { compact, fmt0, fmtSigned } from '../../utils/format.js';
 import { gainPhrase } from '../../utils/gain-phrase';
 import { cssVar, useTheme, withAlpha } from '../../theme/theme';
 import { dismissTooltipOutside, crosshairHooks, xAxis } from './chart-options';
-import { heroGain, zeroStop, type HeroPoint } from './hero-series';
-import { RANGE_LABELS } from './ranges';
+import { zeroStop, type HeroPoint } from './hero-series';
+import { rangeLabel } from './ranges';
 import { computeCalendarTicks } from './ticks';
 import { formatTimestamp } from './timestamps';
 
@@ -23,7 +23,7 @@ export function HeroChart({ range, points, onHover }: HeroChartProps) {
     const muted = cssVar('--muted');
     const surface = cssVar('--surface');
     const [pos, neg] = [cssVar('--pos'), cssVar('--neg')];
-    const gains = points.map(point => heroGain(points[0], point));
+    const gains = points.map(point => point.ganancia_periodo);
     const [low, high] = [Math.min(0, ...gains), Math.max(0, ...gains)];
     const pad = (high - low) * 0.12;
     const split = (chart: Chart, alpha: number) => {
@@ -111,7 +111,7 @@ export function HeroChart({ range, points, onHover }: HeroChartProps) {
 
   if (!points.length) return <div className="empty"><div className="empty-title">Sin historial</div><p className="empty-text">El gráfico aparecerá después de la primera valuación.</p></div>;
 
-  const gain = heroGain(points[0], points.at(-1));
+  const gain = points.at(-1)!.ganancia_periodo;
 
   return (
     <>
@@ -119,7 +119,7 @@ export function HeroChart({ range, points, onHover }: HeroChartProps) {
         <canvas ref={canvas} role="img" aria-label="Ganancia del fondo en el período" aria-describedby="chart-hero-summary" />
       </div>
       <p className="sr-only" id="chart-hero-summary">
-        En {RANGE_LABELS[range]} el fondo {gainPhrase(Math.round(gain), fmt0)}.
+        En {rangeLabel(range)} el fondo {gainPhrase(Math.round(gain), fmt0)}.
       </p>
     </>
   );

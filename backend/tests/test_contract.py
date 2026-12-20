@@ -70,6 +70,15 @@ def test_all_exposes_meta_from_the_real_constants(client):
             ["6m", "Últimos 6 meses"], ["1a", "Último año"],
         ],
         "periodos_grafica": [["week", "Semana"], ["month", "Mes"], ["year", "Año"]],
+        "rangos_hero": [
+            {"valor": "1W", "nombre": "1 semana", "corto": "1S", "etiqueta": "1 semana", "frase": "En la última semana"},
+            {"valor": "2W", "nombre": "2 semanas", "corto": "2S", "etiqueta": "2 semanas", "frase": "En las últimas 2 semanas"},
+            {"valor": "1M", "nombre": "1 mes", "corto": "1M", "etiqueta": "1 mes", "frase": "En el último mes"},
+            {"valor": "3M", "nombre": "3 meses", "corto": "3M", "etiqueta": "3 meses", "frase": "En los últimos 3 meses"},
+            {"valor": "6M", "nombre": "6 meses", "corto": "6M", "etiqueta": "6 meses", "frase": "En los últimos 6 meses"},
+            {"valor": "1A", "nombre": "1 año", "corto": "1A", "etiqueta": "1 año", "frase": "En el último año"},
+            {"valor": "todo", "nombre": "Todo", "corto": "Todo", "etiqueta": "todo el período", "frase": "Desde el inicio"},
+        ],
     }
 
 

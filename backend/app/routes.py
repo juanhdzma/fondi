@@ -10,18 +10,22 @@ from . import messages
 from .config import AUTH_MAX_FAILS, AUTH_WINDOW_S, MAX_IMPORT_BYTES, TRM_DESVIACION_AVISO
 from .db import (
     begin_write, fetch_all, get_conn, has_historial, insert_historial, insert_movimiento, insert_participante,
-    last_trm, movement_names, participant_log, replace_all, sum_cuotas,
+    last_snapshot, last_trm, movement_names, participant_log, replace_all, sum_cuotas,
 )
 from .domain import (
-    ACCIONES, CHART_PERIODS, MOVEMENT_PERIOD_DAYS, MOVEMENT_PERIODS, NAME_MAX_LENGTH, TIPOS, TOLERANCIA_CUOTAS,
-    DomainError, build_avisos, calcular_movimiento, calcular_valuacion, check_enum, cop_del_movimiento, validate_saldo,
+    ACCIONES, CHART_PERIODS, HERO_RANGES, MOVEMENT_PERIOD_DAYS, MOVEMENT_PERIODS, NAME_MAX_LENGTH, PRECIO_BASE, TIPOS,
+    TOLERANCIA_CUOTAS, DomainError, build_avisos, calcular_movimiento, calcular_valuacion, check_enum,
+    cop_del_movimiento, validate_saldo,
 )
 from .movements_view import build_vista
 from .participants import build_panel, build_participantes, known_names
 from .people import resolve_action, resolve_active
-from .figures import TRM_MAX
-from .schemas import Fondo, Movimiento, Participante, Resumen
+from .figures import TRM_MAX, daily_snapshots
+from .hero import build_hero
+from .preview import preview_fondo, preview_movimiento
+from .schemas import Fondo, Movimiento, MovimientoPreview, Participante, Resumen
 from .summary import build_resumen
+from .trm import TrmProvider
 from .xlsx import build_workbook, parse_workbook
 
 log = logging.getLogger("fondi")
@@ -52,11 +56,16 @@ def _build_meta() -> dict:
         "trm_desviacion_aviso": TRM_DESVIACION_AVISO,
         "periodos_movimientos": [[value, label] for value, label, _ in MOVEMENT_PERIODS],
         "periodos_grafica": [[value, label] for value, label in CHART_PERIODS],
+        "rangos_hero": [
+            {"valor": key, "nombre": name, "corto": short, "etiqueta": label, "frase": phrase}
+            for key, name, short, label, phrase, _ in HERO_RANGES
+        ],
     }
 
 
-def build_router(guard: AdminGuard) -> APIRouter:
+def build_router(guard: AdminGuard, trm_provider: TrmProvider | None = None) -> APIRouter:
     router = APIRouter(prefix="/api")
+    trm_provider = trm_provider or TrmProvider()
     admin = [Depends(guard.require_admin)]
 
     @router.get("/health")
@@ -70,13 +79,46 @@ def build_router(guard: AdminGuard) -> APIRouter:
     @router.get("/all")
     def get_all():
         data = fetch_all()
+        snapshots = daily_snapshots(data["historial_fondo"])
         return {
-            "historial": data["historial_fondo"],
+            "historial": snapshots,
             "movimientos": data["movimientos"],
             "participantes_config": data["participantes_config"],
+            "fondo": {
+                "ultima": snapshots[-1] if snapshots else None,
+                "cuotas_circ": sum(m["cuotas"] for m in data["movimientos"]),
+                "precio_cuota": snapshots[-1]["precio_cuota"] if snapshots else PRECIO_BASE,
+            },
             "meta": _build_meta(),
             "avisos": build_avisos(data["movimientos"], data["historial_fondo"]),
         }
+
+    @router.get("/trm")
+    def get_trm():
+        found = trm_provider.get()
+        if found is None:
+            raise HTTPException(status_code=502, detail=messages.trm_no_disponible())
+        return found
+
+    @router.get("/grafica/hero")
+    def get_hero(trm: float | None = _TRM_QUERY, hoy: date | None = None):
+        data = fetch_all()
+        return build_hero(data["historial_fondo"], data["movimientos"], hoy or date.today(), trm)
+
+    @router.post("/movimiento/preview")
+    def post_movimiento_preview(m: MovimientoPreview):
+        with get_conn() as conn:
+            persona = resolve_active(m.persona, participant_log(conn))
+            total_cuotas, persona_cuotas = sum_cuotas(conn, persona)
+            current = last_snapshot(conn)
+        return preview_movimiento(m, persona, total_cuotas, persona_cuotas, current["precio_cuota"] if current else PRECIO_BASE)
+
+    @router.get("/fondo/preview")
+    def get_fondo_preview(valor_total: float = Query(gt=0, allow_inf_nan=False)):
+        with get_conn() as conn:
+            total_cuotas, _ = sum_cuotas(conn)
+            current = last_snapshot(conn)
+            return preview_fondo(valor_total, total_cuotas, current is not None, current["precio_cuota"] if current else PRECIO_BASE)
 
     @router.get("/resumen", response_model=Resumen)
     def get_resumen(trm: float | None = _TRM_QUERY):

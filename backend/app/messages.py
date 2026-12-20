@@ -84,3 +84,7 @@ def participante_desconocido(nombre: str) -> str:
 
 def participante_ya_existe(nombre: str) -> str:
     return f"Ya existe el participante {nombre}"
+
+
+def trm_no_disponible() -> str:
+    return "No se pudo obtener la TRM"

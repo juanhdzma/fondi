@@ -58,7 +58,7 @@ export function App() {
   const tabKeys = useRovingTabs(TAB_IDS, setTab, id => `nav-${id}`);
 
   const loadError = error && !loading && (
-    <LoadError message={error} hasData={S.historial.length > 0} onRetry={retry} />
+    <LoadError message={error} hasData={S.fondo.ultima !== null} onRetry={retry} />
   );
 
   const chooseTheme = (next: Theme) => {
@@ -110,11 +110,11 @@ export function App() {
       <main className="main">
         <motion.section id="tab-resumen" className={`tab-content${tab === 'resumen' ? ' active' : ''}`} role="tabpanel" aria-labelledby="nav-resumen" hidden={tab !== 'resumen'} {...revealWhen(tab === 'resumen', quickTransition)}>
           {loadError}
-          {!(error && !S.historial.length) && <Summary loading={loading} trmCached={trmCached} onGoAdmin={() => setTab('admin')} />}
+          {!(error && !S.fondo.ultima) && <Summary loading={loading} trmCached={trmCached} onGoAdmin={() => setTab('admin')} />}
         </motion.section>
         <motion.section id="tab-movimientos" className={`tab-content${tab === 'movimientos' ? ' active' : ''}`} role="tabpanel" aria-labelledby="nav-movimientos" hidden={tab !== 'movimientos'} {...revealWhen(tab === 'movimientos', quickTransition)}>
           {loadError}
-          {!(error && !S.historial.length) && <Movements loading={loading} revision={revision} />}
+          {!(error && !S.fondo.ultima) && <Movements loading={loading} revision={revision} />}
         </motion.section>
         <motion.section id="tab-admin" className={`tab-content${tab === 'admin' ? ' active' : ''}`} role="tabpanel" aria-labelledby="nav-admin" hidden={tab !== 'admin'} {...revealWhen(tab === 'admin', quickTransition)}>
           <Admin onRefresh={reloadAfterSave} />

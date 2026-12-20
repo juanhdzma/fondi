@@ -10,10 +10,13 @@ BACKUP_STARTUP_GRACE_S = 60
 AUTH_MAX_FAILS = 10
 AUTH_WINDOW_S = 300
 TRM_DESVIACION_AVISO = 0.15
+TRM_URL = "https://www.datos.gov.co/resource/32sa-8pi3.json?$limit=1&$order=vigenciadesde+DESC"
+TRM_TIMEOUT_S = 4
+TRM_TTL_S = 3600
 
 CSP = (
     "default-src 'self'; "
-    "connect-src 'self' https://www.datos.gov.co; "
+    "connect-src 'self'; "
     "img-src 'self' data:; "
     "style-src 'self' 'unsafe-inline'; "
     "script-src 'self'; "

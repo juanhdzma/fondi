@@ -38,6 +38,17 @@ MOVEMENT_PERIODS = (
 MOVEMENT_PERIOD_DAYS = {value: days for value, _, days in MOVEMENT_PERIODS}
 CHART_PERIODS = (("week", "Semana"), ("month", "Mes"), ("year", "Año"))
 
+# (clave, nombre, corto, etiqueta, frase, corte): el corte es (unidad, cantidad) hacia atrás desde hoy.
+HERO_RANGES = (
+    ("1W", "1 semana", "1S", "1 semana", "En la última semana", ("days", 7)),
+    ("2W", "2 semanas", "2S", "2 semanas", "En las últimas 2 semanas", ("days", 14)),
+    ("1M", "1 mes", "1M", "1 mes", "En el último mes", ("months", 1)),
+    ("3M", "3 meses", "3M", "3 meses", "En los últimos 3 meses", ("months", 3)),
+    ("6M", "6 meses", "6M", "6 meses", "En los últimos 6 meses", ("months", 6)),
+    ("1A", "1 año", "1A", "1 año", "En el último año", ("months", 12)),
+    ("todo", "Todo", "Todo", "todo el período", "Desde el inicio", None),
+)
+
 NAME_MAX_LENGTH = 80
 AVISO_CUOTAS_DIFERENCIA = 0.01
 

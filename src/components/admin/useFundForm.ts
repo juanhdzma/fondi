@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { cuotasCirc, latest, precioCuota } from '../../domain/computed.js';
-import { postFondo } from '../../api/backend.js';
+import { fetchFundPreview, postFondo } from '../../api/backend.js';
+import { S, type FundPreview } from '../../state/state.js';
 import { parseMoneyValue } from '../../utils/money-input.js';
 import { currentTrm, localNow, pickedDateTime } from './now';
 import type { DateMode } from './types';
 import type { AdminActions } from './useAdminActions';
+import { usePreview } from './usePreview';
 
 export function useFundForm(actions: AdminActions, adminKey: string) {
   const { status, mutate } = actions;
@@ -15,8 +16,8 @@ export function useFundForm(actions: AdminActions, adminKey: string) {
   const [time, setTime] = useState(initialNow.time);
 
   const totalValue = parseMoneyValue(value);
-  const valuationQuota = totalValue && cuotasCirc() ? totalValue / cuotasCirc() : 0;
-  const hasHistory = Boolean(latest());
+  const hasHistory = Boolean(S.fondo.ultima);
+  const preview = usePreview<{ valor_total: number }, FundPreview>(totalValue > 0 ? { valor_total: totalValue } : null, fetchFundPreview);
 
   const submit = async () => {
     const fecha = pickedDateTime(dateMode, date, time);
@@ -25,7 +26,7 @@ export function useFundForm(actions: AdminActions, adminKey: string) {
     await mutate('fund', 'Guardando...', () => postFondo({ fecha, valor_total: totalValue, trm: currentTrm() }, adminKey), () => setValue(''));
   };
 
-  return { value, setValue, dateMode, setDateMode, date, setDate, time, setTime, totalValue, valuationQuota, currentQuota: precioCuota(), hasHistory, submit };
+  return { value, setValue, dateMode, setDateMode, date, setDate, time, setTime, totalValue, preview, hasHistory, submit };
 }
 
 export type FundFormState = ReturnType<typeof useFundForm>;

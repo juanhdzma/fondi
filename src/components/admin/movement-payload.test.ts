@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import backendDomainTests from '../../../backend/tests/test_domain.py?raw';
-import { resetState } from '../../domain/test-utils.js';
-import { buildMovementPayload, insufficientSharesMessage, movementAmountsError, withdrawAllPrefill } from './movement-payload';
-
-resetState();
+import { buildMovementPayload, movementAmountsError, withdrawAllPrefill } from './movement-payload';
 
 const contribution = {
   fecha: '2026-06-10T09:30', person: 'Ana', type: 'aporte' as const, amountUsd: 100,
@@ -43,10 +39,10 @@ describe('buildMovementPayload', () => {
 describe('movementAmountsError', () => {
   const base = {
     type: 'retiro' as const, amountUsd: 100, exchange: { amountCOP: 0, exchangeRate: 0 }, conversionMode: 'cop' as const,
-    fundAfter: '900', totalAfter: 900, totalWithdrawal: false, person: 'Ana', personShares: 20, sharesOutstanding: 100,
+    fundAfter: '900', totalAfter: 900,
   };
 
-  it('accepts a withdrawal within the balance', () => {
+  it('accepts a complete withdrawal form', () => {
     expect(movementAmountsError(base)).toBe('');
   });
 
@@ -64,23 +60,6 @@ describe('movementAmountsError', () => {
   it('asks for the fund value after the movement, and rejects a negative one', () => {
     expect(movementAmountsError({ ...base, fundAfter: '' })).toBe('Ingresa el valor del fondo después');
     expect(movementAmountsError({ ...base, fundAfter: '-5', totalAfter: -5 })).toBe('Ingresa el valor del fondo después');
-  });
-
-  it('rejects a withdrawal above the person shares with the same wording as the backend', () => {
-    expect(movementAmountsError({ ...base, personShares: 5 })).toBe('Ana tiene 5.0000 cuotas y el retiro pide 10.0000');
-  });
-
-  it('allows withdrawing exactly all the shares and skips the check on a full withdrawal', () => {
-    expect(movementAmountsError({ ...base, personShares: 10 })).toBe('');
-    expect(movementAmountsError({ ...base, personShares: 5, totalWithdrawal: true })).toBe('');
-  });
-});
-
-describe('insufficientSharesMessage', () => {
-  it('matches the sentence that the backend asserts in test_domain.py', () => {
-    const backendSentence = backendDomainTests.match(/match=r"(Ana tiene [^"]+)"/)?.[1];
-    expect(backendSentence).toBeDefined();
-    expect(insufficientSharesMessage('Ana', 10, 10.5)).toBe(backendSentence);
   });
 });
 

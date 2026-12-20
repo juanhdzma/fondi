@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 const openAdmin = async (page: Page, key: string) => {
-  await page.route('https://www.datos.gov.co/**', route => route.fulfill({ json: [{ valor: '4000' }] }));
+  await page.route('**/api/trm', route => route.fulfill({ json: { trm: 4000, fresca: true } }));
   await page.goto('/');
   await page.locator('#nav-admin').click();
   await page.getByLabel('Clave de acceso').fill(key);

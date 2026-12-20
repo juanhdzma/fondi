@@ -4,32 +4,35 @@ Fondi is a modular monolith: the Vite build and the FastAPI API run in one conta
 
 ## System context
 
-One household admin writes; a handful of participants read. The app runs as a single container on a home server, usually behind a reverse proxy, with a SQLite file on a Docker volume. The only external dependency is the daily COP/USD exchange rate from datos.gov.co, fetched by the browser with a 4-second timeout; when it fails the app uses the last known rate, or 4000. The 4000 fallback is only a display value: it is never sent to the backend (`S.trmReal` is false), which then uses the last stored rate.
+One household admin writes; a handful of participants read. The app runs as a single container on a home server, usually behind a reverse proxy, with a SQLite file on a Docker volume. The only external dependency is the daily COP/USD exchange rate from datos.gov.co. The backend fetches it (`GET /api/trm`, 4-second timeout, one-hour in-memory cache, last good rate when the source fails); if that endpoint fails too, the browser uses the last rate it saved, or 4000. The 4000 fallback is only a display value: it is never sent to the backend (`S.trmReal` is false), which then uses the last stored rate.
 
 ## Layer map and dependency rule
 
 | Layer | Lives in | May depend on |
 |---|---|---|
-| Screens | `src/components/` | derived state, snapshot, I/O adapter, theme |
-| Derived state | `src/domain/` | snapshot only (pure) |
+| Screens | `src/components/` | snapshot, I/O adapter, theme |
 | Snapshot | `src/state/state.ts` | nothing |
 | I/O adapter | `src/api/backend.js` | HTTP, snapshot |
 | API | `backend/app/routes.py`, `schemas.py`, `auth.py`, `limits.py`, `errors.py`, `messages.py` | domain, persistence, xlsx |
 | Domain | `backend/app/domain.py`, `dates.py` | nothing (pure) |
 | Persistence | `backend/app/db.py`, `backups.py`, `xlsx.py` | sqlite3, openpyxl |
 
-Business logic lives in the backend: it validates and normalizes names and dates, computes the shares and the COP side of a withdrawal, and sends the thresholds and warnings the UI shows (`meta` and `avisos` in `GET /api/all`). The frontend computes shares only for the live preview and to warn before a request; the backend recomputes them from its own share count and stores its result. Financial math never lives in JSX, so it stays unit-testable.
+Business logic lives in the backend: it validates and normalizes names and dates, computes the shares and the COP side of a withdrawal, and sends the thresholds and warnings the UI shows (`meta` and `avisos` in `GET /api/all`). The Admin forms ask the backend for a live preview of the shares (`POST /api/movimiento/preview`, `GET /api/fondo/preview`) that runs the same functions as the write, and the write recomputes them from its own share count and stores its result. The frontend holds no financial math: it renders what the backend resolved.
 
 ## API contract
 
 | Endpoint | Auth | Does |
 |---|---|---|
 | `GET /api/health` | no | `{ok: true}` for the container healthcheck. It never touches the database: it only proves the process answers. |
-| `GET /api/all` | no | `{historial, movimientos, participantes_config, meta, avisos}`, each table `ORDER BY fecha, id`. `meta` has the enums, the share tolerance, the auth limits and the TRM warning threshold; `avisos` is a list of `{codigo, mensaje}` (for example `cuotas_inconsistentes`). |
+| `GET /api/all` | no | `{historial, movimientos, participantes_config, fondo, meta, avisos}`, each table `ORDER BY fecha, id`; `historial` keeps one valuation per day (the latest). `fondo` is `{ultima, cuotas_circ, precio_cuota}`. `meta` has the enums, the share tolerance, the auth limits, the TRM warning threshold and `rangos_hero` (the hero ranges); `avisos` is a list of `{codigo, mensaje}` (for example `cuotas_inconsistentes`). |
 | `GET /api/participantes` | no | Everyone known (active plus anyone with movements): `nombre`, `activo`, `oculto`, `cuotas`, `valor_actual` and `posicion` (rank by shares among the visible, `null` if hidden). |
 | `GET /api/participantes/{nombre}?trm=&hoy=` | no | The person panel: `estado`, `aportes`, `desde`, `ultimo_retiro`, `participacion_pct`, `cuotas`, `lados` (USD and COP: amount, put in, gain, return) and `periodos` (`week`, `month`, `year` points with gaps, `span` and the `actual` flag). `404` for a name never seen. |
 | `GET /api/movimientos/vista?persona=&tipo=&q=&periodo=&hoy=` | no | The Movimientos screen: `participantes` (chips by shares, with `activo`) and `grupos` by month, newest first, each movement with `saldo_pct` for withdrawals. `tipo` and `periodo` are validated (`400`). |
 | `GET /api/resumen?trm=` | no | The Resumen screen already resolved (`app/summary.py`): current value in USD and COP, contributed, gain and return in USD and COP, share price, the four sparkline series, the visible participants (more than the share tolerance, by shares descending) each with share %, value, returns and gain series, `oculto_pct` and the setup `pasos`. `trm` is optional: absent or not positive, it uses the last valuation's rate, else 1. The frontend sends `trm` only when `S.trmReal`. |
+| `GET /api/grafica/hero?trm=&hoy=` | no | The hero chart already resolved (`app/hero.py`): for each range (`1W`, `2W`, `1M`, `3M`, `6M`, `1A`, `todo`) the `puntos` (real date `fecha`, axis date `eje`, value, contributed, gain in USD and COP, TRM, share price, `ganancia_periodo` and the changes against the first point), the range's `cambio_pct`, `cambio_cop_pct` and `cambio_trm_pct`, and the `spots` (min, max and where today falls) of the USD, COP and TRM tiles. Above 150 points it downsamples with LTTB. |
+| `GET /api/trm` | no | `{trm, fresca}`: the COP/USD rate from datos.gov.co, cached an hour in memory. `fresca: false` means the source failed and this is the last good rate; `502` only if there never was one. |
+| `POST /api/movimiento/preview` | no | Body `{persona, tipo, monto, valor_total, retiro_total}`: the shares, prices before and after, the price change, the person's share before and after and `fondo_huerfano`, computed with `calcular_movimiento` and `validate_saldo` but never stored. Same `400` messages as the write (not an active participant, shares above the balance). |
+| `GET /api/fondo/preview?valor_total=` | no | The share price a valuation would give, its change against the current price and `primer_registro`; `400` when there is history but no shares. |
 | `GET /api/export` | no | The three tables as `.xlsx`. |
 | `POST /api/auth/verify` | `X-Admin-Key` | Checks the key without writing. |
 | `POST /api/movimiento` | `X-Admin-Key` | `{fecha, persona, tipo, monto, monto_cop, trm_dia, retiro_total, fondo: {valor_total, trm}}`. Inserts the movement and the valuation after it in one transaction. |
@@ -52,15 +55,14 @@ index.html                 Vite shell
 public/                    Icons and theme.js (applies the saved theme before first paint)
 src/
   main.tsx, App.tsx        Entry point; data refresh, navigation, theme toggle and load errors
-  api/                     backend.js: all HTTP I/O plus the exchange-rate fetch
+  api/                     backend.js: all HTTP I/O, including the exchange rate through `/api/trm`
   state/                   state.ts (in-memory snapshot, meta, avisos, TRM), config.js (API URL, colors, mock data)
-  domain/                  computed.js (latest valuation, share price, shares outstanding and the fund series for the hero chart), cuotas.js (share math for the Admin preview)
   theme/                   theme.ts (light/dark, cssVar, withAlpha), motion.ts (transitions and the reveal presets)
   styles/                  index.css imports one CSS file per responsibility; tokens.css has both themes
   utils/                   Dates, money format and input, movement filters and types, gain phrase, TRM deviation, error messages, tabs and small helpers
   components/
     admin/                 Admin screen: lock, movement and valuation forms (one hook per form, movement-payload.ts builds the request), participants, import
-    charts/                Hero chart, participant bar charts, hero series and period-points (types and timestamps of the backend's period points)
+    charts/                Hero chart, participant bar charts, hero-series.ts (timestamps of the backend's points), ranges.ts (labels from `meta`) and period-points
     summary/               Resumen screen (renders `S.resumen`) and the TRM tile logic (trm-tile.ts)
     movements/             Movimientos screen: chips, person panel and timeline (`useRemote` fetches the backend views)
     common/                Icon, Segmented, Skeleton, PopoverMenu, SelectMenu, ParticipantPicker, States, PageHeading, CountUp, keyboard hooks
@@ -76,6 +78,9 @@ backend/
     participants.py        The participant list and the panel (state, USD and COP sides, period summaries)
     movements_view.py      The Movimientos filter, order, month groups and withdrawal share of balance
     periods.py             Week, month and year summaries with gaps and the current-period flag
+    hero.py                The hero chart series (`build_hero`): ranges, cutoffs, backward-fill, LTTB, period changes and spots
+    preview.py             The live previews of a movement and a valuation, over `domain.py`
+    trm.py                 The exchange rate from datos.gov.co with an in-memory cache and a stale fallback
     figures.py             Shared helpers: daily snapshots, TRM resolution, COP of a movement, running totals, returns
     summary.py             The Resumen figures (`build_resumen`): participants, shares, returns and series, ported from the old frontend formulas
     domain.py              Every business rule: share calculation, column bounds and enums, COP of a movement, warnings (`DomainError`)
@@ -126,7 +131,7 @@ Code and UI use Spanish terms; this doc uses the English ones.
 | `cuotas_circ` | Shares outstanding | Sum of every movement's shares. |
 | `aporte` / `retiro` | Contribution / withdrawal | Money in or out, converted to shares at the price right before it. |
 | `valuación`, `historial` | Valuation | A fund value confirmed by the admin; changes the price, not the shares. |
-| `TRM` | Exchange rate | Official COP/USD rate of the day, from datos.gov.co. |
+| `TRM` | Exchange rate | Official COP/USD rate of the day, from datos.gov.co through the backend. |
 
 ## Decision log
 
@@ -135,12 +140,12 @@ Code and UI use Spanish terms; this doc uses the English ones.
 | Append-only log, no UPDATE or DELETE | A financial history edited in place loses its audit trail, and a bad edit is invisible. | Corrections go through export, edit and import; every import takes a DB backup first, and related writes go in one transaction. |
 | Share price comes from the value typed after the movement | Using the last saved valuation let a newcomer buy shares at a stale, lower price and ride earlier gains (dilution). | The admin must type the real fund value at every movement; a regression test covers the dilution case on both sides. |
 | Total withdrawal burns shares, not a USD amount | Converting the balance to shares through a price left ~1e-13 shares behind; once the fund was emptied, the next contribution priced at 0 / 1e-13 and got a `400` forever. | Any gap between the amount received and the fund value after lands on the remaining participants; if nobody remains, the next contribution takes it. |
-| The backend recomputes shares instead of trusting the browser | The browser's figure is a preview; persisted numbers must not depend on client code. | The math exists twice (`domain.py` and `cuotas.js`), each with its own tests and a shared fixture of cases. The frontend's balance pre-check also repeats the backend's sentence, and a frontend test reads `test_domain.py` to keep them equal. |
+| The backend computes shares, and also the Admin preview | The browser's figure must not decide persisted numbers, and a second copy of the math drifted (four known divergences with `domain.py`). | One implementation. The forms call the preview endpoints, so each change of the amount costs a debounced request, and the confirmation step calls the preview once more before the write. |
 | One container serves the SPA and the API | It runs on one home server behind Portainer; two services would double the deploy surface. | The split stays possible with `SERVE_STATIC=0` and `VITE_API_BASE_URL`, no code changes. |
 | SQLite with stdlib `sqlite3`, no ORM | Three flat tables, one writer, kilobytes of data. | No migrations framework: `init_db()` only creates missing tables and sets `PRAGMA user_version = 1` as a write probe, so a schema change needs a manual migration. |
 | One password, no session, rate limit per client | A private family app; the simplest thing that can't be guessed for free. | Every write resends the key. The limit lives in memory, counts IPv6 per `/64`, never resets on a correct key, resets on restart and needs `TRUST_PROXY` behind a proxy. |
-| Business rules and thresholds come from the backend | Two copies of a constant or a warning rule drift; the UI should render what the server decided. | The frontend needs `meta` and `avisos` from `GET /api/all` before it can validate; it ships defaults identical to the backend until the first load. The share math is the one deliberate duplicate, kept in sync by a shared fixture (`cuotas-cases.json`) that both test suites run. |
-| Resumen and Movimientos are computed by the backend; the browser sends its local date | The frontend used to filter, sort, group and derive every figure from the raw tables, so each rule existed twice and the UI had to refetch and recompute everything. The backend now answers one request per screen and the browser only renders. | The server runs in UTC and "today" in Colombia after 19:00 would be tomorrow, so `hoy` (the browser's `todayLocal()`) travels as a query parameter. Movimientos filters cost a request per change (the search is debounced and stale requests are aborted). The hero chart series still come from `computed.js`. |
+| Business rules and thresholds come from the backend | Two copies of a constant or a warning rule drift; the UI should render what the server decided. | The frontend needs `meta` and `avisos` from `GET /api/all` before it can validate; it ships defaults identical to the backend until the first load. There is no duplicated rule left in the frontend: the remaining exceptions are the "Retirar todo" prefill and the TRM deviation warning. |
+| Resumen and Movimientos are computed by the backend; the browser sends its local date | The frontend used to filter, sort, group and derive every figure from the raw tables, so each rule existed twice and the UI had to refetch and recompute everything. The backend now answers one request per screen and the browser only renders. | The server runs in UTC and "today" in Colombia after 19:00 would be tomorrow, so `hoy` (the browser's `todayLocal()`) travels as a query parameter. Movimientos filters cost a request per change (the search is debounced and stale requests are aborted). The hero chart series and the share previews are backend endpoints too, and `S.fondo` replaces the raw history and movements in the browser. |
 | Dependencies and base images pinned with hashes and digests | A reproducible build, and a poisoned or surprise upgrade can't reach the image. | No automatic updates: locks and digests are refreshed by hand ([DEPLOYMENT.md](DEPLOYMENT.md#dependency-locks-and-base-images)). |
 | Security headers sent by the backend, not a `<meta>` tag | The same HTML is served by Vite in dev against a backend on another port; a `'self'` policy in the markup would break it. | The policy only applies when the backend serves the build; new external assets must be added to it. |
 | Import replaces everything, no merge | A restore must be predictable; merge and dedup logic would be the riskiest code in the app. | It is destructive by design: a confirmation dialog and a pre-import backup guard it. |

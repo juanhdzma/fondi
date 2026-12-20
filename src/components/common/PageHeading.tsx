@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
-import { latest } from '../../domain/computed.js';
+import { S } from '../../state/state.js';
 import { daysSince, freshness, greeting } from '../../utils/dates.js';
 
 export function PageHeading({ title, children }: { title: string; children?: ReactNode }) {
-  const last = latest();
+  const last = S.fondo.ultima;
   const age = last ? daysSince(last.fecha) : null;
   return (
     <div className="page-heading page-heading-actions">

@@ -58,6 +58,21 @@ class Movimiento(BaseModel):
         return self
 
 
+class MovimientoPreview(BaseModel):
+    model_config = STRICT_FINITE
+
+    persona: Name
+    tipo: Literal[*ENUM_COLUMNS["tipo"]]
+    monto: float = Field(**COLUMN_BOUNDS["monto"])
+    valor_total: float = Field(**COLUMN_BOUNDS["valor_total"], description="Valor del fondo después del movimiento.")
+    retiro_total: bool = False
+
+    @model_validator(mode="after")
+    def retiro_total_valido(self):
+        validate_retiro_total(self.tipo, self.retiro_total)
+        return self
+
+
 class Participante(BaseModel):
     model_config = STRICT_FINITE
 

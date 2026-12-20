@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
-import { S, type ResumenParticipant } from '../../state/state.js';
+import { EMPTY_HERO_RANGE, S, type ResumenParticipant } from '../../state/state.js';
 import { staggered, reveal } from '../../theme/motion';
 import { compact, COP, fmt0, fmtN, fmtN0, fmtQuotaUsd, fmtSigned, fmtSignedPct } from '../../utils/format.js';
 import { fmtDateShort } from '../../utils/dates.js';
@@ -9,8 +9,8 @@ import { gainPhrase } from '../../utils/gain-phrase';
 import { tone } from '../../utils/tone';
 import { cssVar, useTheme } from '../../theme/theme';
 import { HeroChart } from '../charts/HeroChart';
-import { heroChange, heroGain, heroSeries, type HeroPoint } from '../charts/hero-series';
-import { RANGE_LABELS, RANGES } from '../charts/ranges';
+import { withTimestamps, type HeroPoint } from '../charts/hero-series';
+import { rangeInfo, rangeLabel } from '../charts/ranges';
 import { CountUp } from '../common/CountUp';
 import { Delta } from './Delta';
 import { trmTileAriaLabel, trmTileLabel } from './trm-tile';
@@ -20,24 +20,6 @@ import { Sparkline } from '../charts/Sparkline';
 import { SetupSteps } from '../common/States';
 import { SummarySkeleton } from './SummarySkeleton';
 
-const RANGE_PHRASES: Record<string, string> = {
-  '1W': 'En la última semana',
-  '2W': 'En las últimas 2 semanas',
-  '1M': 'En el último mes',
-  '3M': 'En los últimos 3 meses',
-  '6M': 'En los últimos 6 meses',
-  '1A': 'En el último año',
-  todo: 'Desde el inicio',
-};
-
-// Dónde cae el valor de hoy entre el mínimo y el máximo del período, en porcentaje del tramo.
-export function rangeSpot(series: number[], today: number) {
-  if (series.length < 2) return null;
-  const min = Math.min(...series, today);
-  const max = Math.max(...series, today);
-  return { min, max, at: max > min ? (today - min) / (max - min) * 100 : 50 };
-}
-
 export function Summary({ loading, trmCached, onGoAdmin }: { loading: boolean; trmCached: boolean; onGoAdmin: () => void }) {
   const theme = useTheme();
   const [range, setRange] = useState('1M');
@@ -46,20 +28,12 @@ export function Summary({ loading, trmCached, onGoAdmin }: { loading: boolean; t
   const resumen = S.resumen;
   const hasValuation = resumen.tiene_valuacion;
 
-  const seriesByRange = useMemo(
-    () => Object.fromEntries(RANGES.map(([value]) => [value, heroSeries(value)])) as Record<string, HeroPoint[]>,
-    [S.historial, S.movimientos],
-  );
-  const points = seriesByRange[range];
-  const rangeReturns = useMemo(
-    () => Object.fromEntries(Object.entries(seriesByRange).map(([value, series]) => [value, heroChange(series[0], series.at(-1))])),
-    [seriesByRange],
-  );
+  const hero = S.hero[range] ?? EMPTY_HERO_RANGE;
+  const points = useMemo(() => withTimestamps(hero.puntos), [hero]);
 
-  const base = points[0];
   const shownPoint = hover ?? points.at(-1);
-  const periodGain = Math.round(heroGain(base, shownPoint));
-  const periodPct = heroChange(base, shownPoint);
+  const periodGain = Math.round(shownPoint?.ganancia_periodo ?? 0);
+  const periodPct = shownPoint?.cambio_pct ?? null;
   const gainTone = tone(periodGain);
 
   const participants = resumen.participantes;
@@ -102,19 +76,18 @@ export function Summary({ loading, trmCached, onGoAdmin }: { loading: boolean; t
   });
   const dim = (name: string) => highlightedParticipant && highlightedParticipant !== name ? ' dimmed' : '';
 
-  const rangeEnd = points.at(-1);
   const trmSource = { cached: trmCached, real: S.trmReal };
   const values = [
-    { label: 'Valor en dólares', value: hasValuation ? <CountUp value={resumen.valor_total} format={fmt0} /> : '—', change: heroChange(base, rangeEnd), neutral: false, spot: rangeSpot(points.map(point => point.valor), resumen.valor_total), format: fmt0 },
-    { label: 'Valor en pesos', value: hasValuation ? <CountUp value={resumen.valor_cop} format={COP} /> : '—', change: heroChange(base, rangeEnd, 'cop'), neutral: false, spot: rangeSpot(points.map(point => point.valor * point.trm), resumen.valor_cop), format: (value: number) => `$ ${compact(value)}` },
+    { label: 'Valor en dólares', value: hasValuation ? <CountUp value={resumen.valor_total} format={fmt0} /> : '—', change: hero.cambio_pct, neutral: false, spot: hero.spots.usd, format: fmt0 },
+    { label: 'Valor en pesos', value: hasValuation ? <CountUp value={resumen.valor_cop} format={COP} /> : '—', change: hero.cambio_cop_pct, neutral: false, spot: hero.spots.cop, format: (value: number) => `$ ${compact(value)}` },
     {
       label: trmTileLabel(trmSource),
       value: S.trm ? `$ ${fmtN(S.trm)}` : '—',
       valueAriaLabel: S.trm ? trmTileAriaLabel(trmSource, `$ ${fmtN(S.trm)}`) : undefined,
       estimated: !S.trmReal,
-      change: S.trmReal && base?.trm && S.trm && points.length > 1 ? (S.trm - base.trm) / base.trm * 100 : null,
+      change: hero.cambio_trm_pct,
       neutral: true,
-      spot: S.trm && S.trmReal ? rangeSpot(points.map(point => point.trm), S.trm) : null,
+      spot: hero.spots.trm,
       format: (value: number) => `$ ${fmtN0(value)}`,
     },
   ];
@@ -156,10 +129,10 @@ export function Summary({ loading, trmCached, onGoAdmin }: { loading: boolean; t
               <motion.div key={item.label} className="total-tile" {...reveal(staggered(index))}>
                 <span className="total-label">{item.label}</span>
                 <b className={`total-value${item.estimated ? ' estimated' : ''}`} role={item.valueAriaLabel ? "img" : undefined} aria-label={item.valueAriaLabel}>{item.value}</b>
-                <span className={`tile-change${item.neutral ? ' neutral' : ''}`}>{item.change !== null && <><Delta value={item.change} lead /> en {RANGE_LABELS[range]}</>}</span>
+                <span className={`tile-change${item.neutral ? ' neutral' : ''}`}>{item.change !== null && <><Delta value={item.change} lead /> en {rangeLabel(range)}</>}</span>
                 {item.spot && (
                   <>
-                    <div className={`range-track${item.neutral ? ' neutral' : ''}`} role="img" aria-label={`En ${RANGE_LABELS[range]}: mínimo ${item.format(item.spot.min)}, máximo ${item.format(item.spot.max)}`}><i style={{ left: `${item.spot.at}%` }} /></div>
+                    <div className={`range-track${item.neutral ? ' neutral' : ''}`} role="img" aria-label={`En ${rangeLabel(range)}: mínimo ${item.format(item.spot.min)}, máximo ${item.format(item.spot.max)}`}><i style={{ left: `${item.spot.at}%` }} /></div>
                     <div className="range-ends" aria-hidden="true"><span><em>mín. </em>{item.format(item.spot.min)}</span><span><em>máx. </em>{item.format(item.spot.max)}</span></div>
                   </>
                 )}
@@ -170,7 +143,7 @@ export function Summary({ loading, trmCached, onGoAdmin }: { loading: boolean; t
           <motion.section className="chart-card summary-hero" {...reveal(staggered(1))}>
             {points.length > 0 && (
               <p className="hero-story">
-                {hover ? `Al ${fmtDateShort(hover.fecha)}` : RANGE_PHRASES[range]} el fondo{' '}
+                {hover ? `Al ${fmtDateShort(hover.fecha)}` : rangeInfo(range)?.frase} el fondo{' '}
                 {gainTone === 'zero' ? gainPhrase(0, fmt0) : (
                   <>
                     <b className={gainTone}>{gainPhrase(periodGain, fmt0, hover ? 'running' : 'past')}</b>
@@ -188,8 +161,8 @@ export function Summary({ loading, trmCached, onGoAdmin }: { loading: boolean; t
               ariaLabel="Período del gráfico"
               value={range}
               onChange={setRange}
-              options={RANGES.map(([value, full, short]) => {
-                const pct = rangeReturns[value];
+              options={S.meta.rangos_hero.map(({ valor: value, nombre: full, corto: short }) => {
+                const pct = S.hero[value]?.cambio_pct ?? null;
                 return {
                   value,
                   label: short,

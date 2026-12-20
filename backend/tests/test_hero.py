@@ -1,0 +1,95 @@
+import json
+from datetime import date
+from pathlib import Path
+
+import pytest
+
+from app.db import get_conn, insert_historial, insert_movimiento
+from app.hero import _months_back, build_hero, downsample, period_gain_pct, range_spot
+
+CASES = json.loads((Path(__file__).parent / "fixtures" / "hero-cases.json").read_text())
+FIELDS = ("fecha", "eje", "valor", "aportado", "ganancia", "ganancia_cop", "trm", "precio_cuota",
+          "ganancia_periodo", "cambio_pct", "cambio_cop_pct")
+
+
+def assert_points(actual, expected, label):
+    assert len(actual) == len(expected), label
+    for index, (got, want) in enumerate(zip(actual, expected)):
+        for field in FIELDS:
+            if want[field] is None or isinstance(want[field], str):
+                assert got[field] == want[field], f"{label}[{index}].{field}"
+            else:
+                assert got[field] == pytest.approx(want[field], rel=1e-9, abs=1e-9), f"{label}[{index}].{field}"
+
+
+@pytest.mark.parametrize("case", CASES, ids=[c["name"] for c in CASES])
+def test_build_hero_matches_the_frontend_series(case):
+    hero = build_hero(case["historial"], case["movimientos"], date.fromisoformat(case["hoy"]), case["trm"])
+    for key, expected in case["rangos"].items():
+        assert_points(hero["rangos"][key]["puntos"], expected, f"{case['name']}:{key}")
+
+
+@pytest.mark.parametrize("case", CASES, ids=[c["name"] for c in CASES])
+def test_endpoint_matches_the_frontend_series(client, case):
+    with get_conn() as conn:
+        for row in case["historial"]:
+            insert_historial(conn, row)
+        for row in case["movimientos"]:
+            insert_movimiento(conn, row)
+    r = client.get(f"/api/grafica/hero?trm={case['trm']}&hoy={case['hoy']}")
+    assert r.status_code == 200
+    for key, expected in case["rangos"].items():
+        assert_points(r.json()["rangos"][key]["puntos"], expected, f"{case['name']}:{key}")
+
+
+def test_downsampled_series_keeps_the_endpoints_and_the_budget():
+    big = next(c for c in CASES if c["name"] == "big-downsampled")
+    points = build_hero(big["historial"], big["movimientos"], date.fromisoformat(big["hoy"]), 4000)["rangos"]["todo"]["puntos"]
+    assert len(points) == 150
+    assert points[0]["fecha"] == "2025-01-01"
+
+
+def test_downsample_leaves_short_series_alone():
+    points = [{"eje": "2026-01-01", "recortado": False, "ganancia": 1.0}] * 5
+    assert downsample(points) is points
+
+
+@pytest.mark.parametrize("today,months,expected", [
+    (date(2026, 3, 31), 1, date(2026, 2, 28)),
+    (date(2028, 2, 29), 12, date(2027, 2, 28)),
+    (date(2026, 1, 15), 3, date(2025, 10, 15)),
+])
+def test_months_back_clamps_the_day_to_the_target_month(today, months, expected):
+    assert _months_back(today, months) == expected
+
+
+def test_period_gain_pct_is_gain_over_the_capital_at_stake():
+    assert period_gain_pct(100, 150, 1650) == pytest.approx(50 / 1600 * 100)
+    assert period_gain_pct(0, 100, 100) is None
+
+
+def test_range_spot_places_today_between_min_and_max():
+    assert range_spot([10, 20], 15) == {"min": 10, "max": 20, "at": 50.0}
+    assert range_spot([10], 15) is None
+    assert range_spot([5, 5], 5)["at"] == 50.0
+
+
+def test_empty_fund_returns_empty_ranges(client):
+    body = client.get("/api/grafica/hero").json()
+    assert all(r["puntos"] == [] and r["cambio_pct"] is None for r in body["rangos"].values())
+
+
+def test_invalid_trm_and_date_are_rejected(client):
+    assert client.get("/api/grafica/hero?trm=abc").status_code == 422
+    assert client.get("/api/grafica/hero?hoy=ayer").status_code == 422
+
+
+def test_trm_spot_only_with_a_real_trm(client):
+    with get_conn() as conn:
+        for fecha, valor in (("2026-06-01", 1000), ("2026-06-10", 1100)):
+            insert_historial(conn, {"fecha": fecha, "valor_total": valor, "precio_cuota": 1, "cuotas_circ": valor, "trm": 4000})
+    without = client.get("/api/grafica/hero?hoy=2026-06-15").json()["rangos"]["todo"]
+    with_trm = client.get("/api/grafica/hero?hoy=2026-06-15&trm=4200").json()["rangos"]["todo"]
+    assert without["spots"]["trm"] is None and without["cambio_trm_pct"] is None
+    assert with_trm["spots"]["trm"]["max"] == 4200
+    assert with_trm["cambio_trm_pct"] == pytest.approx(5.0)

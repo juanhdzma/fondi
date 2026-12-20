@@ -3,7 +3,7 @@ from .helpers import HIST_HEADER, MOV_HEADER, import_sheets
 PART_HEADER = ["fecha", "nombre", "accion"]
 
 
-def test_get_all_orders_each_table_by_date_then_insertion_id(client):
+def test_get_all_orders_each_table_by_date_then_insertion_id_and_keeps_one_valuation_per_day(client):
     r = import_sheets(client, {
         "historial_fondo": [
             HIST_HEADER,
@@ -30,7 +30,7 @@ def test_get_all_orders_each_table_by_date_then_insertion_id(client):
     assert r.status_code == 200
 
     data = client.get("/api/all").json()
-    assert [h["valor_total"] for h in data["historial"]] == [100, 200, 210, 300]
+    assert [h["valor_total"] for h in data["historial"]] == [100, 210, 300]
     assert [m["persona"] for m in data["movimientos"]] == ["Dani", "Beto", "Ana", "Cata"]
     assert [(p["fecha"], p["accion"]) for p in data["participantes_config"]] == [
         ("2026-01-01", "agregar"), ("2026-03-01", "quitar"), ("2026-03-01", "ocultar"), ("2026-06-01", "agregar"),

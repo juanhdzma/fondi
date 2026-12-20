@@ -1,0 +1,107 @@
+import pytest
+
+from app import trm as trm_module
+from app.trm import TrmProvider
+
+
+class Clock:
+    def __init__(self):
+        self.now = 1000.0
+
+    def __call__(self):
+        return self.now
+
+
+@pytest.fixture
+def remote(monkeypatch):
+    calls = []
+    outcomes = []
+
+    def fake():
+        calls.append(1)
+        outcome = outcomes.pop(0)
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
+
+    monkeypatch.setattr(trm_module, "fetch_remote", fake)
+    return calls, outcomes
+
+
+def test_caches_the_rate_for_the_ttl(remote):
+    calls, outcomes = remote
+    outcomes.append(4100.5)
+    clock = Clock()
+    provider = TrmProvider(clock)
+    assert provider.get() == {"trm": 4100.5, "fresca": True}
+    clock.now += 3599
+    assert provider.get() == {"trm": 4100.5, "fresca": True}
+    assert len(calls) == 1
+
+
+def test_refetches_after_the_ttl(remote):
+    calls, outcomes = remote
+    outcomes.extend([4100.0, 4200.0])
+    clock = Clock()
+    provider = TrmProvider(clock)
+    provider.get()
+    clock.now += 3601
+    assert provider.get() == {"trm": 4200.0, "fresca": True}
+    assert len(calls) == 2
+
+
+def test_serves_the_stale_rate_when_the_source_fails(remote):
+    _, outcomes = remote
+    outcomes.extend([4100.0, TimeoutError("lento")])
+    clock = Clock()
+    provider = TrmProvider(clock)
+    provider.get()
+    clock.now += 3601
+    assert provider.get() == {"trm": 4100.0, "fresca": False}
+
+
+def test_without_any_rate_the_endpoint_answers_502(client, remote):
+    _, outcomes = remote
+    outcomes.append(OSError("sin red"))
+    r = client.get("/api/trm")
+    assert r.status_code == 502
+    assert r.json() == {"detail": "No se pudo obtener la TRM"}
+
+
+def test_endpoint_returns_the_rate(client, remote):
+    _, outcomes = remote
+    outcomes.append(4321.0)
+    assert client.get("/api/trm").json() == {"trm": 4321.0, "fresca": True}
+
+
+class Response:
+    def __init__(self, body):
+        self.body = body
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+    def read(self, *args):
+        return self.body
+
+
+@pytest.mark.parametrize("body", [b'[{"valor": "0"}]', b'[{"valor": "abc"}]', b"[]", b'[{"valor": "nan"}]'])
+def test_fetch_remote_rejects_invalid_payloads(monkeypatch, body):
+    monkeypatch.setattr(trm_module.urllib.request, "urlopen", lambda url, timeout: Response(body))
+    with pytest.raises((ValueError, IndexError, KeyError)):
+        trm_module.fetch_remote()
+
+
+def test_fetch_remote_reads_the_value_with_the_configured_timeout(monkeypatch):
+    seen = {}
+
+    def fake_urlopen(url, timeout):
+        seen.update(url=url, timeout=timeout)
+        return Response(b'[{"valor": "4123.45"}]')
+
+    monkeypatch.setattr(trm_module.urllib.request, "urlopen", fake_urlopen)
+    assert trm_module.fetch_remote() == 4123.45
+    assert seen["timeout"] == 4 and "datos.gov.co" in seen["url"]

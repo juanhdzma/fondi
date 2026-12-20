@@ -1,15 +1,14 @@
 import { motion } from 'motion/react';
-import { latest } from '../../domain/computed.js';
 import { S } from '../../state/state.js';
 import { typeFormOptions } from '../../utils/movement-types';
-import { COP, fmt, fmtN, fmtPct, fmtQuota, fmtQuotaUsd, fmtSignedPct } from '../../utils/format.js';
-import { quotaChangePct } from '../../utils/quota-change';
+import { COP, fmt, fmtN, fmtPct, fmtQuota } from '../../utils/format.js';
 import { staggered, reveal } from '../../theme/motion';
 import { Icon } from '../common/Icon';
 import { ParticipantPicker } from '../common/ParticipantPicker';
 import { Segmented } from '../common/Segmented';
 import { DateTimeField } from './DateTimeField';
 import { MoneyInput } from './MoneyInput';
+import { movementHint } from './preview-hints';
 import { StatusText } from './StatusText';
 import type { ConversionMode, Status } from './types';
 import type { MovementFormState } from './useMovementForm';
@@ -75,11 +74,10 @@ function WhoStep({ form }: { form: MovementFormState }) {
 function AmountsStep({ form }: { form: MovementFormState }) {
   const { selectedPerson, type, personShares, withdrawAll, chooseWithdrawMode, totalWithdrawal, usd, setUsd, participantBalance,
     conversionMode, setConversionMode, cop, setCop, exchangeRate, setExchangeRate, deviationHigh, fundAfter, setFundAfter,
-    sharePreview, currentQuota, amountUsd, exchange, todayTrm, deviation } = form;
+    sharePreview, previewError, amountUsd, exchange, todayTrm, deviation } = form;
   const trmHint = type === 'retiro' ? '' : contributionRateHint({ conversionMode, amountUsd, exchange, todayTrm, deviation, deviationHigh });
-  const movementHint = sharePreview
-    ? `Nueva cuota → ${fmtQuotaUsd(sharePreview.precioDespues)} (${fmtSignedPct(quotaChangePct(sharePreview.precioDespues, currentQuota))})`
-    : '';
+  const hint = movementHint(sharePreview, previewError);
+  const lastValue = S.fondo.ultima?.valor_total;
   return (
     <>
       <p className="step-context">{selectedPerson} · {type === 'aporte' ? 'Aporte' : 'Retiro'}</p>
@@ -114,7 +112,7 @@ function AmountsStep({ form }: { form: MovementFormState }) {
       <div className="form-group">
         <label className="form-label" htmlFor="f-valor-mov">Valor del fondo después (USD) <span className="required">*</span></label>
         <MoneyInput id="f-valor-mov" value={fundAfter} onChange={setFundAfter} />
-        <div className="form-hint">{movementHint || (latest() ? `Antes del movimiento: ${fmt(latest()!.valor_total)}` : '')}</div>
+        <div className="form-hint">{hint || (lastValue !== undefined ? `Antes del movimiento: ${fmt(lastValue)}` : '')}</div>
       </div>
     </>
   );
@@ -135,10 +133,10 @@ function ConfirmStep({ form }: { form: MovementFormState }) {
         {type === 'aporte' && <div className="receipt-row"><span>TRM aplicada</span><span>{fmtN(exchange.exchangeRate)}</span></div>}
         <div className="receipt-row"><span>Fondo después</span><span>{fmt(totalAfter)}</span></div>
         <hr />
-        <div className="receipt-row"><span>Precio de cuota</span><span>{fmtQuota(sharePreview.precioAntes)}</span></div>
+        <div className="receipt-row"><span>Precio de cuota</span><span>{fmtQuota(sharePreview.precio_antes)}</span></div>
         <div className="receipt-row"><span>Cuotas</span><b>{sharePreview.cuotas >= 0 ? '+' : '−'}{fmtN(Math.abs(sharePreview.cuotas))}{totalWithdrawal ? ' (todas)' : ''}</b></div>
         {shareChange && <div className="receipt-row"><span>Participación</span><b>{fmtPct(shareChange.antes)}% → {fmtPct(shareChange.despues)}%</b></div>}
-        <div className="receipt-row"><span>Nueva cuota</span><span>{fmtQuota(sharePreview.precioDespues)}</span></div>
+        <div className="receipt-row"><span>Nueva cuota</span><span>{fmtQuota(sharePreview.precio_despues)}</span></div>
       </div>
       {orphanValue > 0 && <div className="form-hint notice" role="status">No queda nadie con cuotas: los {fmt(orphanValue)} del fondo los toma el próximo aporte.</div>}
       <DateTimeField mode={dateMode} setMode={setDateMode} date={date} setDate={setDate} time={time} setTime={setTime} />
@@ -160,7 +158,7 @@ export function MovementForm({ form, status, busy }: { form: MovementFormState; 
         <div className="step-buttons">
           {step > 1 && <button className="btn btn-dim" type="button" onClick={() => backToStep(step - 1)}>Atrás</button>}
           {step < 3
-            ? <button className="btn btn-green btn-block" type="button" disabled={!selectedPerson} onClick={() => goToStep(step + 1)}>Continuar</button>
+            ? <button className="btn btn-green btn-block" type="button" disabled={!selectedPerson} onClick={() => void goToStep(step + 1)}>Continuar</button>
             : <button className="btn btn-green btn-block" type="button" disabled={busy || !selectedPerson} onClick={() => void submit()}>{busy ? 'Guardando...' : 'Guardar movimiento'}</button>}
         </div>
       </div>

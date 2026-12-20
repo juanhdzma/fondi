@@ -28,6 +28,7 @@ volumes:
 ```
 
 - The `proxy` network must already exist, and the proxy must route to container port **8000**.
+- The container needs outbound HTTPS to `www.datos.gov.co` for the exchange rate (`GET /api/trm`, cached for an hour). Without it the app still works: the browser falls back to the last rate it saved, or 4000.
 - `TRUST_PROXY=1` makes the login rate limit count real clients from the last address in `X-Forwarded-For`, the one the proxy appends. Without it, every request carries the proxy's IP and one wrong password locks out everyone. Never set it when the port is exposed directly: the header is then client-supplied and anyone can skip the limit.
 - `name: fondi_db` pins the volume name. Without it Compose prefixes the stack name (`fondi_fondi-db`), so renaming the stack creates a new, empty volume: the app comes up healthy showing a fund of zero while the history sits in the old volume. The plain `docker run -v fondi-db:/data` from the README uses a different volume than this stack; pick one.
 

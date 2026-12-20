@@ -21,7 +21,8 @@ def test_security_headers_carry_the_exact_policy(client):
     r = client.get("/api/health")
     csp = r.headers["content-security-policy"]
     assert "default-src 'self'" in csp
-    assert "connect-src 'self' https://www.datos.gov.co" in csp
+    assert "connect-src 'self';" in csp
+    assert "datos.gov.co" not in csp
     assert "style-src 'self' 'unsafe-inline'" in csp
     assert "script-src 'self'" in csp
     assert "frame-ancestors 'none'" in csp

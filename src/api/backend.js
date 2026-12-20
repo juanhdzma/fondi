@@ -1,5 +1,5 @@
 import { API_BASE_URL, MOCK_MODE, MOCK_HISTORIAL, MOCK_MOVIMIENTOS } from '../state/config.js';
-import { DEFAULT_META, EMPTY_RESUMEN, S } from '../state/state.js';
+import { DEFAULT_META, EMPTY_FONDO, EMPTY_RESUMEN, S } from '../state/state.js';
 import { shiftToCurrentWeek, todayLocal } from '../utils/dates.js';
 
 const STATUS_MESSAGES = {
@@ -55,10 +55,9 @@ export async function postImportXlsx(file, adminKey) {
   return parseResponse(r);
 }
 
-// datos.gov.co es un tercero fuera de nuestro control: sin timeout, un día que responda lento
-// el fetch se queda colgado el default del browser (decenas de segundos) — y como el
-// dashboard espera por él, la página entera se queda en skeleton por una TRM que tiene fallback.
-const TRM_TIMEOUT_MS = 4000;
+// El backend consulta datos.gov.co con su propio timeout y caché; si no responde en este margen
+// (más que los 4 s del backend) la página no se queda en skeleton por una TRM que tiene fallback.
+const TRM_TIMEOUT_MS = 6000;
 const FALLBACK_TRM = 4000;
 const TRM_CACHE_KEY = 'fondi:last-trm';
 
@@ -71,20 +70,16 @@ function ultimaTrm() {
   }
 }
 
-// `real` distingue una TRM verdadera (datos.gov.co o su caché) del valor de emergencia, que nunca
-// se guarda ni se manda al backend.
+// `real` distingue una TRM verdadera (del backend o la caché local) del valor de emergencia, que
+// nunca se guarda ni se manda al backend. `cached` es true si la tasa no es la del día.
 export async function fetchTRM() {
   try {
-    const r = await fetch('https://www.datos.gov.co/resource/32sa-8pi3.json?$limit=1&$order=vigenciadesde+DESC',
-      { signal: AbortSignal.timeout(TRM_TIMEOUT_MS) });
-    if (!r.ok) throw new Error(`TRM ${r.status}`);
-    const d = await r.json();
-    const trm = parseFloat(d[0]?.valor);
+    const { trm, fresca } = await fetch(`${API_BASE_URL}/api/trm`, { signal: AbortSignal.timeout(TRM_TIMEOUT_MS) }).then(parseResponse);
     if (!Number.isFinite(trm) || trm <= 0) throw new Error('TRM inválida');
     S.trm = trm;
     S.trmReal = true;
     try { localStorage.setItem(TRM_CACHE_KEY, String(trm)); } catch {}
-    return { cached: false, real: true };
+    return { cached: !fresca, real: true };
   } catch {
     const cached = ultimaTrm();
     S.trm = cached || FALLBACK_TRM;
@@ -104,6 +99,22 @@ const trmParam = () => (S.trmReal && S.trm ? { trm: S.trm } : {});
 
 const resumenUrl = () => `${API_BASE_URL}/api/resumen${queryString(trmParam())}`;
 
+const heroUrl = () => `${API_BASE_URL}/api/grafica/hero${queryString({ ...trmParam(), hoy: todayLocal() })}`;
+
+function postPreview(path, body, signal) {
+  return fetch(`${API_BASE_URL}${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    signal,
+  }).then(parseResponse);
+}
+
+export const fetchMovementPreview = (body, signal) => postPreview('/api/movimiento/preview', body, signal);
+
+export const fetchFundPreview = ({ valor_total }, signal) =>
+  fetch(`${API_BASE_URL}/api/fondo/preview${queryString({ valor_total })}`, { signal }).then(parseResponse);
+
 export function fetchMovementsView({ person, type, query, period }, signal) {
   const params = { persona: person, tipo: type === 'all' ? '' : type, q: query.trim(), periodo: period === 'todo' ? '' : period, hoy: todayLocal() };
   return fetch(`${API_BASE_URL}/api/movimientos/vista${queryString(params)}`, { signal }).then(parseResponse);
@@ -120,39 +131,30 @@ export async function fetchAll({ trm = true } = {}) {
   const trmListo = trm ? fetchTRM() : Promise.resolve(null);
   let error = null;
   try {
-    let historial, movimientos, participantes = [], meta = DEFAULT_META, avisos = [], resumen = EMPTY_RESUMEN;
+    let fondo = EMPTY_FONDO, participantes = [], meta = DEFAULT_META, avisos = [], resumen = EMPTY_RESUMEN, hero = {};
     if (MOCK_MODE) {
       const last = MOCK_HISTORIAL.at(-1).fecha;
-      historial = shiftToCurrentWeek(MOCK_HISTORIAL, last);
-      movimientos = shiftToCurrentWeek(MOCK_MOVIMIENTOS, last);
+      const historial = shiftToCurrentWeek(MOCK_HISTORIAL, last);
+      const movimientos = shiftToCurrentWeek(MOCK_MOVIMIENTOS, last);
+      fondo = { ultima: historial.at(-1), cuotas_circ: movimientos.reduce((total, m) => total + m.cuotas, 0), precio_cuota: historial.at(-1).precio_cuota };
     } else {
       const loadAll = () => fetch(`${API_BASE_URL}/api/all`).then(parseResponse);
-      const loadResumen = () => trmListo.then(() => fetch(resumenUrl())).then(parseResponse);
+      const afterTrm = url => trmListo.then(() => fetch(url())).then(parseResponse);
       const loadParticipantes = () => fetch(`${API_BASE_URL}/api/participantes`).then(parseResponse);
-      let data;
-      [data, resumen, participantes] = await Promise.all([loadAll(), loadResumen(), loadParticipantes()]);
-      historial = data.historial;
-      movimientos = data.movimientos;
+      let data, heroData;
+      [data, resumen, participantes, heroData] = await Promise.all([loadAll(), afterTrm(resumenUrl), loadParticipantes(), afterTrm(heroUrl)]);
+      fondo = data.fondo ?? EMPTY_FONDO;
       meta = data.meta ?? DEFAULT_META;
       avisos = data.avisos ?? [];
+      hero = heroData.rangos;
     }
 
-    // El backend es un log append-only: el admin puede backdatear una valuación
-    // (fecha anterior a la última fila), así que no queda garantizado el orden cronológico.
-    const historialOrdenado = [...historial].sort((a, b) => a.fecha.localeCompare(b.fecha));
-
-    // Un registro por día: si hay varias valuaciones el mismo día, se queda la más reciente
-    // (evita que el eje x del chart repita el mismo día con zigzag entre horas).
-    const porDia = new Map();
-    for (const h of historialOrdenado) porDia.set(h.fecha.slice(0, 10), h);
-    S.historial = [...porDia.values()];
-
-    S.movimientos = movimientos;
+    S.fondo = fondo;
     S.participantes = participantes;
     S.meta = { ...DEFAULT_META, ...meta };
     S.avisos = avisos;
     S.resumen = resumen;
-
+    S.hero = hero;
   } catch (err) {
     error = err instanceof Error ? err.message : String(err);
   }

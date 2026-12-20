@@ -136,6 +136,13 @@ def last_trm(conn):
     return row["trm"] if row else None
 
 
+def last_snapshot(conn):
+    row = conn.execute(
+        "SELECT fecha, valor_total, precio_cuota, cuotas_circ, trm FROM historial_fondo ORDER BY fecha DESC, id DESC LIMIT 1"
+    ).fetchone()
+    return dict(row) if row else None
+
+
 def has_historial(conn):
     return conn.execute("SELECT 1 FROM historial_fondo LIMIT 1").fetchone() is not None
 
