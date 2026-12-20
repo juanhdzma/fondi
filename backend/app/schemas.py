@@ -64,3 +64,45 @@ class Participante(BaseModel):
     fecha: Fecha
     nombre: Name
     accion: Literal[*ENUM_COLUMNS["accion"]]
+
+
+class ResumenParticipante(BaseModel):
+    nombre: str
+    cuotas: float
+    participacion_pct: float
+    valor_actual: float
+    valor_cop: float
+    ganancia_pct: float
+    ganancia_cop_pct: float
+    ganancia_monto: float
+    serie_ganancia: list[float]
+    activo: bool
+
+
+class ResumenSeries(BaseModel):
+    aportado: list[float]
+    ganancia: list[float]
+    ganancia_cop: list[float]
+    precio_cuota: list[float]
+
+
+class ResumenPasos(BaseModel):
+    hay_participantes: bool
+    hay_movimientos: bool
+
+
+class Resumen(BaseModel):
+    trm: float
+    tiene_valuacion: bool
+    valor_total: float
+    valor_cop: float
+    precio_cuota: float
+    aportado: float
+    ganancia: float
+    ganancia_pct: float
+    ganancia_cop: float
+    ganancia_cop_pct: float
+    series: ResumenSeries
+    participantes: list[ResumenParticipante]
+    oculto_pct: float
+    pasos: ResumenPasos

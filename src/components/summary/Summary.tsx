@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
-import { S } from '../../state/state.js';
-import { shareTolerance } from '../../domain/cuotas.js';
-import { calcParticipante, cuotasCirc, gananciaCop, historialGananciaFondo, historialParticipante, latest, netContribution, participantesActivos, participantesTodos, participantesVisiblesActivos, rendimientoPct } from '../../domain/computed.js';
+import { S, type ResumenParticipant } from '../../state/state.js';
 import { staggered, reveal } from '../../theme/motion';
 import { compact, COP, fmt0, fmtN, fmtN0, fmtQuotaUsd, fmtSigned, fmtSignedPct } from '../../utils/format.js';
 import { fmtDateShort } from '../../utils/dates.js';
@@ -21,10 +19,6 @@ import { Segmented } from '../common/Segmented';
 import { Sparkline } from '../charts/Sparkline';
 import { SetupSteps } from '../common/States';
 import { SummarySkeleton } from './SummarySkeleton';
-
-type Participant = ReturnType<typeof calcParticipante>;
-
-const HIDDEN_SHARE_MIN_PERCENT = 0.5;
 
 const RANGE_PHRASES: Record<string, string> = {
   '1W': 'En la última semana',
@@ -49,7 +43,8 @@ export function Summary({ loading, trmCached, onGoAdmin }: { loading: boolean; t
   const [range, setRange] = useState('1M');
   const [hover, setHover] = useState<HeroPoint | null>(null);
   const [highlightedParticipant, setHighlightedParticipant] = useState('');
-  const current = latest();
+  const resumen = S.resumen;
+  const hasValuation = resumen.tiene_valuacion;
 
   const seriesByRange = useMemo(
     () => Object.fromEntries(RANGES.map(([value]) => [value, heroSeries(value)])) as Record<string, HeroPoint[]>,
@@ -60,7 +55,6 @@ export function Summary({ loading, trmCached, onGoAdmin }: { loading: boolean; t
     () => Object.fromEntries(Object.entries(seriesByRange).map(([value, series]) => [value, heroChange(series[0], series.at(-1))])),
     [seriesByRange],
   );
-  const history = useMemo(() => historialGananciaFondo(), [S.historial, S.movimientos]);
 
   const base = points[0];
   const shownPoint = hover ?? points.at(-1);
@@ -68,26 +62,15 @@ export function Summary({ loading, trmCached, onGoAdmin }: { loading: boolean; t
   const periodPct = heroChange(base, shownPoint);
   const gainTone = tone(periodGain);
 
-  const totalShares = cuotasCirc();
-  const participants = participantesTodos()
-    .map(name => calcParticipante(name))
-    .filter(participant => participant.cuotas > shareTolerance())
-    .sort((a, b) => b.cuotas - a.cuotas);
-  const activeNames = new Set(participantesVisiblesActivos());
-  const share = (participant: Participant) => totalShares > 0 ? Math.max(0, participant.cuotas) / totalShares * 100 : 0;
-  const visiblePercentage = participants.reduce((total, participant) => total + share(participant), 0);
-  const hiddenPercentage = Math.max(0, 100 - visiblePercentage);
-
-  const contributed = netContribution(S.movimientos);
-  const gain = current ? current.valor_total - contributed : 0;
-  const { ganancia_pct: gainPercentage, ganancia_cop_pct: gainCopPercentage } = rendimientoPct(S.movimientos);
-  const gainCop = current ? gananciaCop(S.movimientos, current.valor_total) : 0;
+  const participants = resumen.participantes;
+  const share = (participant: ResumenParticipant) => participant.participacion_pct;
+  const hiddenPercentage = resumen.oculto_pct;
 
   const colors = useMemo(() => ({ pos: cssVar('--pos'), neg: cssVar('--neg'), muted: cssVar('--muted') }), [theme]);
 
   const slices = [
     ...participants.map(participant => ({ key: participant.nombre, weight: share(participant) })),
-    ...(hiddenPercentage > HIDDEN_SHARE_MIN_PERCENT ? [{ key: '', weight: hiddenPercentage }] : []),
+    ...(hiddenPercentage > 0 ? [{ key: '', weight: hiddenPercentage }] : []),
   ];
 
   useEffect(() => {
@@ -121,10 +104,9 @@ export function Summary({ loading, trmCached, onGoAdmin }: { loading: boolean; t
 
   const rangeEnd = points.at(-1);
   const trmSource = { cached: trmCached, real: S.trmReal };
-  const pesos = (current?.valor_total ?? 0) * (S.trm || 1);
   const values = [
-    { label: 'Valor en dólares', value: current ? <CountUp value={current.valor_total} format={fmt0} /> : '—', change: heroChange(base, rangeEnd), neutral: false, spot: rangeSpot(points.map(point => point.valor), current?.valor_total ?? 0), format: fmt0 },
-    { label: 'Valor en pesos', value: current ? <CountUp value={pesos} format={COP} /> : '—', change: heroChange(base, rangeEnd, 'cop'), neutral: false, spot: rangeSpot(points.map(point => point.valor * point.trm), pesos), format: (value: number) => `$ ${compact(value)}` },
+    { label: 'Valor en dólares', value: hasValuation ? <CountUp value={resumen.valor_total} format={fmt0} /> : '—', change: heroChange(base, rangeEnd), neutral: false, spot: rangeSpot(points.map(point => point.valor), resumen.valor_total), format: fmt0 },
+    { label: 'Valor en pesos', value: hasValuation ? <CountUp value={resumen.valor_cop} format={COP} /> : '—', change: heroChange(base, rangeEnd, 'cop'), neutral: false, spot: rangeSpot(points.map(point => point.valor * point.trm), resumen.valor_cop), format: (value: number) => `$ ${compact(value)}` },
     {
       label: trmTileLabel(trmSource),
       value: S.trm ? `$ ${fmtN(S.trm)}` : '—',
@@ -137,23 +119,24 @@ export function Summary({ loading, trmCached, onGoAdmin }: { loading: boolean; t
     },
   ];
 
+  const { series } = resumen;
   const totals = [
-    { label: 'Aportado', value: current ? fmt0(contributed) : '—', tone: '', pct: null, series: history.map(row => row.aportado), color: colors.muted },
-    { label: 'Ganancia USD', value: current ? fmtSigned(gain, fmt0) : '—', tone: tone(gain), pct: gainPercentage, series: history.map(row => row.ganancia), color: gain >= 0 ? colors.pos : colors.neg },
-    { label: 'Ganancia COP', value: current ? fmtSigned(gainCop, COP) : '—', tone: tone(gainCop), pct: gainCopPercentage, series: history.map(row => row.ganancia_cop), color: gainCop >= 0 ? colors.pos : colors.neg },
-    { label: 'Valor de la cuota', value: current ? fmtQuotaUsd(current.precio_cuota) : '—', tone: '', pct: null, series: history.map(row => row.precio_cuota), color: colors.muted },
+    { label: 'Aportado', value: hasValuation ? fmt0(resumen.aportado) : '—', tone: '', pct: null, series: series.aportado, color: colors.muted },
+    { label: 'Ganancia USD', value: hasValuation ? fmtSigned(resumen.ganancia, fmt0) : '—', tone: tone(resumen.ganancia), pct: resumen.ganancia_pct, series: series.ganancia, color: resumen.ganancia >= 0 ? colors.pos : colors.neg },
+    { label: 'Ganancia COP', value: hasValuation ? fmtSigned(resumen.ganancia_cop, COP) : '—', tone: tone(resumen.ganancia_cop), pct: resumen.ganancia_cop_pct, series: series.ganancia_cop, color: resumen.ganancia_cop >= 0 ? colors.pos : colors.neg },
+    { label: 'Valor de la cuota', value: hasValuation ? fmtQuotaUsd(resumen.precio_cuota) : '—', tone: '', pct: null, series: series.precio_cuota, color: colors.muted },
   ];
 
   if (loading) return <><PageHeading title="Resumen" /><SummarySkeleton /></>;
 
-  if (!current) {
+  if (!hasValuation) {
     return (
       <>
         <PageHeading title="Resumen" />
         <SetupSteps
           steps={[
-            { label: 'Agregar participantes', done: participantesActivos().length > 0 },
-            { label: 'Registrar los primeros aportes', done: S.movimientos.length > 0 },
+            { label: 'Agregar participantes', done: resumen.pasos.hay_participantes },
+            { label: 'Registrar los primeros aportes', done: resumen.pasos.hay_movimientos },
             { label: 'Registrar el valor del fondo', done: false },
           ]}
           onAction={onGoAdmin}
@@ -221,7 +204,7 @@ export function Summary({ loading, trmCached, onGoAdmin }: { loading: boolean; t
             {totals.map((total, index) => (
               <motion.div key={total.label} className="total-tile" {...reveal(staggered(index + 1))}>
                 <span className="total-label">{total.label}</span>
-                <b className={`total-value ${total.tone}`}>{total.value}{total.pct !== null && current && <small> ({fmtSignedPct(total.pct)})</small>}</b>
+                <b className={`total-value ${total.tone}`}>{total.value}{total.pct !== null && hasValuation && <small> ({fmtSignedPct(total.pct)})</small>}</b>
                 <Sparkline values={total.series} color={total.color} />
               </motion.div>
             ))}
@@ -261,15 +244,15 @@ export function Summary({ loading, trmCached, onGoAdmin }: { loading: boolean; t
                     {...participantInteraction(participant.nombre)}
                   >
                     <span className="p-share" style={participantColorStyle(participant.nombre)}>{share(participant).toFixed(0)}%</span>
-                    <span className="p-name">{participant.nombre}{!activeNames.has(participant.nombre) && <span className="p-hist">histórico</span>}</span>
-                    <span className="p-spark"><Sparkline values={historialParticipante(participant.nombre).map(row => row.valor - row.invertido)} color={participant.ganancia_monto >= 0 ? colors.pos : colors.neg} /></span>
+                    <span className="p-name">{participant.nombre}{!participant.activo && <span className="p-hist">histórico</span>}</span>
+                    <span className="p-spark"><Sparkline values={participant.serie_ganancia} color={participant.ganancia_monto >= 0 ? colors.pos : colors.neg} /></span>
                     <span className="p-monto">{fmt0(participant.valor_actual)}</span>
                     <Delta value={participant.ganancia_pct} lead />
                     <span className="p-cop">{COP(participant.valor_cop)}</span>
                     <Delta value={participant.ganancia_cop_pct} />
                   </motion.button>
                 ))}
-                {hiddenPercentage > HIDDEN_SHARE_MIN_PERCENT && (
+                {hiddenPercentage > 0 && (
                   <div className="p-row p-row-hidden"><span className="p-share">{hiddenPercentage.toFixed(0)}%</span><span className="p-name">Oculto</span></div>
                 )}
               </div>

@@ -1,7 +1,7 @@
 import asyncio
 import logging
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from fastapi.responses import StreamingResponse
 
 from .auth import AdminGuard
@@ -15,7 +15,8 @@ from .domain import (
     ACCIONES, TIPOS, TOLERANCIA_CUOTAS, DomainError, build_avisos, calcular_movimiento, calcular_valuacion,
     cop_del_movimiento, validate_saldo,
 )
-from .schemas import Fondo, Movimiento, Participante
+from .schemas import Fondo, Movimiento, Participante, Resumen
+from .summary import TRM_MAX, build_resumen
 from .xlsx import build_workbook, parse_workbook
 
 log = logging.getLogger("fondi")
@@ -68,6 +69,11 @@ def build_router(guard: AdminGuard) -> APIRouter:
             "meta": _build_meta(),
             "avisos": build_avisos(data["movimientos"], data["historial_fondo"]),
         }
+
+    @router.get("/resumen", response_model=Resumen)
+    def get_resumen(trm: float | None = Query(default=None, allow_inf_nan=False, le=TRM_MAX)):
+        data = fetch_all()
+        return build_resumen(data["historial_fondo"], data["movimientos"], data["participantes_config"], trm)
 
     @router.post("/movimiento", status_code=201, dependencies=admin)
     def post_movimiento(m: Movimiento):

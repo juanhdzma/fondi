@@ -25,7 +25,7 @@ npm run dev     # http://localhost:8080
 
 With no `dist/` build next to it, the backend serves only the API.
 
-To work on the UI without a backend, set `MOCK_MODE = true` in `src/state/config.js`. It reads `MOCK_HISTORIAL`, `MOCK_MOVIMIENTOS` and `MOCK_PARTICIPANTES_LOG` instead of calling `/api/all`. Writes still go to the backend. Set it back to `false` before committing.
+To work on the UI without a backend, set `MOCK_MODE = true` in `src/state/config.js`. It reads `MOCK_HISTORIAL`, `MOCK_MOVIMIENTOS` and `MOCK_PARTICIPANTES_LOG` instead of calling `/api/all`. `/api/resumen` is not mocked, so the Resumen figures stay empty. Writes still go to the backend. Set it back to `false` before committing.
 
 ## Tests
 
@@ -37,7 +37,7 @@ cd backend && python -m pytest   # pytest
 ```
 
 - **vitest** covers logic and small components: share math (`src/domain/`), derived participant figures (`src/domain/computed.js`), the API adapter, money inputs, formatting, dates, movement filters, chart transforms and the shared `common/` components.
-- **pytest** is split by feature in `backend/tests/` (auth, import and export, import limits and rules, backups, dates, domain rules, errors, messages, movements, valuations, participants, ordering, the API contract, request limits). `fixtures/cuotas-cases.json` is a shared set of share-math cases: `test_cuotas_parity.py` runs it against `app/domain.py` and `src/domain/cuotas.parity.test.js` against `cuotas.js`, so the two implementations can't drift apart. A second, deliberate coupling: `src/components/admin/movement-payload.test.ts` imports `backend/tests/test_domain.py` as raw text and checks that the frontend's insufficient-shares message is the sentence the backend asserts, so rewording one side without the other fails a test.
+- **pytest** is split by feature in `backend/tests/` (auth, import and export, import limits and rules, backups, dates, domain rules, errors, messages, movements, valuations, participants, ordering, the API contract, request limits). `fixtures/resumen-cases.json` holds Resumen scenarios whose expected figures came from the old frontend formulas: `test_resumen.py` checks `app/summary.py` and the endpoint against it, and `src/domain/resumen.parity.test.js` checks `computed.js` against it. `fixtures/cuotas-cases.json` is a shared set of share-math cases: `test_cuotas_parity.py` runs it against `app/domain.py` and `src/domain/cuotas.parity.test.js` against `cuotas.js`, so the two implementations can't drift apart. A second, deliberate coupling: `src/components/admin/movement-payload.test.ts` imports `backend/tests/test_domain.py` as raw text and checks that the frontend's insufficient-shares message is the sentence the backend asserts, so rewording one side without the other fails a test.
 - **playwright** (`e2e/`) runs against the real stack: it builds `dist/`, starts the backend on a temp database and covers recording a first contribution in Admin (visible in Resumen and Movimientos), a wrong admin key, and a withdrawal above the person's balance. It uses `backend/.venv` when present, otherwise `python` on the PATH.
 
 CI runs on pushes to `main` and pull requests that touch app files (not docs-only changes): pytest, `pip-audit`, `npm audit`, vitest, typecheck and the e2e, then a smoke test of the built image. Only `main` publishes. The jobs are described in [DEPLOYMENT.md](DEPLOYMENT.md#ci).

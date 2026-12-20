@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_META, S } from '../state/state.js';
+import { DEFAULT_META, EMPTY_RESUMEN, S } from '../state/state.js';
 import { exportUrl, fetchAll, fetchTRM, parseResponse, postFondo, postImportXlsx, postMovimiento, postParticipante, verifyAdmin } from './backend.js';
 
 const TRM_URL = 'datos.gov.co';
@@ -29,6 +29,7 @@ beforeEach(() => {
   S.trmReal = false;
   S.meta = { ...DEFAULT_META };
   S.avisos = [];
+  S.resumen = EMPTY_RESUMEN;
 });
 
 afterEach(() => vi.unstubAllGlobals());
@@ -118,6 +119,50 @@ describe('fetchAll', () => {
     await fetchAll({ trm: false });
     expect(S.meta).toEqual(DEFAULT_META);
     expect(S.avisos).toEqual([]);
+  });
+});
+
+describe('fetchAll y el resumen', () => {
+  const resumen = { ...EMPTY_RESUMEN, tiene_valuacion: true, valor_total: 1234 };
+  const serve = () => stubNetwork(url => {
+    if (url.includes(TRM_URL)) return json([{ valor: '4100' }]);
+    if (url.includes('/api/resumen')) return json(resumen);
+    return json({ historial: [], movimientos: [], participantes_config: [] });
+  });
+  const resumenCall = () => calls.find(url => url.includes('/api/resumen'));
+
+  it('guarda el resumen que calcula el backend', async () => {
+    serve();
+    await fetchAll({ trm: false });
+    expect(S.resumen).toEqual(resumen);
+  });
+
+  it('manda la TRM real que acaba de traer', async () => {
+    serve();
+    await fetchAll();
+    expect(resumenCall()).toMatch(/\/api\/resumen\?trm=4100$/);
+  });
+
+  it('no manda la TRM de emergencia: el backend usa la de la última valuación', async () => {
+    stubNetwork(url => {
+      if (url.includes(TRM_URL)) return json({}, 500);
+      return json(url.includes('/api/resumen') ? resumen : { historial: [], movimientos: [], participantes_config: [] });
+    });
+    await fetchAll();
+    expect(resumenCall()).toMatch(/\/api\/resumen$/);
+  });
+
+  it('tras guardar reutiliza la TRM real que ya tiene, sin volver a pedirla', async () => {
+    serve();
+    S.trm = 3950;
+    S.trmReal = true;
+    await fetchAll({ trm: false });
+    expect(resumenCall()).toMatch(/\?trm=3950$/);
+  });
+
+  it('un error de /api/resumen se devuelve sin lanzar', async () => {
+    stubNetwork(url => (url.includes('/api/resumen') ? json({ detail: 'Resumen: TRM inválida' }, 422) : json({ historial: [], movimientos: [], participantes_config: [] })));
+    expect((await fetchAll({ trm: false })).error).toBe('Resumen: TRM inválida');
   });
 });
 

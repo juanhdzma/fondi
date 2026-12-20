@@ -1,0 +1,1086 @@
+[
+ {
+  "name": "empty fund",
+  "historial": [],
+  "movimientos": [],
+  "participantes": [],
+  "trm": null,
+  "expected": {
+   "trm": 1,
+   "tiene_valuacion": false,
+   "valor_total": 0,
+   "valor_cop": 0,
+   "precio_cuota": 1,
+   "aportado": 0,
+   "ganancia": 0,
+   "ganancia_pct": 0,
+   "ganancia_cop": 0,
+   "ganancia_cop_pct": 0,
+   "series": {
+    "aportado": [],
+    "ganancia": [],
+    "ganancia_cop": [],
+    "precio_cuota": []
+   },
+   "participantes": [],
+   "oculto_pct": 100,
+   "pasos": {
+    "hay_participantes": false,
+    "hay_movimientos": false
+   }
+  }
+ },
+ {
+  "name": "valuation without movements",
+  "trm": null,
+  "movimientos": [],
+  "participantes": [],
+  "historial": [
+   {
+    "fecha": "2026-01-01",
+    "valor_total": 1000,
+    "precio_cuota": 1,
+    "cuotas_circ": 1000,
+    "trm": 4000
+   }
+  ],
+  "expected": {
+   "trm": 4000,
+   "tiene_valuacion": true,
+   "valor_total": 1000,
+   "valor_cop": 4000000,
+   "precio_cuota": 1,
+   "aportado": 0,
+   "ganancia": 1000,
+   "ganancia_pct": 0,
+   "ganancia_cop": 4000000,
+   "ganancia_cop_pct": 0,
+   "series": {
+    "aportado": [
+     0
+    ],
+    "ganancia": [
+     1000
+    ],
+    "ganancia_cop": [
+     4000000
+    ],
+    "precio_cuota": [
+     1
+    ]
+   },
+   "participantes": [],
+   "oculto_pct": 100,
+   "pasos": {
+    "hay_participantes": false,
+    "hay_movimientos": false
+   }
+  }
+ },
+ {
+  "name": "participants only, no valuation",
+  "trm": 4100,
+  "historial": [],
+  "movimientos": [],
+  "participantes": [
+   {
+    "fecha": "2026-01-01",
+    "nombre": "Ana",
+    "accion": "agregar"
+   },
+   {
+    "fecha": "2026-01-02",
+    "nombre": "Beto",
+    "accion": "agregar"
+   }
+  ],
+  "expected": {
+   "trm": 4100,
+   "tiene_valuacion": false,
+   "valor_total": 0,
+   "valor_cop": 0,
+   "precio_cuota": 1,
+   "aportado": 0,
+   "ganancia": 0,
+   "ganancia_pct": 0,
+   "ganancia_cop": 0,
+   "ganancia_cop_pct": 0,
+   "series": {
+    "aportado": [],
+    "ganancia": [],
+    "ganancia_cop": [],
+    "precio_cuota": []
+   },
+   "participantes": [],
+   "oculto_pct": 100,
+   "pasos": {
+    "hay_participantes": true,
+    "hay_movimientos": false
+   }
+  }
+ },
+ {
+  "name": "typical fund with partial withdrawal and param trm",
+  "trm": 4200,
+  "participantes": [
+   {
+    "fecha": "2026-01-01",
+    "nombre": "Ana",
+    "accion": "agregar"
+   },
+   {
+    "fecha": "2026-01-01",
+    "nombre": "Beto",
+    "accion": "agregar"
+   },
+   {
+    "fecha": "2026-01-02",
+    "nombre": "Cata",
+    "accion": "agregar"
+   }
+  ],
+  "historial": [
+   {
+    "fecha": "2026-01-01T10:00",
+    "valor_total": 1000,
+    "precio_cuota": 1,
+    "cuotas_circ": 1000,
+    "trm": 4000
+   },
+   {
+    "fecha": "2026-01-15T09:30",
+    "valor_total": 2200,
+    "precio_cuota": 1.1,
+    "cuotas_circ": 2000,
+    "trm": 4100
+   },
+   {
+    "fecha": "2026-02-01T09:00",
+    "valor_total": 2420,
+    "precio_cuota": 1.21,
+    "cuotas_circ": 2000,
+    "trm": 4300
+   },
+   {
+    "fecha": "2026-02-20T09:00",
+    "valor_total": 1900,
+    "precio_cuota": 1.2667,
+    "cuotas_circ": 1500,
+    "trm": 4250
+   }
+  ],
+  "movimientos": [
+   {
+    "fecha": "2026-01-01T10:00",
+    "persona": "Ana",
+    "tipo": "aporte",
+    "monto": 600,
+    "precio_cuota_dia": 1,
+    "cuotas": 600,
+    "monto_cop": 2400000,
+    "trm_dia": 4000
+   },
+   {
+    "fecha": "2026-01-01T10:00",
+    "persona": "Beto",
+    "tipo": "aporte",
+    "monto": 400,
+    "precio_cuota_dia": 1,
+    "cuotas": 400,
+    "monto_cop": 1600000,
+    "trm_dia": 4000
+   },
+   {
+    "fecha": "2026-01-15T09:30",
+    "persona": "Cata",
+    "tipo": "aporte",
+    "monto": 1100,
+    "precio_cuota_dia": 1.1,
+    "cuotas": 1000,
+    "monto_cop": 4510000,
+    "trm_dia": 4100
+   },
+   {
+    "fecha": "2026-02-20T09:00",
+    "persona": "Beto",
+    "tipo": "retiro",
+    "monto": 600,
+    "precio_cuota_dia": 1.2,
+    "cuotas": -500,
+    "monto_cop": 2550000,
+    "trm_dia": 4250
+   }
+  ],
+  "expected": {
+   "trm": 4200,
+   "tiene_valuacion": true,
+   "valor_total": 1900,
+   "valor_cop": 7980000,
+   "precio_cuota": 1.2667,
+   "aportado": 1500,
+   "ganancia": 400,
+   "ganancia_pct": 20.63809523809523,
+   "ganancia_cop": 2020000,
+   "ganancia_cop_pct": 25.032667450058742,
+   "series": {
+    "aportado": [
+     1000,
+     2100,
+     2100,
+     1500
+    ],
+    "ganancia": [
+     0,
+     100,
+     320,
+     400
+    ],
+    "ganancia_cop": [
+     0,
+     510000,
+     1896000,
+     2115000
+    ],
+    "precio_cuota": [
+     1,
+     1.1,
+     1.21,
+     1.2667
+    ]
+   },
+   "participantes": [
+    {
+     "nombre": "Cata",
+     "cuotas": 1000,
+     "participacion_pct": 66.66666666666666,
+     "valor_actual": 1266.7,
+     "valor_cop": 5320140,
+     "ganancia_pct": 15.15454545454544,
+     "ganancia_cop_pct": 17.963192904656307,
+     "ganancia_monto": 166.70000000000005,
+     "serie_ganancia": [
+      0,
+      0,
+      110,
+      166.70000000000005
+     ],
+     "activo": true
+    },
+    {
+     "nombre": "Ana",
+     "cuotas": 600,
+     "participacion_pct": 40,
+     "valor_actual": 760.02,
+     "valor_cop": 3192084,
+     "ganancia_pct": 26.669999999999995,
+     "ganancia_cop_pct": 33.00349999999999,
+     "ganancia_monto": 160.01999999999998,
+     "serie_ganancia": [
+      0,
+      60,
+      126,
+      160.01999999999998
+     ],
+     "activo": true
+    }
+   ],
+   "oculto_pct": 0,
+   "pasos": {
+    "hay_participantes": true,
+    "hay_movimientos": true
+   }
+  }
+ },
+ {
+  "name": "unordered rows, same-day duplicates and mixed date formats",
+  "trm": null,
+  "participantes": [
+   {
+    "fecha": "2026-03-02",
+    "nombre": "Ana",
+    "accion": "quitar"
+   },
+   {
+    "fecha": "2026-01-01",
+    "nombre": "Ana",
+    "accion": "agregar"
+   },
+   {
+    "fecha": "2026-01-01",
+    "nombre": "Beto",
+    "accion": "agregar"
+   }
+  ],
+  "historial": [
+   {
+    "fecha": "2026-02-10",
+    "valor_total": 1500,
+    "precio_cuota": 1.25,
+    "cuotas_circ": 1200,
+    "trm": 4000
+   },
+   {
+    "fecha": "2026-01-05T08:00",
+    "valor_total": 1000,
+    "precio_cuota": 1,
+    "cuotas_circ": 1000,
+    "trm": 3900
+   },
+   {
+    "fecha": "2026-02-10T15:00",
+    "valor_total": 1560,
+    "precio_cuota": 1.3,
+    "cuotas_circ": 1200,
+    "trm": 4010
+   },
+   {
+    "fecha": "2026-01-20",
+    "valor_total": 1100,
+    "precio_cuota": 1.1,
+    "cuotas_circ": 1000,
+    "trm": 0
+   }
+  ],
+  "movimientos": [
+   {
+    "fecha": "2026-01-20",
+    "persona": "Beto",
+    "tipo": "aporte",
+    "monto": 200,
+    "precio_cuota_dia": 1.1,
+    "cuotas": 181.8181818,
+    "monto_cop": 0.0001,
+    "trm_dia": 3950
+   },
+   {
+    "fecha": "2026-01-05T08:00",
+    "persona": "Ana",
+    "tipo": "aporte",
+    "monto": 1000,
+    "precio_cuota_dia": 1,
+    "cuotas": 1000,
+    "monto_cop": 3900000,
+    "trm_dia": 3900
+   },
+   {
+    "fecha": "2026-01-20",
+    "persona": "Ana",
+    "tipo": "retiro",
+    "monto": 110,
+    "precio_cuota_dia": 1.1,
+    "cuotas": -100,
+    "monto_cop": 0,
+    "trm_dia": 0
+   },
+   {
+    "fecha": "2026-02-10",
+    "persona": "Beto",
+    "tipo": "retiro",
+    "monto": 130,
+    "precio_cuota_dia": 1.3,
+    "cuotas": -100,
+    "monto_cop": 0,
+    "trm_dia": 0
+   }
+  ],
+  "expected": {
+   "trm": 4010,
+   "tiene_valuacion": true,
+   "valor_total": 1560,
+   "valor_cop": 6255600,
+   "precio_cuota": 1.3,
+   "aportado": 960,
+   "ganancia": 600,
+   "ganancia_pct": 28.030303028333346,
+   "ganancia_cop": 3317999.9999,
+   "ganancia_cop_pct": 57.96969696321618,
+   "series": {
+    "aportado": [
+     1000,
+     1090,
+     960
+    ],
+    "ganancia": [
+     0,
+     10,
+     600
+    ],
+    "ganancia_cop": [
+     0,
+     952099.9999000002,
+     3317999.9999
+    ],
+    "precio_cuota": [
+     1,
+     1.1,
+     1.3
+    ]
+   },
+   "participantes": [
+    {
+     "nombre": "Ana",
+     "cuotas": 900,
+     "participacion_pct": 91.6666666683642,
+     "valor_actual": 1170,
+     "valor_cop": 4691700,
+     "ganancia_pct": 30.000000000000004,
+     "ganancia_cop_pct": 33.666666666666664,
+     "ganancia_monto": 280,
+     "serie_ganancia": [
+      0,
+      100.00000000000011,
+      280
+     ],
+     "activo": false
+    },
+    {
+     "nombre": "Beto",
+     "cuotas": 81.81818179999999,
+     "participacion_pct": 8.333333331635801,
+     "valor_actual": 106.36363633999999,
+     "valor_cop": 426518.18172339996,
+     "ganancia_pct": 18.181818169999993,
+     "ganancia_cop_pct": 947818181623.3999,
+     "ganancia_monto": 36.36363633999997,
+     "serie_ganancia": [
+      0,
+      -1.9999987443952705e-8,
+      36.363636339999985
+     ],
+     "activo": true
+    }
+   ],
+   "oculto_pct": 0,
+   "pasos": {
+    "hay_participantes": true,
+    "hay_movimientos": true
+   }
+  }
+ },
+ {
+  "name": "legacy withdrawal without cop converts with the day snapshot trm",
+  "trm": 4500,
+  "participantes": [
+   {
+    "fecha": "2026-01-01",
+    "nombre": "Ana",
+    "accion": "agregar"
+   }
+  ],
+  "historial": [
+   {
+    "fecha": "2026-01-01",
+    "valor_total": 1000,
+    "precio_cuota": 1,
+    "cuotas_circ": 1000,
+    "trm": 4000
+   },
+   {
+    "fecha": "2026-02-01",
+    "valor_total": 800,
+    "precio_cuota": 1.6,
+    "cuotas_circ": 500,
+    "trm": 4400
+   }
+  ],
+  "movimientos": [
+   {
+    "fecha": "2026-01-01",
+    "persona": "Ana",
+    "tipo": "aporte",
+    "monto": 1000,
+    "precio_cuota_dia": 1,
+    "cuotas": 1000,
+    "monto_cop": 4000000,
+    "trm_dia": 4000
+   },
+   {
+    "fecha": "2026-02-01",
+    "persona": "Ana",
+    "tipo": "retiro",
+    "monto": 800,
+    "precio_cuota_dia": 1.6,
+    "cuotas": -500,
+    "monto_cop": 0,
+    "trm_dia": 0
+   }
+  ],
+  "expected": {
+   "trm": 4500,
+   "tiene_valuacion": true,
+   "valor_total": 800,
+   "valor_cop": 3600000,
+   "precio_cuota": 1.6,
+   "aportado": 200,
+   "ganancia": 600,
+   "ganancia_pct": 60.00000000000001,
+   "ganancia_cop": 3120000,
+   "ganancia_cop_pct": 80,
+   "series": {
+    "aportado": [
+     1000,
+     200
+    ],
+    "ganancia": [
+     0,
+     600
+    ],
+    "ganancia_cop": [
+     0,
+     3040000
+    ],
+    "precio_cuota": [
+     1,
+     1.6
+    ]
+   },
+   "participantes": [
+    {
+     "nombre": "Ana",
+     "cuotas": 500,
+     "participacion_pct": 100,
+     "valor_actual": 800,
+     "valor_cop": 3600000,
+     "ganancia_pct": 60.00000000000001,
+     "ganancia_cop_pct": 80,
+     "ganancia_monto": 600,
+     "serie_ganancia": [
+      0,
+      600
+     ],
+     "activo": true
+    }
+   ],
+   "oculto_pct": 0,
+   "pasos": {
+    "hay_participantes": true,
+    "hay_movimientos": true
+   }
+  }
+ },
+ {
+  "name": "hidden participant with shares leaves an Oculto slice",
+  "trm": null,
+  "participantes": [
+   {
+    "fecha": "2026-01-01",
+    "nombre": "Ana",
+    "accion": "agregar"
+   },
+   {
+    "fecha": "2026-01-01",
+    "nombre": "Beto",
+    "accion": "agregar"
+   },
+   {
+    "fecha": "2026-01-02",
+    "nombre": "Beto",
+    "accion": "ocultar"
+   }
+  ],
+  "historial": [
+   {
+    "fecha": "2026-01-01",
+    "valor_total": 1000,
+    "precio_cuota": 1,
+    "cuotas_circ": 1000,
+    "trm": 4000
+   },
+   {
+    "fecha": "2026-01-10",
+    "valor_total": 1200,
+    "precio_cuota": 1.2,
+    "cuotas_circ": 1000,
+    "trm": 4100
+   }
+  ],
+  "movimientos": [
+   {
+    "fecha": "2026-01-01",
+    "persona": "Ana",
+    "tipo": "aporte",
+    "monto": 700,
+    "precio_cuota_dia": 1,
+    "cuotas": 700,
+    "monto_cop": 2800000,
+    "trm_dia": 4000
+   },
+   {
+    "fecha": "2026-01-01",
+    "persona": "Beto",
+    "tipo": "aporte",
+    "monto": 300,
+    "precio_cuota_dia": 1,
+    "cuotas": 300,
+    "monto_cop": 1200000,
+    "trm_dia": 4000
+   }
+  ],
+  "expected": {
+   "trm": 4100,
+   "tiene_valuacion": true,
+   "valor_total": 1200,
+   "valor_cop": 4920000,
+   "precio_cuota": 1.2,
+   "aportado": 1000,
+   "ganancia": 200,
+   "ganancia_pct": 19.999999999999996,
+   "ganancia_cop": 920000,
+   "ganancia_cop_pct": 23,
+   "series": {
+    "aportado": [
+     1000,
+     1000
+    ],
+    "ganancia": [
+     0,
+     200
+    ],
+    "ganancia_cop": [
+     0,
+     920000
+    ],
+    "precio_cuota": [
+     1,
+     1.2
+    ]
+   },
+   "participantes": [
+    {
+     "nombre": "Ana",
+     "cuotas": 700,
+     "participacion_pct": 70,
+     "valor_actual": 840,
+     "valor_cop": 3444000,
+     "ganancia_pct": 19.999999999999996,
+     "ganancia_cop_pct": 23,
+     "ganancia_monto": 140,
+     "serie_ganancia": [
+      0,
+      140
+     ],
+     "activo": true
+    }
+   ],
+   "oculto_pct": 30,
+   "pasos": {
+    "hay_participantes": true,
+    "hay_movimientos": true
+   }
+  }
+ },
+ {
+  "name": "everyone withdrew: no visible participants",
+  "trm": null,
+  "participantes": [
+   {
+    "fecha": "2026-01-01",
+    "nombre": "Ana",
+    "accion": "agregar"
+   },
+   {
+    "fecha": "2026-02-01",
+    "nombre": "Ana",
+    "accion": "quitar"
+   }
+  ],
+  "historial": [
+   {
+    "fecha": "2026-01-01",
+    "valor_total": 1000,
+    "precio_cuota": 1,
+    "cuotas_circ": 1000,
+    "trm": 4000
+   },
+   {
+    "fecha": "2026-02-01",
+    "valor_total": 0,
+    "precio_cuota": 1,
+    "cuotas_circ": 0,
+    "trm": 4000
+   }
+  ],
+  "movimientos": [
+   {
+    "fecha": "2026-01-01",
+    "persona": "Ana",
+    "tipo": "aporte",
+    "monto": 1000,
+    "precio_cuota_dia": 1,
+    "cuotas": 1000,
+    "monto_cop": 4000000,
+    "trm_dia": 4000
+   },
+   {
+    "fecha": "2026-02-01",
+    "persona": "Ana",
+    "tipo": "retiro",
+    "monto": 1000,
+    "precio_cuota_dia": 1,
+    "cuotas": -1000,
+    "monto_cop": 4000000,
+    "trm_dia": 4000
+   }
+  ],
+  "expected": {
+   "trm": 4000,
+   "tiene_valuacion": true,
+   "valor_total": 0,
+   "valor_cop": 0,
+   "precio_cuota": 1,
+   "aportado": 0,
+   "ganancia": 0,
+   "ganancia_pct": 0,
+   "ganancia_cop": 0,
+   "ganancia_cop_pct": 0,
+   "series": {
+    "aportado": [
+     1000,
+     0
+    ],
+    "ganancia": [
+     0,
+     0
+    ],
+    "ganancia_cop": [
+     0,
+     0
+    ],
+    "precio_cuota": [
+     1,
+     1
+    ]
+   },
+   "participantes": [],
+   "oculto_pct": 100,
+   "pasos": {
+    "hay_participantes": false,
+    "hay_movimientos": true
+   }
+  }
+ },
+ {
+  "name": "removed participant with shares stays as history; worthless fund",
+  "trm": null,
+  "participantes": [
+   {
+    "fecha": "2026-01-01",
+    "nombre": "Ana",
+    "accion": "agregar"
+   },
+   {
+    "fecha": "2026-01-01",
+    "nombre": "Beto",
+    "accion": "agregar"
+   },
+   {
+    "fecha": "2026-02-01",
+    "nombre": "Beto",
+    "accion": "quitar"
+   }
+  ],
+  "historial": [
+   {
+    "fecha": "2026-01-01",
+    "valor_total": 1000,
+    "precio_cuota": 1,
+    "cuotas_circ": 1000,
+    "trm": 4000
+   },
+   {
+    "fecha": "2026-02-15",
+    "valor_total": 0,
+    "precio_cuota": 0,
+    "cuotas_circ": 1000,
+    "trm": 4000
+   }
+  ],
+  "movimientos": [
+   {
+    "fecha": "2026-01-01",
+    "persona": "Ana",
+    "tipo": "aporte",
+    "monto": 500,
+    "precio_cuota_dia": 1,
+    "cuotas": 500,
+    "monto_cop": 2000000,
+    "trm_dia": 4000
+   },
+   {
+    "fecha": "2026-01-01",
+    "persona": "Beto",
+    "tipo": "aporte",
+    "monto": 500,
+    "precio_cuota_dia": 1,
+    "cuotas": 500,
+    "monto_cop": 2000000,
+    "trm_dia": 4000
+   }
+  ],
+  "expected": {
+   "trm": 4000,
+   "tiene_valuacion": true,
+   "valor_total": 0,
+   "valor_cop": 0,
+   "precio_cuota": 0,
+   "aportado": 1000,
+   "ganancia": -1000,
+   "ganancia_pct": -100,
+   "ganancia_cop": -4000000,
+   "ganancia_cop_pct": -100,
+   "series": {
+    "aportado": [
+     1000,
+     1000
+    ],
+    "ganancia": [
+     0,
+     -1000
+    ],
+    "ganancia_cop": [
+     0,
+     -4000000
+    ],
+    "precio_cuota": [
+     1,
+     0
+    ]
+   },
+   "participantes": [
+    {
+     "nombre": "Ana",
+     "cuotas": 500,
+     "participacion_pct": 50,
+     "valor_actual": 0,
+     "valor_cop": 0,
+     "ganancia_pct": -100,
+     "ganancia_cop_pct": -100,
+     "ganancia_monto": -500,
+     "serie_ganancia": [
+      0,
+      -500
+     ],
+     "activo": true
+    },
+    {
+     "nombre": "Beto",
+     "cuotas": 500,
+     "participacion_pct": 50,
+     "valor_actual": 0,
+     "valor_cop": 0,
+     "ganancia_pct": -100,
+     "ganancia_cop_pct": -100,
+     "ganancia_monto": -500,
+     "serie_ganancia": [
+      0,
+      -500
+     ],
+     "activo": false
+    }
+   ],
+   "oculto_pct": 0,
+   "pasos": {
+    "hay_participantes": true,
+    "hay_movimientos": true
+   }
+  }
+ },
+ {
+  "name": "hidden slice of 2% is shown",
+  "trm": null,
+  "participantes": [
+   {
+    "fecha": "2026-01-01",
+    "nombre": "Ana",
+    "accion": "agregar"
+   },
+   {
+    "fecha": "2026-01-01",
+    "nombre": "Beto",
+    "accion": "agregar"
+   },
+   {
+    "fecha": "2026-01-02",
+    "nombre": "Beto",
+    "accion": "ocultar"
+   }
+  ],
+  "historial": [
+   {
+    "fecha": "2026-01-01",
+    "valor_total": 1000,
+    "precio_cuota": 1,
+    "cuotas_circ": 1000,
+    "trm": 4000
+   }
+  ],
+  "movimientos": [
+   {
+    "fecha": "2026-01-01",
+    "persona": "Ana",
+    "tipo": "aporte",
+    "monto": 980,
+    "precio_cuota_dia": 1,
+    "cuotas": 980,
+    "monto_cop": 3920000,
+    "trm_dia": 4000
+   },
+   {
+    "fecha": "2026-01-01",
+    "persona": "Beto",
+    "tipo": "aporte",
+    "monto": 20,
+    "precio_cuota_dia": 1,
+    "cuotas": 20,
+    "monto_cop": 80000,
+    "trm_dia": 4000
+   }
+  ],
+  "expected": {
+   "trm": 4000,
+   "tiene_valuacion": true,
+   "valor_total": 1000,
+   "valor_cop": 4000000,
+   "precio_cuota": 1,
+   "aportado": 1000,
+   "ganancia": 0,
+   "ganancia_pct": 0,
+   "ganancia_cop": 0,
+   "ganancia_cop_pct": 0,
+   "series": {
+    "aportado": [
+     1000
+    ],
+    "ganancia": [
+     0
+    ],
+    "ganancia_cop": [
+     0
+    ],
+    "precio_cuota": [
+     1
+    ]
+   },
+   "participantes": [
+    {
+     "nombre": "Ana",
+     "cuotas": 980,
+     "participacion_pct": 98,
+     "valor_actual": 980,
+     "valor_cop": 3920000,
+     "ganancia_pct": 0,
+     "ganancia_cop_pct": 0,
+     "ganancia_monto": 0,
+     "serie_ganancia": [
+      0
+     ],
+     "activo": true
+    }
+   ],
+   "oculto_pct": 2,
+   "pasos": {
+    "hay_participantes": true,
+    "hay_movimientos": true
+   }
+  }
+ },
+ {
+  "name": "hidden slice of 0.3% is dropped",
+  "trm": null,
+  "participantes": [
+   {
+    "fecha": "2026-01-01",
+    "nombre": "Ana",
+    "accion": "agregar"
+   },
+   {
+    "fecha": "2026-01-01",
+    "nombre": "Beto",
+    "accion": "agregar"
+   },
+   {
+    "fecha": "2026-01-02",
+    "nombre": "Beto",
+    "accion": "ocultar"
+   }
+  ],
+  "historial": [
+   {
+    "fecha": "2026-01-01",
+    "valor_total": 1000,
+    "precio_cuota": 1,
+    "cuotas_circ": 1000,
+    "trm": 4000
+   }
+  ],
+  "movimientos": [
+   {
+    "fecha": "2026-01-01",
+    "persona": "Ana",
+    "tipo": "aporte",
+    "monto": 997,
+    "precio_cuota_dia": 1,
+    "cuotas": 997,
+    "monto_cop": 3988000,
+    "trm_dia": 4000
+   },
+   {
+    "fecha": "2026-01-01",
+    "persona": "Beto",
+    "tipo": "aporte",
+    "monto": 3,
+    "precio_cuota_dia": 1,
+    "cuotas": 3,
+    "monto_cop": 12000,
+    "trm_dia": 4000
+   }
+  ],
+  "expected": {
+   "trm": 4000,
+   "tiene_valuacion": true,
+   "valor_total": 1000,
+   "valor_cop": 4000000,
+   "precio_cuota": 1,
+   "aportado": 1000,
+   "ganancia": 0,
+   "ganancia_pct": 0,
+   "ganancia_cop": 0,
+   "ganancia_cop_pct": 0,
+   "series": {
+    "aportado": [
+     1000
+    ],
+    "ganancia": [
+     0
+    ],
+    "ganancia_cop": [
+     0
+    ],
+    "precio_cuota": [
+     1
+    ]
+   },
+   "participantes": [
+    {
+     "nombre": "Ana",
+     "cuotas": 997,
+     "participacion_pct": 99.7,
+     "valor_actual": 997,
+     "valor_cop": 3988000,
+     "ganancia_pct": 0,
+     "ganancia_cop_pct": 0,
+     "ganancia_monto": 0,
+     "serie_ganancia": [
+      0
+     ],
+     "activo": true
+    }
+   ],
+   "oculto_pct": 0,
+   "pasos": {
+    "hay_participantes": true,
+    "hay_movimientos": true
+   }
+  }
+ }
+]

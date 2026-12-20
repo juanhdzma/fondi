@@ -26,6 +26,7 @@ Business logic lives in the backend: it validates and normalizes names and dates
 |---|---|---|
 | `GET /api/health` | no | `{ok: true}` for the container healthcheck. It never touches the database: it only proves the process answers. |
 | `GET /api/all` | no | `{historial, movimientos, participantes_config, meta, avisos}`, each table `ORDER BY fecha, id`. `meta` has the enums, the share tolerance, the auth limits and the TRM warning threshold; `avisos` is a list of `{codigo, mensaje}` (for example `cuotas_inconsistentes`). |
+| `GET /api/resumen?trm=` | no | The Resumen screen already resolved (`app/summary.py`): current value in USD and COP, contributed, gain and return in USD and COP, share price, the four sparkline series, the visible participants (more than the share tolerance, by shares descending) each with share %, value, returns and gain series, `oculto_pct` and the setup `pasos`. `trm` is optional: absent or not positive, it uses the last valuation's rate, else 1. The frontend sends `trm` only when `S.trmReal`. |
 | `GET /api/export` | no | The three tables as `.xlsx`. |
 | `POST /api/auth/verify` | `X-Admin-Key` | Checks the key without writing. |
 | `POST /api/movimiento` | `X-Admin-Key` | `{fecha, persona, tipo, monto, monto_cop, trm_dia, retiro_total, fondo: {valor_total, trm}}`. Inserts the movement and the valuation after it in one transaction. |
@@ -57,7 +58,7 @@ src/
   components/
     admin/                 Admin screen: lock, movement and valuation forms (one hook per form, movement-payload.ts builds the request), participants, import
     charts/                Hero chart, participant bar charts, series and period-summary builders
-    summary/               Resumen screen and the TRM tile logic (trm-tile.ts)
+    summary/               Resumen screen (renders `S.resumen`) and the TRM tile logic (trm-tile.ts)
     movements/             Movimientos screen
     common/                Icon, Segmented, Skeleton, PopoverMenu, SelectMenu, ParticipantPicker, States, PageHeading, CountUp, keyboard hooks
 backend/
@@ -68,6 +69,7 @@ backend/
     limits.py              Request body size cap
     routes.py              Endpoints
     schemas.py             Pydantic request models
+    summary.py             The Resumen figures (`build_resumen`): participants, shares, returns and series, ported from the old frontend formulas
     domain.py              Every business rule: share calculation, column bounds and enums, COP of a movement, warnings (`DomainError`)
     dates.py               Date validation and normalization
     messages.py            Success messages in Spanish

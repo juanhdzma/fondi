@@ -1,5 +1,5 @@
 import { API_BASE_URL, MOCK_MODE, MOCK_HISTORIAL, MOCK_MOVIMIENTOS, MOCK_PARTICIPANTES_LOG } from '../state/config.js';
-import { DEFAULT_META, S } from '../state/state.js';
+import { DEFAULT_META, EMPTY_RESUMEN, S } from '../state/state.js';
 import { shiftToCurrentWeek } from '../utils/dates.js';
 
 const STATUS_MESSAGES = {
@@ -93,20 +93,28 @@ export async function fetchTRM() {
   }
 }
 
+function resumenUrl() {
+  const trm = S.trmReal && S.trm ? `?trm=${S.trm}` : '';
+  return `${API_BASE_URL}/api/resumen${trm}`;
+}
+
 export async function fetchAll({ trm = true } = {}) {
   // La TRM va en paralelo, no antes: nunca rechaza (tiene fallback) y los datos del fondo no
   // dependen de ella, así que no tiene por qué demorar el render.
   const trmListo = trm ? fetchTRM() : Promise.resolve(null);
   let error = null;
   try {
-    let historial, movimientos, participantesLog, meta = DEFAULT_META, avisos = [];
+    let historial, movimientos, participantesLog, meta = DEFAULT_META, avisos = [], resumen = EMPTY_RESUMEN;
     if (MOCK_MODE) {
       const last = MOCK_HISTORIAL.at(-1).fecha;
       historial = shiftToCurrentWeek(MOCK_HISTORIAL, last);
       movimientos = shiftToCurrentWeek(MOCK_MOVIMIENTOS, last);
       participantesLog = shiftToCurrentWeek(MOCK_PARTICIPANTES_LOG, last);
     } else {
-      const data = await parseResponse(await fetch(`${API_BASE_URL}/api/all`));
+      const loadAll = () => fetch(`${API_BASE_URL}/api/all`).then(parseResponse);
+      const loadResumen = () => trmListo.then(() => fetch(resumenUrl())).then(parseResponse);
+      let data;
+      [data, resumen] = await Promise.all([loadAll(), loadResumen()]);
       historial = data.historial;
       movimientos = data.movimientos;
       participantesLog = data.participantes_config;
@@ -128,6 +136,7 @@ export async function fetchAll({ trm = true } = {}) {
     S.participantesLog = participantesLog;
     S.meta = { ...DEFAULT_META, ...meta };
     S.avisos = avisos;
+    S.resumen = resumen;
 
   } catch (err) {
     error = err instanceof Error ? err.message : String(err);
