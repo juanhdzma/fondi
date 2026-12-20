@@ -1,16 +1,26 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from app.db import init_db
+from app.db import get_conn, init_db, insert_participante
 from app.main import create_app
+
+TEAM = ("Ana", "Patico", "Otro", "Beto", "Cata", "Berta", "Carlos")
+
+
+def pytest_configure(config):
+    config.addinivalue_line("markers", "team: start the client with the TEAM participants already added")
 
 
 @pytest.fixture
-def client(tmp_path, monkeypatch):
+def client(request, tmp_path, monkeypatch):
     monkeypatch.setenv("DB_PATH", str(tmp_path / "test.db"))
     monkeypatch.setenv("ADMIN_PASSWORD", "s3cret")
 
     with TestClient(create_app()) as c:
+        if request.node.get_closest_marker("team"):
+            with get_conn() as conn:
+                for name in TEAM:
+                    insert_participante(conn, {"fecha": "2000-01-01T00:00", "nombre": name, "accion": "agregar"})
         yield c
 
 

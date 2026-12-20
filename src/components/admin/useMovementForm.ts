@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { calcParticipante, cuotasCirc, latest, participantesVisiblesActivos, precioCuota } from '../../domain/computed.js';
+import { cuotasCirc, latest, precioCuota } from '../../domain/computed.js';
 import { calcularCuotas, participacion } from '../../domain/cuotas.js';
 import { postMovimiento } from '../../api/backend.js';
-import type { MovementType } from '../../state/state.js';
+import { S, type MovementType } from '../../state/state.js';
 import { parseMoneyValue, resolveContributionExchange } from '../../utils/money-input.js';
 import { fmtDateShort } from '../../utils/dates.js';
 import { exceedsTrmWarning, trmDeviation } from '../../utils/trm-deviation';
@@ -28,10 +28,11 @@ export function useMovementForm(actions: AdminActions, adminKey: string) {
   const [date, setDate] = useState(initialNow.day);
   const [time, setTime] = useState(initialNow.time);
 
-  const participants = participantesVisiblesActivos();
+  const participants = S.participantes.filter(participant => participant.activo && !participant.oculto).map(participant => participant.nombre);
   const selectedPerson = participants.includes(person) ? person : participants[0] || '';
-  const participantBalance = selectedPerson ? calcParticipante(selectedPerson).valor_actual : 0;
-  const personShares = selectedPerson ? calcParticipante(selectedPerson).cuotas : 0;
+  const selectedData = S.participantes.find(participant => participant.nombre === selectedPerson);
+  const participantBalance = selectedData?.valor_actual ?? 0;
+  const personShares = selectedData?.cuotas ?? 0;
   const totalWithdrawal = type === 'retiro' && withdrawAll && personShares > 0;
   const amountUsd = parseMoneyValue(usd);
   const amountCop = parseMoneyValue(cop);

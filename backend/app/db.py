@@ -108,6 +108,14 @@ def fetch_all():
         }
 
 
+def participant_log(conn):
+    return [dict(r) for r in conn.execute("SELECT fecha, nombre, accion FROM participantes_config ORDER BY fecha, id")]
+
+
+def movement_names(conn):
+    return [r["persona"] for r in conn.execute("SELECT DISTINCT persona FROM movimientos")]
+
+
 def sum_cuotas(conn, persona=None):
     row = conn.execute(
         "SELECT COALESCE(SUM(cuotas), 0) AS total, "

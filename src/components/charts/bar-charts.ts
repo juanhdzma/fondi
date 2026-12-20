@@ -2,7 +2,7 @@ import { Chart, type ChartDataset, type ChartOptions, type Plugin } from 'chart.
 import { cssVar, withAlpha } from '../../theme/theme';
 import { alignedRanges, fitBarThickness } from './bar-layout';
 import { CANVAS_FONT } from './chart-options';
-import type { PeriodPoint } from './period-summary';
+import type { PeriodPoint } from './period-points';
 
 const MAX_TOTALS_BAR = 44;
 const MAX_GAIN_BAR = 26;

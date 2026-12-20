@@ -72,3 +72,15 @@ def must_be_at_least(limit: float) -> str:
 
 def must_be_one_of(options) -> str:
     return f"debe ser uno de estos valores: {', '.join(options)}"
+
+
+def participante_no_activo(nombre: str) -> str:
+    return f"{nombre} no es un participante activo"
+
+
+def participante_desconocido(nombre: str) -> str:
+    return f"{nombre} no es un participante conocido"
+
+
+def participante_ya_existe(nombre: str) -> str:
+    return f"Ya existe el participante {nombre}"

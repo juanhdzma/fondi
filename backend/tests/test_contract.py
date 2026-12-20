@@ -10,6 +10,8 @@ from app.main import create_app
 
 from .helpers import ADMIN, HIST_HEADER, MOV_HEADER, aporte, import_sheets, retiro
 
+pytestmark = pytest.mark.team
+
 
 def post(client, path, body):
     return client.post(path, headers=ADMIN, json=body)
@@ -46,9 +48,11 @@ def test_valuation_responds_with_message_and_invalida(client):
     ("agregar", "agregado"), ("quitar", "quitado"), ("ocultar", "ocultado"), ("mostrar", "visible de nuevo"),
 ])
 def test_participante_responds_with_message_and_invalida(client, accion, texto):
-    r = post(client, "/api/participante", {"fecha": "2026-01-10", "nombre": "Ana", "accion": accion})
+    if accion != "agregar":
+        post(client, "/api/participante", {"fecha": "2026-01-09", "nombre": "Zeta", "accion": "agregar"})
+    r = post(client, "/api/participante", {"fecha": "2026-01-10", "nombre": "Zeta", "accion": accion})
     assert r.json() == {
-        "ok": True, "message": f"Participante Ana {texto}", "invalida": ["participantes_config"],
+        "ok": True, "message": f"Participante Zeta {texto}", "invalida": ["participantes_config"],
     }
 
 
@@ -61,6 +65,11 @@ def test_all_exposes_meta_from_the_real_constants(client):
         "auth_max_fails": 10,
         "auth_window_s": 300,
         "trm_desviacion_aviso": 0.15,
+        "periodos_movimientos": [
+            ["todo", "Todo el historial"], ["30d", "Últimos 30 días"], ["3m", "Últimos 3 meses"],
+            ["6m", "Últimos 6 meses"], ["1a", "Último año"],
+        ],
+        "periodos_grafica": [["week", "Semana"], ["month", "Mes"], ["year", "Año"]],
     }
 
 
@@ -234,5 +243,5 @@ def test_startup_logs_structured_configuration(tmp_path, monkeypatch, caplog):
 
 def test_logs_use_repr_for_user_text(client, caplog):
     with caplog.at_level(logging.INFO, logger="fondi"):
-        post(client, "/api/participante", {"fecha": "2026-01-10", "nombre": "Ana", "accion": "agregar"})
-    assert "participante nombre='Ana'" in caplog.text
+        post(client, "/api/participante", {"fecha": "2026-01-10", "nombre": "Zeta", "accion": "agregar"})
+    assert "participante nombre='Zeta'" in caplog.text

@@ -8,6 +8,8 @@ from .helpers import (
     ADMIN, HIST_HEADER, MOV_HEADER, PART_HEADER, XLSX, aporte, assert_rechazado, import_sheets, mov_sheet, xlsx_bytes,
 )
 
+pytestmark = pytest.mark.team
+
 
 @pytest.mark.parametrize("fecha", ["hola", "2026-13-45", "2026-02-30", "10/01/2026"])
 def test_invalid_date_aborts_with_sheet_and_row(client, fecha):

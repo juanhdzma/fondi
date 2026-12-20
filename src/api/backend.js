@@ -1,6 +1,6 @@
-import { API_BASE_URL, MOCK_MODE, MOCK_HISTORIAL, MOCK_MOVIMIENTOS, MOCK_PARTICIPANTES_LOG } from '../state/config.js';
+import { API_BASE_URL, MOCK_MODE, MOCK_HISTORIAL, MOCK_MOVIMIENTOS } from '../state/config.js';
 import { DEFAULT_META, EMPTY_RESUMEN, S } from '../state/state.js';
-import { shiftToCurrentWeek } from '../utils/dates.js';
+import { shiftToCurrentWeek, todayLocal } from '../utils/dates.js';
 
 const STATUS_MESSAGES = {
   401: 'La clave de administrador no es correcta',
@@ -93,9 +93,25 @@ export async function fetchTRM() {
   }
 }
 
-function resumenUrl() {
-  const trm = S.trmReal && S.trm ? `?trm=${S.trm}` : '';
-  return `${API_BASE_URL}/api/resumen${trm}`;
+function queryString(params) {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) if (value) query.set(key, value);
+  const text = query.toString();
+  return text ? `?${text}` : '';
+}
+
+const trmParam = () => (S.trmReal && S.trm ? { trm: S.trm } : {});
+
+const resumenUrl = () => `${API_BASE_URL}/api/resumen${queryString(trmParam())}`;
+
+export function fetchMovementsView({ person, type, query, period }, signal) {
+  const params = { persona: person, tipo: type === 'all' ? '' : type, q: query.trim(), periodo: period === 'todo' ? '' : period, hoy: todayLocal() };
+  return fetch(`${API_BASE_URL}/api/movimientos/vista${queryString(params)}`, { signal }).then(parseResponse);
+}
+
+export function fetchParticipantPanel(name, signal) {
+  const params = { ...trmParam(), hoy: todayLocal() };
+  return fetch(`${API_BASE_URL}/api/participantes/${encodeURIComponent(name)}${queryString(params)}`, { signal }).then(parseResponse);
 }
 
 export async function fetchAll({ trm = true } = {}) {
@@ -104,20 +120,19 @@ export async function fetchAll({ trm = true } = {}) {
   const trmListo = trm ? fetchTRM() : Promise.resolve(null);
   let error = null;
   try {
-    let historial, movimientos, participantesLog, meta = DEFAULT_META, avisos = [], resumen = EMPTY_RESUMEN;
+    let historial, movimientos, participantes = [], meta = DEFAULT_META, avisos = [], resumen = EMPTY_RESUMEN;
     if (MOCK_MODE) {
       const last = MOCK_HISTORIAL.at(-1).fecha;
       historial = shiftToCurrentWeek(MOCK_HISTORIAL, last);
       movimientos = shiftToCurrentWeek(MOCK_MOVIMIENTOS, last);
-      participantesLog = shiftToCurrentWeek(MOCK_PARTICIPANTES_LOG, last);
     } else {
       const loadAll = () => fetch(`${API_BASE_URL}/api/all`).then(parseResponse);
       const loadResumen = () => trmListo.then(() => fetch(resumenUrl())).then(parseResponse);
+      const loadParticipantes = () => fetch(`${API_BASE_URL}/api/participantes`).then(parseResponse);
       let data;
-      [data, resumen] = await Promise.all([loadAll(), loadResumen()]);
+      [data, resumen, participantes] = await Promise.all([loadAll(), loadResumen(), loadParticipantes()]);
       historial = data.historial;
       movimientos = data.movimientos;
-      participantesLog = data.participantes_config;
       meta = data.meta ?? DEFAULT_META;
       avisos = data.avisos ?? [];
     }
@@ -133,7 +148,7 @@ export async function fetchAll({ trm = true } = {}) {
     S.historial = [...porDia.values()];
 
     S.movimientos = movimientos;
-    S.participantesLog = participantesLog;
+    S.participantes = participantes;
     S.meta = { ...DEFAULT_META, ...meta };
     S.avisos = avisos;
     S.resumen = resumen;

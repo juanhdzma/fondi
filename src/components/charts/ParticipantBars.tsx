@@ -5,7 +5,7 @@ import { gainPhrase } from '../../utils/gain-phrase';
 import { tone } from '../../utils/tone';
 import { gainChart, samePad, totalsChart, type Pad } from './bar-charts';
 import { barLabel, periodLabel, signedMoney } from './period-labels';
-import type { Period, PeriodPoint } from './period-summary';
+import type { Period, PeriodPoint } from './period-points';
 
 function AxisRow({ points, period, pad, render }: { points: PeriodPoint[]; period: Period; pad: Pad; render: (point: PeriodPoint) => ReactNode }) {
   return (

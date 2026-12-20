@@ -1,5 +1,6 @@
 import asyncio
 import logging
+from datetime import date
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from fastapi.responses import StreamingResponse
@@ -9,18 +10,23 @@ from . import messages
 from .config import AUTH_MAX_FAILS, AUTH_WINDOW_S, MAX_IMPORT_BYTES, TRM_DESVIACION_AVISO
 from .db import (
     begin_write, fetch_all, get_conn, has_historial, insert_historial, insert_movimiento, insert_participante,
-    last_trm, replace_all, sum_cuotas,
+    last_trm, movement_names, participant_log, replace_all, sum_cuotas,
 )
 from .domain import (
-    ACCIONES, TIPOS, TOLERANCIA_CUOTAS, DomainError, build_avisos, calcular_movimiento, calcular_valuacion,
-    cop_del_movimiento, validate_saldo,
+    ACCIONES, CHART_PERIODS, MOVEMENT_PERIOD_DAYS, MOVEMENT_PERIODS, NAME_MAX_LENGTH, TIPOS, TOLERANCIA_CUOTAS,
+    DomainError, build_avisos, calcular_movimiento, calcular_valuacion, check_enum, cop_del_movimiento, validate_saldo,
 )
+from .movements_view import build_vista
+from .participants import build_panel, build_participantes, known_names
+from .people import resolve_action, resolve_active
+from .figures import TRM_MAX
 from .schemas import Fondo, Movimiento, Participante, Resumen
-from .summary import TRM_MAX, build_resumen
+from .summary import build_resumen
 from .xlsx import build_workbook, parse_workbook
 
 log = logging.getLogger("fondi")
 
+_TRM_QUERY = Query(default=None, allow_inf_nan=False, le=TRM_MAX)
 TABLES_INVALIDATED = ("historial", "movimientos", "participantes_config")
 XLSX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
@@ -44,6 +50,8 @@ def _build_meta() -> dict:
         "auth_max_fails": AUTH_MAX_FAILS,
         "auth_window_s": AUTH_WINDOW_S,
         "trm_desviacion_aviso": TRM_DESVIACION_AVISO,
+        "periodos_movimientos": [[value, label] for value, label, _ in MOVEMENT_PERIODS],
+        "periodos_grafica": [[value, label] for value, label in CHART_PERIODS],
     }
 
 
@@ -71,25 +79,55 @@ def build_router(guard: AdminGuard) -> APIRouter:
         }
 
     @router.get("/resumen", response_model=Resumen)
-    def get_resumen(trm: float | None = Query(default=None, allow_inf_nan=False, le=TRM_MAX)):
+    def get_resumen(trm: float | None = _TRM_QUERY):
         data = fetch_all()
         return build_resumen(data["historial_fondo"], data["movimientos"], data["participantes_config"], trm)
+
+    @router.get("/participantes")
+    def get_participantes():
+        data = fetch_all()
+        return build_participantes(data["historial_fondo"], data["movimientos"], data["participantes_config"])
+
+    @router.get("/participantes/{nombre:path}")
+    def get_participante(nombre: str, trm: float | None = _TRM_QUERY, hoy: date | None = None):
+        data = fetch_all()
+        events, movimientos = data["participantes_config"], data["movimientos"]
+        if nombre not in known_names(events, movimientos):
+            raise HTTPException(status_code=404, detail=messages.participante_desconocido(nombre))
+        return build_panel(nombre, data["historial_fondo"], movimientos, events, trm, hoy or date.today())
+
+    @router.get("/movimientos/vista")
+    def get_vista(
+        persona: str = Query(default="", max_length=NAME_MAX_LENGTH), tipo: str = "all",
+        q: str = Query(default="", max_length=NAME_MAX_LENGTH), periodo: str = "todo", hoy: date | None = None,
+    ):
+        if tipo != "all":
+            check_enum(tipo, "tipo")
+        if periodo not in MOVEMENT_PERIOD_DAYS:
+            raise DomainError(messages.must_be_one_of(MOVEMENT_PERIOD_DAYS))
+        data = fetch_all()
+        events, movimientos = data["participantes_config"], data["movimientos"]
+        people = build_participantes(data["historial_fondo"], movimientos, events)
+        return build_vista(
+            movimientos, events, people, hoy or date.today(), persona=persona, tipo=tipo, q=q, periodo=periodo,
+        )
 
     @router.post("/movimiento", status_code=201, dependencies=admin)
     def post_movimiento(m: Movimiento):
         with get_conn() as conn:
             begin_write(conn)
+            persona = resolve_active(m.persona, participant_log(conn))
             trm = _resolve_trm(conn, m.fondo.trm)
-            total_cuotas, persona_cuotas = sum_cuotas(conn, m.persona)
+            total_cuotas, persona_cuotas = sum_cuotas(conn, persona)
             calculado = calcular_movimiento(
                 m.tipo, m.monto, m.fondo.valor_total, total_cuotas,
                 persona_cuotas if m.retiro_total else None,
             )
-            validate_saldo(m.persona, persona_cuotas, calculado.cuotas)
+            validate_saldo(persona, persona_cuotas, calculado.cuotas)
 
             monto_cop, trm_dia = cop_del_movimiento(m.tipo, m.monto, m.monto_cop, m.trm_dia, trm)
             insert_movimiento(conn, {
-                "fecha": m.fecha, "persona": m.persona, "tipo": m.tipo, "monto": m.monto,
+                "fecha": m.fecha, "persona": persona, "tipo": m.tipo, "monto": m.monto,
                 "precio_cuota_dia": calculado.precio_antes, "cuotas": calculado.cuotas,
                 "monto_cop": monto_cop, "trm_dia": trm_dia,
             })
@@ -101,10 +139,10 @@ def build_router(guard: AdminGuard) -> APIRouter:
 
         log.info(
             "movimiento persona=%r tipo=%s retiro_total=%s monto=%s cuotas=%.4f fecha=%s valuacion=%s",
-            m.persona, m.tipo, m.retiro_total, m.monto, calculado.cuotas, m.fecha, m.fondo.valor_total,
+            persona, m.tipo, m.retiro_total, m.monto, calculado.cuotas, m.fecha, m.fondo.valor_total,
         )
         return _ok(
-            messages.movimiento_guardado(m.tipo, m.persona, m.monto, m.retiro_total),
+            messages.movimiento_guardado(m.tipo, persona, m.monto, m.retiro_total),
             ["historial", "movimientos"],
         )
 
@@ -129,10 +167,12 @@ def build_router(guard: AdminGuard) -> APIRouter:
     @router.post("/participante", status_code=201, dependencies=admin)
     def post_participante(p: Participante):
         with get_conn() as conn:
-            insert_participante(conn, p.model_dump())
+            begin_write(conn)
+            nombre = resolve_action(p.nombre, p.accion, participant_log(conn), movement_names(conn))
+            insert_participante(conn, {**p.model_dump(), "nombre": nombre})
 
-        log.info("participante nombre=%r accion=%s fecha=%s", p.nombre, p.accion, p.fecha)
-        return _ok(messages.participante_guardado(p.nombre, p.accion), ["participantes_config"])
+        log.info("participante nombre=%r accion=%s fecha=%s", nombre, p.accion, p.fecha)
+        return _ok(messages.participante_guardado(nombre, p.accion), ["participantes_config"])
 
     @router.get("/export")
     def export_xlsx():

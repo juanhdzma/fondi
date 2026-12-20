@@ -10,6 +10,5 @@ export function resetState() {
     S.trm = 4000;
     S.historial = [];
     S.movimientos = [];
-    S.participantesLog = [];
   });
 }

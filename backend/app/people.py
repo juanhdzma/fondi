@@ -1,0 +1,59 @@
+from . import messages
+from .domain import DomainError
+from .figures import by_fecha
+
+
+def active_names(log):
+    state = {}
+    for p in by_fecha(log):
+        if p["accion"] in ("agregar", "quitar"):
+            state[p["nombre"]] = p["accion"]
+    return [name for name, accion in state.items() if accion == "agregar"]
+
+
+def hidden_names(log):
+    hidden = set()
+    for p in by_fecha(log):
+        if p["accion"] == "ocultar":
+            hidden.add(p["nombre"])
+        elif p["accion"] == "mostrar":
+            hidden.discard(p["nombre"])
+    return hidden
+
+
+def visible_names(log, movimientos):
+    hidden = hidden_names(log)
+    names = [name for name in active_names(log) if name not in hidden]
+    seen = set(names)
+    for m in movimientos:
+        if m["persona"] not in seen:
+            seen.add(m["persona"])
+            names.append(m["persona"])
+    return [name for name in names if name not in hidden]
+
+
+def _find(name, candidates):
+    exact = next((c for c in candidates if c == name), None)
+    return exact or next((c for c in candidates if c.casefold() == name.casefold()), None)
+
+
+def resolve_active(name, log):
+    found = _find(name, active_names(log))
+    if found is None:
+        raise DomainError(messages.participante_no_activo(name))
+    return found
+
+
+def resolve_action(name, accion, log, movement_names):
+    known = list(dict.fromkeys([p["nombre"] for p in log] + list(movement_names)))
+    if accion == "agregar":
+        existing = _find(name, known)
+        if existing is not None and (existing != name or name in active_names(log)):
+            raise DomainError(messages.participante_ya_existe(existing))
+        return name
+    if accion == "quitar":
+        return resolve_active(name, log)
+    found = _find(name, known)
+    if found is None:
+        raise DomainError(messages.participante_desconocido(name))
+    return found

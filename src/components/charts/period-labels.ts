@@ -1,6 +1,6 @@
 import { compact, fmtSigned } from '../../utils/format.js';
 import { formatTimestamp } from './timestamps';
-import type { Period, PeriodPoint } from './period-summary';
+import type { Period, PeriodPoint } from './period-points';
 
 const monthYearFormatter = new Intl.DateTimeFormat('es-CO', { month: 'long', year: 'numeric' });
 const monthLongFormatter = new Intl.DateTimeFormat('es-CO', { month: 'long' });

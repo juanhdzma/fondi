@@ -4,7 +4,8 @@ from pathlib import Path
 import pytest
 
 from app.db import get_conn, insert_historial, insert_movimiento, insert_participante
-from app.summary import build_resumen, resolve_trm
+from app.figures import resolve_trm
+from app.summary import build_resumen
 
 CASES = json.loads((Path(__file__).parent / "fixtures" / "resumen-cases.json").read_text())
 
@@ -73,6 +74,7 @@ def test_non_positive_trm_falls_back_to_the_stored_rate(client):
     assert client.get("/api/resumen?trm=-5").json()["trm"] == 3900
 
 
+@pytest.mark.team
 def test_resumen_is_public_and_not_cached_by_writes(client):
     from .helpers import ADMIN, aporte
 

@@ -4,6 +4,8 @@ from .helpers import ADMIN, aporte, retiro
 
 JSON = {**ADMIN, "Content-Type": "application/json"}
 
+pytestmark = pytest.mark.team
+
 
 @pytest.mark.parametrize("body,expected", [
     (aporte(monto_cop=0), "Un aporte necesita un monto en COP mayor que 0"),

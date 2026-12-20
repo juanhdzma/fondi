@@ -10,6 +10,8 @@ from .helpers import ADMIN, XLSX, aporte, import_sheets
 MAX_BODY = config.MAX_IMPORT_BYTES + config.REQUEST_BODY_MARGIN_BYTES
 JSON_HEADERS = {"Content-Type": "application/json"}
 
+pytestmark = pytest.mark.team
+
 
 def test_large_body_with_content_length_is_rejected_before_auth(client):
     r = client.post("/api/movimiento", content=b"x" * (MAX_BODY + 1), headers=JSON_HEADERS)

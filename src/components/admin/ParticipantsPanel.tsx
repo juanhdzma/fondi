@@ -21,7 +21,7 @@ export function ParticipantsPanel({ state, status, busy }: { state: Participants
         {open && (
           <motion.div key="participants" id="settings-participants" className="settings-panel" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={quickTransition}>
             {active.length ? (
-              <ParticipantsTable names={active} disabled={busy} onToggle={name => void toggleVisibility(name)} onRemove={setRemoveName} />
+              <ParticipantsTable participants={active} disabled={busy} onToggle={participant => void toggleVisibility(participant)} onRemove={setRemoveName} />
             ) : <div className="form-hint">Sin participantes — agrega el primero abajo.</div>}
             <div className="form-group add-participant">
               <label className="form-label" htmlFor="f-nuevo-participante">Nuevo participante</label>

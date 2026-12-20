@@ -1,0 +1,7293 @@
+[
+ {
+  "name": "empty fund",
+  "hoy": "2026-03-15",
+  "trm": null,
+  "historial": [],
+  "movimientos": [],
+  "participantes": [],
+  "expected": {
+   "participantes": [],
+   "vistas": [
+    {
+     "query": {},
+     "expected": {
+      "participantes": [],
+      "grupos": []
+     }
+    },
+    {
+     "query": {
+      "tipo": "retiro"
+     },
+     "expected": {
+      "participantes": [],
+      "grupos": []
+     }
+    },
+    {
+     "query": {
+      "tipo": "aporte",
+      "periodo": "3m"
+     },
+     "expected": {
+      "participantes": [],
+      "grupos": []
+     }
+    },
+    {
+     "query": {
+      "periodo": "30d"
+     },
+     "expected": {
+      "participantes": [],
+      "grupos": []
+     }
+    },
+    {
+     "query": {
+      "q": "ang"
+     },
+     "expected": {
+      "participantes": [],
+      "grupos": []
+     }
+    },
+    {
+     "query": {
+      "q": "1000"
+     },
+     "expected": {
+      "participantes": [],
+      "grupos": []
+     }
+    },
+    {
+     "query": {
+      "q": "ana"
+     },
+     "expected": {
+      "participantes": [],
+      "grupos": []
+     }
+    }
+   ],
+   "paneles": {}
+  }
+ },
+ {
+  "name": "valuation without movements",
+  "hoy": "2026-03-15",
+  "trm": null,
+  "historial": [
+   {
+    "fecha": "2026-01-01",
+    "valor_total": 1000,
+    "precio_cuota": 1,
+    "cuotas_circ": 1000,
+    "trm": 4000
+   }
+  ],
+  "movimientos": [],
+  "participantes": [],
+  "expected": {
+   "participantes": [],
+   "vistas": [
+    {
+     "query": {},
+     "expected": {
+      "participantes": [],
+      "grupos": []
+     }
+    },
+    {
+     "query": {
+      "tipo": "retiro"
+     },
+     "expected": {
+      "participantes": [],
+      "grupos": []
+     }
+    },
+    {
+     "query": {
+      "tipo": "aporte",
+      "periodo": "3m"
+     },
+     "expected": {
+      "participantes": [],
+      "grupos": []
+     }
+    },
+    {
+     "query": {
+      "periodo": "30d"
+     },
+     "expected": {
+      "participantes": [],
+      "grupos": []
+     }
+    },
+    {
+     "query": {
+      "q": "ang"
+     },
+     "expected": {
+      "participantes": [],
+      "grupos": []
+     }
+    },
+    {
+     "query": {
+      "q": "1000"
+     },
+     "expected": {
+      "participantes": [],
+      "grupos": []
+     }
+    },
+    {
+     "query": {
+      "q": "ana"
+     },
+     "expected": {
+      "participantes": [],
+      "grupos": []
+     }
+    }
+   ],
+   "paneles": {}
+  }
+ },
+ {
+  "name": "participants only, no valuation",
+  "hoy": "2026-03-15",
+  "trm": 4100,
+  "historial": [],
+  "movimientos": [],
+  "participantes": [
+   {
+    "fecha": "2026-01-01",
+    "nombre": "Ana",
+    "accion": "agregar"
+   },
+   {
+    "fecha": "2026-01-02",
+    "nombre": "Beto",
+    "accion": "agregar"
+   }
+  ],
+  "expected": {
+   "participantes": [
+    {
+     "nombre": "Ana",
+     "activo": true,
+     "oculto": false,
+     "cuotas": 0,
+     "valor_actual": 0,
+     "posicion": 0
+    },
+    {
+     "nombre": "Beto",
+     "activo": true,
+     "oculto": false,
+     "cuotas": 0,
+     "valor_actual": 0,
+     "posicion": 1
+    }
+   ],
+   "vistas": [
+    {
+     "query": {},
+     "expected": {
+      "participantes": [
+       "Ana",
+       "Beto"
+      ],
+      "grupos": []
+     }
+    },
+    {
+     "query": {
+      "tipo": "retiro"
+     },
+     "expected": {
+      "participantes": [
+       "Ana",
+       "Beto"
+      ],
+      "grupos": []
+     }
+    },
+    {
+     "query": {
+      "tipo": "aporte",
+      "periodo": "3m"
+     },
+     "expected": {
+      "participantes": [
+       "Ana",
+       "Beto"
+      ],
+      "grupos": []
+     }
+    },
+    {
+     "query": {
+      "periodo": "30d"
+     },
+     "expected": {
+      "participantes": [
+       "Ana",
+       "Beto"
+      ],
+      "grupos": []
+     }
+    },
+    {
+     "query": {
+      "q": "ang"
+     },
+     "expected": {
+      "participantes": [
+       "Ana",
+       "Beto"
+      ],
+      "grupos": []
+     }
+    },
+    {
+     "query": {
+      "q": "1000"
+     },
+     "expected": {
+      "participantes": [
+       "Ana",
+       "Beto"
+      ],
+      "grupos": []
+     }
+    },
+    {
+     "query": {
+      "q": "ana"
+     },
+     "expected": {
+      "participantes": [
+       "Ana",
+       "Beto"
+      ],
+      "grupos": []
+     }
+    },
+    {
+     "query": {
+      "persona": "Ana"
+     },
+     "expected": {
+      "participantes": [
+       "Ana",
+       "Beto"
+      ],
+      "grupos": []
+     }
+    }
+   ],
+   "paneles": {
+    "Ana": {
+     "nombre": "Ana",
+     "estado": "nuevo",
+     "aportes": 0,
+     "desde": "",
+     "ultimo_retiro": "",
+     "participacion_pct": 0,
+     "cuotas": 0,
+     "lados": [
+      {
+       "moneda": "usd",
+       "arriba": 0,
+       "puesto": 0,
+       "ganancia": 0,
+       "ganancia_pct": 0
+      }
+     ],
+     "periodos": {
+      "week": [],
+      "month": [],
+      "year": []
+     }
+    },
+    "Beto": {
+     "nombre": "Beto",
+     "estado": "nuevo",
+     "aportes": 0,
+     "desde": "",
+     "ultimo_retiro": "",
+     "participacion_pct": 0,
+     "cuotas": 0,
+     "lados": [
+      {
+       "moneda": "usd",
+       "arriba": 0,
+       "puesto": 0,
+       "ganancia": 0,
+       "ganancia_pct": 0
+      }
+     ],
+     "periodos": {
+      "week": [],
+      "month": [],
+      "year": []
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "typical fund with partial withdrawal and param trm",
+  "hoy": "2026-03-15",
+  "trm": 4200,
+  "historial": [
+   {
+    "fecha": "2026-01-01T10:00",
+    "valor_total": 1000,
+    "precio_cuota": 1,
+    "cuotas_circ": 1000,
+    "trm": 4000
+   },
+   {
+    "fecha": "2026-01-15T09:30",
+    "valor_total": 2200,
+    "precio_cuota": 1.1,
+    "cuotas_circ": 2000,
+    "trm": 4100
+   },
+   {
+    "fecha": "2026-02-01T09:00",
+    "valor_total": 2420,
+    "precio_cuota": 1.21,
+    "cuotas_circ": 2000,
+    "trm": 4300
+   },
+   {
+    "fecha": "2026-02-20T09:00",
+    "valor_total": 1900,
+    "precio_cuota": 1.2667,
+    "cuotas_circ": 1500,
+    "trm": 4250
+   }
+  ],
+  "movimientos": [
+   {
+    "fecha": "2026-01-01T10:00",
+    "persona": "Ana",
+    "tipo": "aporte",
+    "monto": 600,
+    "precio_cuota_dia": 1,
+    "cuotas": 600,
+    "monto_cop": 2400000,
+    "trm_dia": 4000
+   },
+   {
+    "fecha": "2026-01-01T10:00",
+    "persona": "Beto",
+    "tipo": "aporte",
+    "monto": 400,
+    "precio_cuota_dia": 1,
+    "cuotas": 400,
+    "monto_cop": 1600000,
+    "trm_dia": 4000
+   },
+   {
+    "fecha": "2026-01-15T09:30",
+    "persona": "Cata",
+    "tipo": "aporte",
+    "monto": 1100,
+    "precio_cuota_dia": 1.1,
+    "cuotas": 1000,
+    "monto_cop": 4510000,
+    "trm_dia": 4100
+   },
+   {
+    "fecha": "2026-02-20T09:00",
+    "persona": "Beto",
+    "tipo": "retiro",
+    "monto": 600,
+    "precio_cuota_dia": 1.2,
+    "cuotas": -500,
+    "monto_cop": 2550000,
+    "trm_dia": 4250
+   }
+  ],
+  "participantes": [
+   {
+    "fecha": "2026-01-01",
+    "nombre": "Ana",
+    "accion": "agregar"
+   },
+   {
+    "fecha": "2026-01-01",
+    "nombre": "Beto",
+    "accion": "agregar"
+   },
+   {
+    "fecha": "2026-01-02",
+    "nombre": "Cata",
+    "accion": "agregar"
+   }
+  ],
+  "expected": {
+   "participantes": [
+    {
+     "nombre": "Ana",
+     "activo": true,
+     "oculto": false,
+     "cuotas": 600,
+     "valor_actual": 760.02,
+     "posicion": 1
+    },
+    {
+     "nombre": "Beto",
+     "activo": true,
+     "oculto": false,
+     "cuotas": -100,
+     "valor_actual": -126.66999999999999,
+     "posicion": 2
+    },
+    {
+     "nombre": "Cata",
+     "activo": true,
+     "oculto": false,
+     "cuotas": 1000,
+     "valor_actual": 1266.7,
+     "posicion": 0
+    }
+   ],
+   "vistas": [
+    {
+     "query": {},
+     "expected": {
+      "participantes": [
+       "Cata",
+       "Ana",
+       "Beto"
+      ],
+      "grupos": [
+       {
+        "mes": "2026-02",
+        "items": [
+         {
+          "fecha": "2026-02-20T09:00",
+          "persona": "Beto",
+          "tipo": "retiro",
+          "monto": 600,
+          "precio_cuota_dia": 1.2,
+          "cuotas": -500,
+          "monto_cop": 2550000,
+          "trm_dia": 4250,
+          "saldo_pct": 125
+         }
+        ]
+       },
+       {
+        "mes": "2026-01",
+        "items": [
+         {
+          "fecha": "2026-01-15T09:30",
+          "persona": "Cata",
+          "tipo": "aporte",
+          "monto": 1100,
+          "precio_cuota_dia": 1.1,
+          "cuotas": 1000,
+          "monto_cop": 4510000,
+          "trm_dia": 4100,
+          "saldo_pct": null
+         },
+         {
+          "fecha": "2026-01-01T10:00",
+          "persona": "Ana",
+          "tipo": "aporte",
+          "monto": 600,
+          "precio_cuota_dia": 1,
+          "cuotas": 600,
+          "monto_cop": 2400000,
+          "trm_dia": 4000,
+          "saldo_pct": null
+         },
+         {
+          "fecha": "2026-01-01T10:00",
+          "persona": "Beto",
+          "tipo": "aporte",
+          "monto": 400,
+          "precio_cuota_dia": 1,
+          "cuotas": 400,
+          "monto_cop": 1600000,
+          "trm_dia": 4000,
+          "saldo_pct": null
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "query": {
+      "tipo": "retiro"
+     },
+     "expected": {
+      "participantes": [
+       "Cata",
+       "Ana",
+       "Beto"
+      ],
+      "grupos": [
+       {
+        "mes": "2026-02",
+        "items": [
+         {
+          "fecha": "2026-02-20T09:00",
+          "persona": "Beto",
+          "tipo": "retiro",
+          "monto": 600,
+          "precio_cuota_dia": 1.2,
+          "cuotas": -500,
+          "monto_cop": 2550000,
+          "trm_dia": 4250,
+          "saldo_pct": 125
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "query": {
+      "tipo": "aporte",
+      "periodo": "3m"
+     },
+     "expected": {
+      "participantes": [
+       "Cata",
+       "Ana",
+       "Beto"
+      ],
+      "grupos": [
+       {
+        "mes": "2026-01",
+        "items": [
+         {
+          "fecha": "2026-01-15T09:30",
+          "persona": "Cata",
+          "tipo": "aporte",
+          "monto": 1100,
+          "precio_cuota_dia": 1.1,
+          "cuotas": 1000,
+          "monto_cop": 4510000,
+          "trm_dia": 4100,
+          "saldo_pct": null
+         },
+         {
+          "fecha": "2026-01-01T10:00",
+          "persona": "Ana",
+          "tipo": "aporte",
+          "monto": 600,
+          "precio_cuota_dia": 1,
+          "cuotas": 600,
+          "monto_cop": 2400000,
+          "trm_dia": 4000,
+          "saldo_pct": null
+         },
+         {
+          "fecha": "2026-01-01T10:00",
+          "persona": "Beto",
+          "tipo": "aporte",
+          "monto": 400,
+          "precio_cuota_dia": 1,
+          "cuotas": 400,
+          "monto_cop": 1600000,
+          "trm_dia": 4000,
+          "saldo_pct": null
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "query": {
+      "periodo": "30d"
+     },
+     "expected": {
+      "participantes": [
+       "Cata",
+       "Ana",
+       "Beto"
+      ],
+      "grupos": [
+       {
+        "mes": "2026-02",
+        "items": [
+         {
+          "fecha": "2026-02-20T09:00",
+          "persona": "Beto",
+          "tipo": "retiro",
+          "monto": 600,
+          "precio_cuota_dia": 1.2,
+          "cuotas": -500,
+          "monto_cop": 2550000,
+          "trm_dia": 4250,
+          "saldo_pct": 125
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "query": {
+      "q": "ang"
+     },
+     "expected": {
+      "participantes": [
+       "Cata",
+       "Ana",
+       "Beto"
+      ],
+      "grupos": []
+     }
+    },
+    {
+     "query": {
+      "q": "1000"
+     },
+     "expected": {
+      "participantes": [
+       "Cata",
+       "Ana",
+       "Beto"
+      ],
+      "grupos": []
+     }
+    },
+    {
+     "query": {
+      "q": "ana"
+     },
+     "expected": {
+      "participantes": [
+       "Cata",
+       "Ana",
+       "Beto"
+      ],
+      "grupos": [
+       {
+        "mes": "2026-01",
+        "items": [
+         {
+          "fecha": "2026-01-01T10:00",
+          "persona": "Ana",
+          "tipo": "aporte",
+          "monto": 600,
+          "precio_cuota_dia": 1,
+          "cuotas": 600,
+          "monto_cop": 2400000,
+          "trm_dia": 4000,
+          "saldo_pct": null
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "query": {
+      "persona": "Ana"
+     },
+     "expected": {
+      "participantes": [
+       "Cata",
+       "Ana",
+       "Beto"
+      ],
+      "grupos": [
+       {
+        "mes": "2026-01",
+        "items": [
+         {
+          "fecha": "2026-01-01T10:00",
+          "persona": "Ana",
+          "tipo": "aporte",
+          "monto": 600,
+          "precio_cuota_dia": 1,
+          "cuotas": 600,
+          "monto_cop": 2400000,
+          "trm_dia": 4000,
+          "saldo_pct": null
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "paneles": {
+    "Ana": {
+     "nombre": "Ana",
+     "estado": "activo",
+     "aportes": 1,
+     "desde": "2026-01-01T10:00",
+     "ultimo_retiro": "",
+     "participacion_pct": 40,
+     "cuotas": 600,
+     "lados": [
+      {
+       "moneda": "usd",
+       "arriba": 760.02,
+       "puesto": 600,
+       "ganancia": 160.01999999999998,
+       "ganancia_pct": 26.669999999999995
+      },
+      {
+       "moneda": "cop",
+       "arriba": 3192084,
+       "puesto": 2400000,
+       "ganancia": 792084,
+       "ganancia_pct": 33.00349999999999
+      }
+     ],
+     "periodos": {
+      "week": [
+       {
+        "fecha": "2026-01-01T10:00",
+        "valor": 600,
+        "invertido": 600,
+        "aportado_cop": 2400000,
+        "trm": 4000,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": 0,
+        "periodo_cop_pct": 0,
+        "aporte": 600,
+        "first": true,
+        "gap": false,
+        "span": 1,
+        "inicio": "2025-12-29",
+        "actual": false
+       },
+       {
+        "fecha": "",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 0,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": true,
+        "span": 0,
+        "inicio": "2026-01-05",
+        "actual": false
+       },
+       {
+        "fecha": "2026-01-15T09:30",
+        "valor": 660,
+        "invertido": 600,
+        "aportado_cop": 2400000,
+        "trm": 4100,
+        "periodo": 60,
+        "periodo_cop": 306000,
+        "periodo_pct": 10,
+        "periodo_cop_pct": 12.75,
+        "aporte": 0,
+        "first": false,
+        "gap": false,
+        "span": 2,
+        "inicio": "2026-01-12",
+        "actual": false
+       },
+       {
+        "fecha": "",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 0,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": true,
+        "span": 0,
+        "inicio": "2026-01-19",
+        "actual": false
+       },
+       {
+        "fecha": "2026-02-01T09:00",
+        "valor": 726,
+        "invertido": 600,
+        "aportado_cop": 2400000,
+        "trm": 4300,
+        "periodo": 66,
+        "periodo_cop": 415800,
+        "periodo_pct": 10,
+        "periodo_cop_pct": 15.365853658536585,
+        "aporte": 0,
+        "first": false,
+        "gap": false,
+        "span": 2,
+        "inicio": "2026-01-26",
+        "actual": false
+       },
+       {
+        "fecha": "",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 0,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": true,
+        "span": 0,
+        "inicio": "2026-02-02",
+        "actual": false
+       },
+       {
+        "fecha": "",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 0,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": true,
+        "span": 0,
+        "inicio": "2026-02-09",
+        "actual": false
+       },
+       {
+        "fecha": "2026-02-20T09:00",
+        "valor": 760.02,
+        "invertido": 600,
+        "aportado_cop": 2400000,
+        "trm": 4250,
+        "periodo": 34.01999999999998,
+        "periodo_cop": 108285,
+        "periodo_pct": 4.685950413223138,
+        "periodo_cop_pct": 3.468671920046127,
+        "aporte": 0,
+        "first": false,
+        "gap": false,
+        "span": 3,
+        "inicio": "2026-02-16",
+        "actual": false
+       }
+      ],
+      "month": [
+       {
+        "fecha": "2026-01-15T09:30",
+        "valor": 660,
+        "invertido": 600,
+        "aportado_cop": 2400000,
+        "trm": 4100,
+        "periodo": 60,
+        "periodo_cop": 306000,
+        "periodo_pct": 10,
+        "periodo_cop_pct": 12.75,
+        "aporte": 600,
+        "first": true,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-01-01",
+        "actual": false
+       },
+       {
+        "fecha": "2026-02-20T09:00",
+        "valor": 760.02,
+        "invertido": 600,
+        "aportado_cop": 2400000,
+        "trm": 4250,
+        "periodo": 100.01999999999998,
+        "periodo_cop": 524085,
+        "periodo_pct": 15.15454545454545,
+        "periodo_cop_pct": 19.36751662971175,
+        "aporte": 0,
+        "first": false,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-02-01",
+        "actual": false
+       }
+      ],
+      "year": [
+       {
+        "fecha": "2026-02-20T09:00",
+        "valor": 760.02,
+        "invertido": 600,
+        "aportado_cop": 2400000,
+        "trm": 4250,
+        "periodo": 160.01999999999998,
+        "periodo_cop": 830085,
+        "periodo_pct": 26.669999999999998,
+        "periodo_cop_pct": 34.586875,
+        "aporte": 600,
+        "first": true,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-01-01",
+        "actual": true
+       }
+      ]
+     }
+    },
+    "Beto": {
+     "nombre": "Beto",
+     "estado": "cerrado",
+     "aportes": 1,
+     "desde": "2026-01-01T10:00",
+     "ultimo_retiro": "2026-02-20T09:00",
+     "participacion_pct": 0,
+     "cuotas": -100,
+     "lados": [
+      {
+       "moneda": "usd",
+       "arriba": 600,
+       "puesto": 400,
+       "ganancia": 73.33000000000004,
+       "ganancia_pct": 26.669999999999995
+      },
+      {
+       "moneda": "cop",
+       "arriba": 2017986,
+       "puesto": 1600000,
+       "ganancia": 417986,
+       "ganancia_pct": 33.00349999999999
+      }
+     ],
+     "periodos": {
+      "week": [
+       {
+        "fecha": "2026-01-01T10:00",
+        "valor": 400,
+        "invertido": 400,
+        "aportado_cop": 1600000,
+        "trm": 4000,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": 0,
+        "periodo_cop_pct": 0,
+        "aporte": 400,
+        "first": true,
+        "gap": false,
+        "span": 1,
+        "inicio": "2025-12-29",
+        "actual": false
+       },
+       {
+        "fecha": "",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 0,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": true,
+        "span": 0,
+        "inicio": "2026-01-05",
+        "actual": false
+       },
+       {
+        "fecha": "2026-01-15T09:30",
+        "valor": 440.00000000000006,
+        "invertido": 400,
+        "aportado_cop": 1600000,
+        "trm": 4100,
+        "periodo": 40.00000000000006,
+        "periodo_cop": 204000.00000000023,
+        "periodo_pct": 10.000000000000014,
+        "periodo_cop_pct": 12.750000000000014,
+        "aporte": 0,
+        "first": false,
+        "gap": false,
+        "span": 2,
+        "inicio": "2026-01-12",
+        "actual": false
+       },
+       {
+        "fecha": "",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 0,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": true,
+        "span": 0,
+        "inicio": "2026-01-19",
+        "actual": false
+       },
+       {
+        "fecha": "2026-02-01T09:00",
+        "valor": 484,
+        "invertido": 400,
+        "aportado_cop": 1600000,
+        "trm": 4300,
+        "periodo": 43.99999999999994,
+        "periodo_cop": 277199.99999999977,
+        "periodo_pct": 9.999999999999986,
+        "periodo_cop_pct": 15.36585365853657,
+        "aporte": 0,
+        "first": false,
+        "gap": false,
+        "span": 2,
+        "inicio": "2026-01-26",
+        "actual": false
+       },
+       {
+        "fecha": "",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 0,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": true,
+        "span": 0,
+        "inicio": "2026-02-02",
+        "actual": false
+       },
+       {
+        "fecha": "",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 0,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": true,
+        "span": 0,
+        "inicio": "2026-02-09",
+        "actual": false
+       },
+       {
+        "fecha": "2026-02-20T09:00",
+        "valor": -126.66999999999999,
+        "invertido": -200,
+        "aportado_cop": -950000,
+        "trm": 4250,
+        "periodo": -10.669999999999987,
+        "periodo_cop": -69547.5,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": -600,
+        "first": false,
+        "gap": false,
+        "span": 3,
+        "inicio": "2026-02-16",
+        "actual": false
+       }
+      ],
+      "month": [
+       {
+        "fecha": "2026-01-15T09:30",
+        "valor": 440.00000000000006,
+        "invertido": 400,
+        "aportado_cop": 1600000,
+        "trm": 4100,
+        "periodo": 40.00000000000006,
+        "periodo_cop": 204000.00000000023,
+        "periodo_pct": 10.000000000000014,
+        "periodo_cop_pct": 12.750000000000014,
+        "aporte": 400,
+        "first": true,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-01-01",
+        "actual": false
+       },
+       {
+        "fecha": "2026-02-20T09:00",
+        "valor": -126.66999999999999,
+        "invertido": -200,
+        "aportado_cop": -950000,
+        "trm": 4250,
+        "periodo": 33.329999999999956,
+        "periodo_cop": 207652.49999999977,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": -600,
+        "first": false,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-02-01",
+        "actual": false
+       }
+      ],
+      "year": [
+       {
+        "fecha": "2026-02-20T09:00",
+        "valor": -126.66999999999999,
+        "invertido": -200,
+        "aportado_cop": -950000,
+        "trm": 4250,
+        "periodo": 73.33000000000001,
+        "periodo_cop": 411652.5,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": -200,
+        "first": true,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-01-01",
+        "actual": true
+       }
+      ]
+     }
+    },
+    "Cata": {
+     "nombre": "Cata",
+     "estado": "activo",
+     "aportes": 1,
+     "desde": "2026-01-15T09:30",
+     "ultimo_retiro": "",
+     "participacion_pct": 66.66666666666666,
+     "cuotas": 1000,
+     "lados": [
+      {
+       "moneda": "usd",
+       "arriba": 1266.7,
+       "puesto": 1100,
+       "ganancia": 166.70000000000005,
+       "ganancia_pct": 15.15454545454544
+      },
+      {
+       "moneda": "cop",
+       "arriba": 5320140,
+       "puesto": 4510000,
+       "ganancia": 810140,
+       "ganancia_pct": 17.963192904656307
+      }
+     ],
+     "periodos": {
+      "week": [
+       {
+        "fecha": "2026-01-15T09:30",
+        "valor": 1100,
+        "invertido": 1100,
+        "aportado_cop": 4510000,
+        "trm": 4100,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": 0,
+        "periodo_cop_pct": 0,
+        "aporte": 1100,
+        "first": true,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-01-12",
+        "actual": false
+       },
+       {
+        "fecha": "",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 0,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": true,
+        "span": 0,
+        "inicio": "2026-01-19",
+        "actual": false
+       },
+       {
+        "fecha": "2026-02-01T09:00",
+        "valor": 1210,
+        "invertido": 1100,
+        "aportado_cop": 4510000,
+        "trm": 4300,
+        "periodo": 110,
+        "periodo_cop": 693000,
+        "periodo_pct": 10,
+        "periodo_cop_pct": 15.365853658536585,
+        "aporte": 0,
+        "first": false,
+        "gap": false,
+        "span": 2,
+        "inicio": "2026-01-26",
+        "actual": false
+       },
+       {
+        "fecha": "",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 0,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": true,
+        "span": 0,
+        "inicio": "2026-02-02",
+        "actual": false
+       },
+       {
+        "fecha": "",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 0,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": true,
+        "span": 0,
+        "inicio": "2026-02-09",
+        "actual": false
+       },
+       {
+        "fecha": "2026-02-20T09:00",
+        "valor": 1266.7,
+        "invertido": 1100,
+        "aportado_cop": 4510000,
+        "trm": 4250,
+        "periodo": 56.700000000000045,
+        "periodo_cop": 180475,
+        "periodo_pct": 4.685950413223145,
+        "periodo_cop_pct": 3.468671920046127,
+        "aporte": 0,
+        "first": false,
+        "gap": false,
+        "span": 3,
+        "inicio": "2026-02-16",
+        "actual": false
+       }
+      ],
+      "month": [
+       {
+        "fecha": "2026-01-15T09:30",
+        "valor": 1100,
+        "invertido": 1100,
+        "aportado_cop": 4510000,
+        "trm": 4100,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": 0,
+        "periodo_cop_pct": 0,
+        "aporte": 1100,
+        "first": true,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-01-01",
+        "actual": false
+       },
+       {
+        "fecha": "2026-02-20T09:00",
+        "valor": 1266.7,
+        "invertido": 1100,
+        "aportado_cop": 4510000,
+        "trm": 4250,
+        "periodo": 166.70000000000005,
+        "periodo_cop": 873475,
+        "periodo_pct": 15.15454545454546,
+        "periodo_cop_pct": 19.36751662971175,
+        "aporte": 0,
+        "first": false,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-02-01",
+        "actual": false
+       }
+      ],
+      "year": [
+       {
+        "fecha": "2026-02-20T09:00",
+        "valor": 1266.7,
+        "invertido": 1100,
+        "aportado_cop": 4510000,
+        "trm": 4250,
+        "periodo": 166.70000000000005,
+        "periodo_cop": 873475,
+        "periodo_pct": 15.15454545454546,
+        "periodo_cop_pct": 19.36751662971175,
+        "aporte": 1100,
+        "first": true,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-01-01",
+        "actual": true
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "unordered rows, same-day duplicates and mixed date formats",
+  "hoy": "2026-03-15",
+  "trm": null,
+  "historial": [
+   {
+    "fecha": "2026-02-10",
+    "valor_total": 1500,
+    "precio_cuota": 1.25,
+    "cuotas_circ": 1200,
+    "trm": 4000
+   },
+   {
+    "fecha": "2026-01-05T08:00",
+    "valor_total": 1000,
+    "precio_cuota": 1,
+    "cuotas_circ": 1000,
+    "trm": 3900
+   },
+   {
+    "fecha": "2026-02-10T15:00",
+    "valor_total": 1560,
+    "precio_cuota": 1.3,
+    "cuotas_circ": 1200,
+    "trm": 4010
+   },
+   {
+    "fecha": "2026-01-20",
+    "valor_total": 1100,
+    "precio_cuota": 1.1,
+    "cuotas_circ": 1000,
+    "trm": 0
+   }
+  ],
+  "movimientos": [
+   {
+    "fecha": "2026-01-20",
+    "persona": "Beto",
+    "tipo": "aporte",
+    "monto": 200,
+    "precio_cuota_dia": 1.1,
+    "cuotas": 181.8181818,
+    "monto_cop": 0.0001,
+    "trm_dia": 3950
+   },
+   {
+    "fecha": "2026-01-05T08:00",
+    "persona": "Ana",
+    "tipo": "aporte",
+    "monto": 1000,
+    "precio_cuota_dia": 1,
+    "cuotas": 1000,
+    "monto_cop": 3900000,
+    "trm_dia": 3900
+   },
+   {
+    "fecha": "2026-01-20",
+    "persona": "Ana",
+    "tipo": "retiro",
+    "monto": 110,
+    "precio_cuota_dia": 1.1,
+    "cuotas": -100,
+    "monto_cop": 0,
+    "trm_dia": 0
+   },
+   {
+    "fecha": "2026-02-10",
+    "persona": "Beto",
+    "tipo": "retiro",
+    "monto": 130,
+    "precio_cuota_dia": 1.3,
+    "cuotas": -100,
+    "monto_cop": 0,
+    "trm_dia": 0
+   }
+  ],
+  "participantes": [
+   {
+    "fecha": "2026-03-02",
+    "nombre": "Ana",
+    "accion": "quitar"
+   },
+   {
+    "fecha": "2026-01-01",
+    "nombre": "Ana",
+    "accion": "agregar"
+   },
+   {
+    "fecha": "2026-01-01",
+    "nombre": "Beto",
+    "accion": "agregar"
+   }
+  ],
+  "expected": {
+   "participantes": [
+    {
+     "nombre": "Beto",
+     "activo": true,
+     "oculto": false,
+     "cuotas": 81.81818179999999,
+     "valor_actual": 106.36363633999999,
+     "posicion": 1
+    },
+    {
+     "nombre": "Ana",
+     "activo": false,
+     "oculto": false,
+     "cuotas": 900,
+     "valor_actual": 1170,
+     "posicion": 0
+    }
+   ],
+   "vistas": [
+    {
+     "query": {},
+     "expected": {
+      "participantes": [
+       "Ana",
+       "Beto"
+      ],
+      "grupos": [
+       {
+        "mes": "2026-02",
+        "items": [
+         {
+          "fecha": "2026-02-10",
+          "persona": "Beto",
+          "tipo": "retiro",
+          "monto": 130,
+          "precio_cuota_dia": 1.3,
+          "cuotas": -100,
+          "monto_cop": 0,
+          "trm_dia": 0,
+          "saldo_pct": 55.000000005500006
+         }
+        ]
+       },
+       {
+        "mes": "2026-01",
+        "items": [
+         {
+          "fecha": "2026-01-20",
+          "persona": "Beto",
+          "tipo": "aporte",
+          "monto": 200,
+          "precio_cuota_dia": 1.1,
+          "cuotas": 181.8181818,
+          "monto_cop": 0.0001,
+          "trm_dia": 3950,
+          "saldo_pct": null
+         },
+         {
+          "fecha": "2026-01-20",
+          "persona": "Ana",
+          "tipo": "retiro",
+          "monto": 110,
+          "precio_cuota_dia": 1.1,
+          "cuotas": -100,
+          "monto_cop": 0,
+          "trm_dia": 0,
+          "saldo_pct": 10
+         },
+         {
+          "fecha": "2026-01-05T08:00",
+          "persona": "Ana",
+          "tipo": "aporte",
+          "monto": 1000,
+          "precio_cuota_dia": 1,
+          "cuotas": 1000,
+          "monto_cop": 3900000,
+          "trm_dia": 3900,
+          "saldo_pct": null
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "query": {
+      "tipo": "retiro"
+     },
+     "expected": {
+      "participantes": [
+       "Ana",
+       "Beto"
+      ],
+      "grupos": [
+       {
+        "mes": "2026-02",
+        "items": [
+         {
+          "fecha": "2026-02-10",
+          "persona": "Beto",
+          "tipo": "retiro",
+          "monto": 130,
+          "precio_cuota_dia": 1.3,
+          "cuotas": -100,
+          "monto_cop": 0,
+          "trm_dia": 0,
+          "saldo_pct": 55.000000005500006
+         }
+        ]
+       },
+       {
+        "mes": "2026-01",
+        "items": [
+         {
+          "fecha": "2026-01-20",
+          "persona": "Ana",
+          "tipo": "retiro",
+          "monto": 110,
+          "precio_cuota_dia": 1.1,
+          "cuotas": -100,
+          "monto_cop": 0,
+          "trm_dia": 0,
+          "saldo_pct": 10
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "query": {
+      "tipo": "aporte",
+      "periodo": "3m"
+     },
+     "expected": {
+      "participantes": [
+       "Ana",
+       "Beto"
+      ],
+      "grupos": [
+       {
+        "mes": "2026-01",
+        "items": [
+         {
+          "fecha": "2026-01-20",
+          "persona": "Beto",
+          "tipo": "aporte",
+          "monto": 200,
+          "precio_cuota_dia": 1.1,
+          "cuotas": 181.8181818,
+          "monto_cop": 0.0001,
+          "trm_dia": 3950,
+          "saldo_pct": null
+         },
+         {
+          "fecha": "2026-01-05T08:00",
+          "persona": "Ana",
+          "tipo": "aporte",
+          "monto": 1000,
+          "precio_cuota_dia": 1,
+          "cuotas": 1000,
+          "monto_cop": 3900000,
+          "trm_dia": 3900,
+          "saldo_pct": null
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "query": {
+      "periodo": "30d"
+     },
+     "expected": {
+      "participantes": [
+       "Ana",
+       "Beto"
+      ],
+      "grupos": []
+     }
+    },
+    {
+     "query": {
+      "q": "ang"
+     },
+     "expected": {
+      "participantes": [
+       "Ana",
+       "Beto"
+      ],
+      "grupos": []
+     }
+    },
+    {
+     "query": {
+      "q": "1000"
+     },
+     "expected": {
+      "participantes": [
+       "Ana",
+       "Beto"
+      ],
+      "grupos": [
+       {
+        "mes": "2026-01",
+        "items": [
+         {
+          "fecha": "2026-01-05T08:00",
+          "persona": "Ana",
+          "tipo": "aporte",
+          "monto": 1000,
+          "precio_cuota_dia": 1,
+          "cuotas": 1000,
+          "monto_cop": 3900000,
+          "trm_dia": 3900,
+          "saldo_pct": null
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "query": {
+      "q": "ana"
+     },
+     "expected": {
+      "participantes": [
+       "Ana",
+       "Beto"
+      ],
+      "grupos": [
+       {
+        "mes": "2026-01",
+        "items": [
+         {
+          "fecha": "2026-01-20",
+          "persona": "Ana",
+          "tipo": "retiro",
+          "monto": 110,
+          "precio_cuota_dia": 1.1,
+          "cuotas": -100,
+          "monto_cop": 0,
+          "trm_dia": 0,
+          "saldo_pct": 10
+         },
+         {
+          "fecha": "2026-01-05T08:00",
+          "persona": "Ana",
+          "tipo": "aporte",
+          "monto": 1000,
+          "precio_cuota_dia": 1,
+          "cuotas": 1000,
+          "monto_cop": 3900000,
+          "trm_dia": 3900,
+          "saldo_pct": null
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "query": {
+      "persona": "Beto"
+     },
+     "expected": {
+      "participantes": [
+       "Ana",
+       "Beto"
+      ],
+      "grupos": [
+       {
+        "mes": "2026-02",
+        "items": [
+         {
+          "fecha": "2026-02-10",
+          "persona": "Beto",
+          "tipo": "retiro",
+          "monto": 130,
+          "precio_cuota_dia": 1.3,
+          "cuotas": -100,
+          "monto_cop": 0,
+          "trm_dia": 0,
+          "saldo_pct": 55.000000005500006
+         }
+        ]
+       },
+       {
+        "mes": "2026-01",
+        "items": [
+         {
+          "fecha": "2026-01-20",
+          "persona": "Beto",
+          "tipo": "aporte",
+          "monto": 200,
+          "precio_cuota_dia": 1.1,
+          "cuotas": 181.8181818,
+          "monto_cop": 0.0001,
+          "trm_dia": 3950,
+          "saldo_pct": null
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "paneles": {
+    "Beto": {
+     "nombre": "Beto",
+     "estado": "activo",
+     "aportes": 1,
+     "desde": "2026-01-20",
+     "ultimo_retiro": "2026-02-10",
+     "participacion_pct": 8.333333331635801,
+     "cuotas": 81.81818179999999,
+     "lados": [
+      {
+       "moneda": "usd",
+       "arriba": 106.36363633999999,
+       "puesto": 70,
+       "ganancia": 36.36363633999997,
+       "ganancia_pct": 18.181818169999993
+      },
+      {
+       "moneda": "cop",
+       "arriba": 426518.18172339996,
+       "puesto": -521299.9999,
+       "ganancia": 947818.1816234,
+       "ganancia_pct": 947818181623.3999
+      }
+     ],
+     "periodos": {
+      "week": [
+       {
+        "fecha": "2026-01-20",
+        "valor": 199.99999998,
+        "invertido": 200,
+        "aportado_cop": 0.0001,
+        "trm": 4010,
+        "periodo": -1.9999987443952705e-8,
+        "periodo_cop": 801999.9998198001,
+        "periodo_pct": -9.999993721976352e-9,
+        "periodo_cop_pct": 802000428552.5138,
+        "aporte": 200,
+        "first": true,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-01-19",
+        "actual": false
+       },
+       {
+        "fecha": "",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 0,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": true,
+        "span": 0,
+        "inicio": "2026-01-26",
+        "actual": false
+       },
+       {
+        "fecha": "",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 0,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": true,
+        "span": 0,
+        "inicio": "2026-02-02",
+        "actual": false
+       },
+       {
+        "fecha": "2026-02-10T15:00",
+        "valor": 106.36363633999999,
+        "invertido": 70,
+        "aportado_cop": -521299.9999,
+        "trm": 4010,
+        "periodo": 36.36363635999997,
+        "periodo_cop": 145818.18180359981,
+        "periodo_pct": 51.94805195769939,
+        "periodo_cop_pct": 51.94805195769935,
+        "aporte": -130,
+        "first": false,
+        "gap": false,
+        "span": 3,
+        "inicio": "2026-02-09",
+        "actual": false
+       }
+      ],
+      "month": [
+       {
+        "fecha": "2026-01-20",
+        "valor": 199.99999998,
+        "invertido": 200,
+        "aportado_cop": 0.0001,
+        "trm": 4010,
+        "periodo": -1.9999987443952705e-8,
+        "periodo_cop": 801999.9998198001,
+        "periodo_pct": -9.999993721976352e-9,
+        "periodo_cop_pct": 802000428552.5138,
+        "aporte": 200,
+        "first": true,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-01-01",
+        "actual": false
+       },
+       {
+        "fecha": "2026-02-10T15:00",
+        "valor": 106.36363633999999,
+        "invertido": 70,
+        "aportado_cop": -521299.9999,
+        "trm": 4010,
+        "periodo": 36.36363635999997,
+        "periodo_cop": 145818.18180359981,
+        "periodo_pct": 51.94805195769939,
+        "periodo_cop_pct": 51.94805195769935,
+        "aporte": -130,
+        "first": false,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-02-01",
+        "actual": false
+       }
+      ],
+      "year": [
+       {
+        "fecha": "2026-02-10T15:00",
+        "valor": 106.36363633999999,
+        "invertido": 70,
+        "aportado_cop": -521299.9999,
+        "trm": 4010,
+        "periodo": 36.363636339999985,
+        "periodo_cop": 947818.1816234,
+        "periodo_pct": 51.9480519142857,
+        "periodo_cop_pct": null,
+        "aporte": 70,
+        "first": true,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-01-01",
+        "actual": true
+       }
+      ]
+     }
+    },
+    "Ana": {
+     "nombre": "Ana",
+     "estado": "activo",
+     "aportes": 1,
+     "desde": "2026-01-05T08:00",
+     "ultimo_retiro": "2026-01-20",
+     "participacion_pct": 91.6666666683642,
+     "cuotas": 900,
+     "lados": [
+      {
+       "moneda": "usd",
+       "arriba": 1170,
+       "puesto": 890,
+       "ganancia": 280,
+       "ganancia_pct": 30.000000000000004
+      },
+      {
+       "moneda": "cop",
+       "arriba": 4691700,
+       "puesto": 3458900,
+       "ganancia": 1232800,
+       "ganancia_pct": 33.666666666666664
+      }
+     ],
+     "periodos": {
+      "week": [
+       {
+        "fecha": "2026-01-05T08:00",
+        "valor": 1000,
+        "invertido": 1000,
+        "aportado_cop": 3900000,
+        "trm": 3900,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": 0,
+        "periodo_cop_pct": 0,
+        "aporte": 1000,
+        "first": true,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-01-05",
+        "actual": false
+       },
+       {
+        "fecha": "",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 0,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": true,
+        "span": 0,
+        "inicio": "2026-01-12",
+        "actual": false
+       },
+       {
+        "fecha": "2026-01-20",
+        "valor": 990.0000000000001,
+        "invertido": 890,
+        "aportado_cop": 3458900,
+        "trm": 4010,
+        "periodo": 100.00000000000011,
+        "periodo_cop": 511000.00000000047,
+        "periodo_pct": 11.235955056179787,
+        "periodo_cop_pct": 14.773482899187618,
+        "aporte": -110,
+        "first": false,
+        "gap": false,
+        "span": 2,
+        "inicio": "2026-01-19",
+        "actual": false
+       },
+       {
+        "fecha": "",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 0,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": true,
+        "span": 0,
+        "inicio": "2026-01-26",
+        "actual": false
+       },
+       {
+        "fecha": "",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 0,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": true,
+        "span": 0,
+        "inicio": "2026-02-02",
+        "actual": false
+       },
+       {
+        "fecha": "2026-02-10T15:00",
+        "valor": 1170,
+        "invertido": 890,
+        "aportado_cop": 3458900,
+        "trm": 4010,
+        "periodo": 179.9999999999999,
+        "periodo_cop": 721799.9999999995,
+        "periodo_pct": 18.18181818181817,
+        "periodo_cop_pct": 18.18181818181817,
+        "aporte": 0,
+        "first": false,
+        "gap": false,
+        "span": 3,
+        "inicio": "2026-02-09",
+        "actual": false
+       }
+      ],
+      "month": [
+       {
+        "fecha": "2026-01-20",
+        "valor": 990.0000000000001,
+        "invertido": 890,
+        "aportado_cop": 3458900,
+        "trm": 4010,
+        "periodo": 100.00000000000011,
+        "periodo_cop": 511000.00000000047,
+        "periodo_pct": 11.235955056179787,
+        "periodo_cop_pct": 14.773482899187618,
+        "aporte": 890,
+        "first": true,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-01-01",
+        "actual": false
+       },
+       {
+        "fecha": "2026-02-10T15:00",
+        "valor": 1170,
+        "invertido": 890,
+        "aportado_cop": 3458900,
+        "trm": 4010,
+        "periodo": 179.9999999999999,
+        "periodo_cop": 721799.9999999995,
+        "periodo_pct": 18.18181818181817,
+        "periodo_cop_pct": 18.18181818181817,
+        "aporte": 0,
+        "first": false,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-02-01",
+        "actual": false
+       }
+      ],
+      "year": [
+       {
+        "fecha": "2026-02-10T15:00",
+        "valor": 1170,
+        "invertido": 890,
+        "aportado_cop": 3458900,
+        "trm": 4010,
+        "periodo": 280,
+        "periodo_cop": 1232800,
+        "periodo_pct": 31.46067415730337,
+        "periodo_cop_pct": 35.641388880858074,
+        "aporte": 890,
+        "first": true,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-01-01",
+        "actual": true
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "legacy withdrawal without cop converts with the day snapshot trm",
+  "hoy": "2026-03-15",
+  "trm": 4500,
+  "historial": [
+   {
+    "fecha": "2026-01-01",
+    "valor_total": 1000,
+    "precio_cuota": 1,
+    "cuotas_circ": 1000,
+    "trm": 4000
+   },
+   {
+    "fecha": "2026-02-01",
+    "valor_total": 800,
+    "precio_cuota": 1.6,
+    "cuotas_circ": 500,
+    "trm": 4400
+   }
+  ],
+  "movimientos": [
+   {
+    "fecha": "2026-01-01",
+    "persona": "Ana",
+    "tipo": "aporte",
+    "monto": 1000,
+    "precio_cuota_dia": 1,
+    "cuotas": 1000,
+    "monto_cop": 4000000,
+    "trm_dia": 4000
+   },
+   {
+    "fecha": "2026-02-01",
+    "persona": "Ana",
+    "tipo": "retiro",
+    "monto": 800,
+    "precio_cuota_dia": 1.6,
+    "cuotas": -500,
+    "monto_cop": 0,
+    "trm_dia": 0
+   }
+  ],
+  "participantes": [
+   {
+    "fecha": "2026-01-01",
+    "nombre": "Ana",
+    "accion": "agregar"
+   }
+  ],
+  "expected": {
+   "participantes": [
+    {
+     "nombre": "Ana",
+     "activo": true,
+     "oculto": false,
+     "cuotas": 500,
+     "valor_actual": 800,
+     "posicion": 0
+    }
+   ],
+   "vistas": [
+    {
+     "query": {},
+     "expected": {
+      "participantes": [
+       "Ana"
+      ],
+      "grupos": [
+       {
+        "mes": "2026-02",
+        "items": [
+         {
+          "fecha": "2026-02-01",
+          "persona": "Ana",
+          "tipo": "retiro",
+          "monto": 800,
+          "precio_cuota_dia": 1.6,
+          "cuotas": -500,
+          "monto_cop": 0,
+          "trm_dia": 0,
+          "saldo_pct": 50
+         }
+        ]
+       },
+       {
+        "mes": "2026-01",
+        "items": [
+         {
+          "fecha": "2026-01-01",
+          "persona": "Ana",
+          "tipo": "aporte",
+          "monto": 1000,
+          "precio_cuota_dia": 1,
+          "cuotas": 1000,
+          "monto_cop": 4000000,
+          "trm_dia": 4000,
+          "saldo_pct": null
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "query": {
+      "tipo": "retiro"
+     },
+     "expected": {
+      "participantes": [
+       "Ana"
+      ],
+      "grupos": [
+       {
+        "mes": "2026-02",
+        "items": [
+         {
+          "fecha": "2026-02-01",
+          "persona": "Ana",
+          "tipo": "retiro",
+          "monto": 800,
+          "precio_cuota_dia": 1.6,
+          "cuotas": -500,
+          "monto_cop": 0,
+          "trm_dia": 0,
+          "saldo_pct": 50
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "query": {
+      "tipo": "aporte",
+      "periodo": "3m"
+     },
+     "expected": {
+      "participantes": [
+       "Ana"
+      ],
+      "grupos": [
+       {
+        "mes": "2026-01",
+        "items": [
+         {
+          "fecha": "2026-01-01",
+          "persona": "Ana",
+          "tipo": "aporte",
+          "monto": 1000,
+          "precio_cuota_dia": 1,
+          "cuotas": 1000,
+          "monto_cop": 4000000,
+          "trm_dia": 4000,
+          "saldo_pct": null
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "query": {
+      "periodo": "30d"
+     },
+     "expected": {
+      "participantes": [
+       "Ana"
+      ],
+      "grupos": []
+     }
+    },
+    {
+     "query": {
+      "q": "ang"
+     },
+     "expected": {
+      "participantes": [
+       "Ana"
+      ],
+      "grupos": []
+     }
+    },
+    {
+     "query": {
+      "q": "1000"
+     },
+     "expected": {
+      "participantes": [
+       "Ana"
+      ],
+      "grupos": [
+       {
+        "mes": "2026-01",
+        "items": [
+         {
+          "fecha": "2026-01-01",
+          "persona": "Ana",
+          "tipo": "aporte",
+          "monto": 1000,
+          "precio_cuota_dia": 1,
+          "cuotas": 1000,
+          "monto_cop": 4000000,
+          "trm_dia": 4000,
+          "saldo_pct": null
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "query": {
+      "q": "ana"
+     },
+     "expected": {
+      "participantes": [
+       "Ana"
+      ],
+      "grupos": [
+       {
+        "mes": "2026-02",
+        "items": [
+         {
+          "fecha": "2026-02-01",
+          "persona": "Ana",
+          "tipo": "retiro",
+          "monto": 800,
+          "precio_cuota_dia": 1.6,
+          "cuotas": -500,
+          "monto_cop": 0,
+          "trm_dia": 0,
+          "saldo_pct": 50
+         }
+        ]
+       },
+       {
+        "mes": "2026-01",
+        "items": [
+         {
+          "fecha": "2026-01-01",
+          "persona": "Ana",
+          "tipo": "aporte",
+          "monto": 1000,
+          "precio_cuota_dia": 1,
+          "cuotas": 1000,
+          "monto_cop": 4000000,
+          "trm_dia": 4000,
+          "saldo_pct": null
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "query": {
+      "persona": "Ana"
+     },
+     "expected": {
+      "participantes": [
+       "Ana"
+      ],
+      "grupos": [
+       {
+        "mes": "2026-02",
+        "items": [
+         {
+          "fecha": "2026-02-01",
+          "persona": "Ana",
+          "tipo": "retiro",
+          "monto": 800,
+          "precio_cuota_dia": 1.6,
+          "cuotas": -500,
+          "monto_cop": 0,
+          "trm_dia": 0,
+          "saldo_pct": 50
+         }
+        ]
+       },
+       {
+        "mes": "2026-01",
+        "items": [
+         {
+          "fecha": "2026-01-01",
+          "persona": "Ana",
+          "tipo": "aporte",
+          "monto": 1000,
+          "precio_cuota_dia": 1,
+          "cuotas": 1000,
+          "monto_cop": 4000000,
+          "trm_dia": 4000,
+          "saldo_pct": null
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "paneles": {
+    "Ana": {
+     "nombre": "Ana",
+     "estado": "activo",
+     "aportes": 1,
+     "desde": "2026-01-01",
+     "ultimo_retiro": "2026-02-01",
+     "participacion_pct": 100,
+     "cuotas": 500,
+     "lados": [
+      {
+       "moneda": "usd",
+       "arriba": 800,
+       "puesto": 200,
+       "ganancia": 600,
+       "ganancia_pct": 60.00000000000001
+      },
+      {
+       "moneda": "cop",
+       "arriba": 3600000,
+       "puesto": 480000,
+       "ganancia": 3120000,
+       "ganancia_pct": 80
+      }
+     ],
+     "periodos": {
+      "week": [
+       {
+        "fecha": "2026-01-01",
+        "valor": 1000,
+        "invertido": 1000,
+        "aportado_cop": 4000000,
+        "trm": 4000,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": 0,
+        "periodo_cop_pct": 0,
+        "aporte": 1000,
+        "first": true,
+        "gap": false,
+        "span": 1,
+        "inicio": "2025-12-29",
+        "actual": false
+       },
+       {
+        "fecha": "",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 0,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": true,
+        "span": 0,
+        "inicio": "2026-01-05",
+        "actual": false
+       },
+       {
+        "fecha": "",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 0,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": true,
+        "span": 0,
+        "inicio": "2026-01-12",
+        "actual": false
+       },
+       {
+        "fecha": "",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 0,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": true,
+        "span": 0,
+        "inicio": "2026-01-19",
+        "actual": false
+       },
+       {
+        "fecha": "2026-02-01",
+        "valor": 800,
+        "invertido": 200,
+        "aportado_cop": 480000,
+        "trm": 4400,
+        "periodo": 600,
+        "periodo_cop": 3040000,
+        "periodo_pct": 300,
+        "periodo_cop_pct": 633.3333333333333,
+        "aporte": -800,
+        "first": false,
+        "gap": false,
+        "span": 4,
+        "inicio": "2026-01-26",
+        "actual": false
+       }
+      ],
+      "month": [
+       {
+        "fecha": "2026-01-01",
+        "valor": 1000,
+        "invertido": 1000,
+        "aportado_cop": 4000000,
+        "trm": 4000,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": 0,
+        "periodo_cop_pct": 0,
+        "aporte": 1000,
+        "first": true,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-01-01",
+        "actual": false
+       },
+       {
+        "fecha": "2026-02-01",
+        "valor": 800,
+        "invertido": 200,
+        "aportado_cop": 480000,
+        "trm": 4400,
+        "periodo": 600,
+        "periodo_cop": 3040000,
+        "periodo_pct": 300,
+        "periodo_cop_pct": 633.3333333333333,
+        "aporte": -800,
+        "first": false,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-02-01",
+        "actual": false
+       }
+      ],
+      "year": [
+       {
+        "fecha": "2026-02-01",
+        "valor": 800,
+        "invertido": 200,
+        "aportado_cop": 480000,
+        "trm": 4400,
+        "periodo": 600,
+        "periodo_cop": 3040000,
+        "periodo_pct": 300,
+        "periodo_cop_pct": 633.3333333333333,
+        "aporte": 200,
+        "first": true,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-01-01",
+        "actual": true
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "hidden participant with shares leaves an Oculto slice",
+  "hoy": "2026-03-15",
+  "trm": null,
+  "historial": [
+   {
+    "fecha": "2026-01-01",
+    "valor_total": 1000,
+    "precio_cuota": 1,
+    "cuotas_circ": 1000,
+    "trm": 4000
+   },
+   {
+    "fecha": "2026-01-10",
+    "valor_total": 1200,
+    "precio_cuota": 1.2,
+    "cuotas_circ": 1000,
+    "trm": 4100
+   }
+  ],
+  "movimientos": [
+   {
+    "fecha": "2026-01-01",
+    "persona": "Ana",
+    "tipo": "aporte",
+    "monto": 700,
+    "precio_cuota_dia": 1,
+    "cuotas": 700,
+    "monto_cop": 2800000,
+    "trm_dia": 4000
+   },
+   {
+    "fecha": "2026-01-01",
+    "persona": "Beto",
+    "tipo": "aporte",
+    "monto": 300,
+    "precio_cuota_dia": 1,
+    "cuotas": 300,
+    "monto_cop": 1200000,
+    "trm_dia": 4000
+   }
+  ],
+  "participantes": [
+   {
+    "fecha": "2026-01-01",
+    "nombre": "Ana",
+    "accion": "agregar"
+   },
+   {
+    "fecha": "2026-01-01",
+    "nombre": "Beto",
+    "accion": "agregar"
+   },
+   {
+    "fecha": "2026-01-02",
+    "nombre": "Beto",
+    "accion": "ocultar"
+   }
+  ],
+  "expected": {
+   "participantes": [
+    {
+     "nombre": "Ana",
+     "activo": true,
+     "oculto": false,
+     "cuotas": 700,
+     "valor_actual": 840,
+     "posicion": 0
+    },
+    {
+     "nombre": "Beto",
+     "activo": true,
+     "oculto": true,
+     "cuotas": 300,
+     "valor_actual": 360,
+     "posicion": null
+    }
+   ],
+   "vistas": [
+    {
+     "query": {},
+     "expected": {
+      "participantes": [
+       "Ana"
+      ],
+      "grupos": [
+       {
+        "mes": "2026-01",
+        "items": [
+         {
+          "fecha": "2026-01-01",
+          "persona": "Ana",
+          "tipo": "aporte",
+          "monto": 700,
+          "precio_cuota_dia": 1,
+          "cuotas": 700,
+          "monto_cop": 2800000,
+          "trm_dia": 4000,
+          "saldo_pct": null
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "query": {
+      "tipo": "retiro"
+     },
+     "expected": {
+      "participantes": [
+       "Ana"
+      ],
+      "grupos": []
+     }
+    },
+    {
+     "query": {
+      "tipo": "aporte",
+      "periodo": "3m"
+     },
+     "expected": {
+      "participantes": [
+       "Ana"
+      ],
+      "grupos": [
+       {
+        "mes": "2026-01",
+        "items": [
+         {
+          "fecha": "2026-01-01",
+          "persona": "Ana",
+          "tipo": "aporte",
+          "monto": 700,
+          "precio_cuota_dia": 1,
+          "cuotas": 700,
+          "monto_cop": 2800000,
+          "trm_dia": 4000,
+          "saldo_pct": null
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "query": {
+      "periodo": "30d"
+     },
+     "expected": {
+      "participantes": [
+       "Ana"
+      ],
+      "grupos": []
+     }
+    },
+    {
+     "query": {
+      "q": "ang"
+     },
+     "expected": {
+      "participantes": [
+       "Ana"
+      ],
+      "grupos": []
+     }
+    },
+    {
+     "query": {
+      "q": "1000"
+     },
+     "expected": {
+      "participantes": [
+       "Ana"
+      ],
+      "grupos": []
+     }
+    },
+    {
+     "query": {
+      "q": "ana"
+     },
+     "expected": {
+      "participantes": [
+       "Ana"
+      ],
+      "grupos": [
+       {
+        "mes": "2026-01",
+        "items": [
+         {
+          "fecha": "2026-01-01",
+          "persona": "Ana",
+          "tipo": "aporte",
+          "monto": 700,
+          "precio_cuota_dia": 1,
+          "cuotas": 700,
+          "monto_cop": 2800000,
+          "trm_dia": 4000,
+          "saldo_pct": null
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "query": {
+      "persona": "Ana"
+     },
+     "expected": {
+      "participantes": [
+       "Ana"
+      ],
+      "grupos": [
+       {
+        "mes": "2026-01",
+        "items": [
+         {
+          "fecha": "2026-01-01",
+          "persona": "Ana",
+          "tipo": "aporte",
+          "monto": 700,
+          "precio_cuota_dia": 1,
+          "cuotas": 700,
+          "monto_cop": 2800000,
+          "trm_dia": 4000,
+          "saldo_pct": null
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "paneles": {
+    "Ana": {
+     "nombre": "Ana",
+     "estado": "activo",
+     "aportes": 1,
+     "desde": "2026-01-01",
+     "ultimo_retiro": "",
+     "participacion_pct": 70,
+     "cuotas": 700,
+     "lados": [
+      {
+       "moneda": "usd",
+       "arriba": 840,
+       "puesto": 700,
+       "ganancia": 140,
+       "ganancia_pct": 19.999999999999996
+      },
+      {
+       "moneda": "cop",
+       "arriba": 3444000,
+       "puesto": 2800000,
+       "ganancia": 644000,
+       "ganancia_pct": 23
+      }
+     ],
+     "periodos": {
+      "week": [
+       {
+        "fecha": "2026-01-01",
+        "valor": 700,
+        "invertido": 700,
+        "aportado_cop": 2800000,
+        "trm": 4000,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": 0,
+        "periodo_cop_pct": 0,
+        "aporte": 700,
+        "first": true,
+        "gap": false,
+        "span": 1,
+        "inicio": "2025-12-29",
+        "actual": false
+       },
+       {
+        "fecha": "2026-01-10",
+        "valor": 840,
+        "invertido": 700,
+        "aportado_cop": 2800000,
+        "trm": 4100,
+        "periodo": 140,
+        "periodo_cop": 644000,
+        "periodo_pct": 20,
+        "periodo_cop_pct": 23,
+        "aporte": 0,
+        "first": false,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-01-05",
+        "actual": false
+       }
+      ],
+      "month": [
+       {
+        "fecha": "2026-01-10",
+        "valor": 840,
+        "invertido": 700,
+        "aportado_cop": 2800000,
+        "trm": 4100,
+        "periodo": 140,
+        "periodo_cop": 644000,
+        "periodo_pct": 20,
+        "periodo_cop_pct": 23,
+        "aporte": 700,
+        "first": true,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-01-01",
+        "actual": false
+       }
+      ],
+      "year": [
+       {
+        "fecha": "2026-01-10",
+        "valor": 840,
+        "invertido": 700,
+        "aportado_cop": 2800000,
+        "trm": 4100,
+        "periodo": 140,
+        "periodo_cop": 644000,
+        "periodo_pct": 20,
+        "periodo_cop_pct": 23,
+        "aporte": 700,
+        "first": true,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-01-01",
+        "actual": true
+       }
+      ]
+     }
+    },
+    "Beto": {
+     "nombre": "Beto",
+     "estado": "activo",
+     "aportes": 1,
+     "desde": "2026-01-01",
+     "ultimo_retiro": "",
+     "participacion_pct": 30,
+     "cuotas": 300,
+     "lados": [
+      {
+       "moneda": "usd",
+       "arriba": 360,
+       "puesto": 300,
+       "ganancia": 60,
+       "ganancia_pct": 19.999999999999996
+      },
+      {
+       "moneda": "cop",
+       "arriba": 1476000,
+       "puesto": 1200000,
+       "ganancia": 276000,
+       "ganancia_pct": 23
+      }
+     ],
+     "periodos": {
+      "week": [
+       {
+        "fecha": "2026-01-01",
+        "valor": 300,
+        "invertido": 300,
+        "aportado_cop": 1200000,
+        "trm": 4000,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": 0,
+        "periodo_cop_pct": 0,
+        "aporte": 300,
+        "first": true,
+        "gap": false,
+        "span": 1,
+        "inicio": "2025-12-29",
+        "actual": false
+       },
+       {
+        "fecha": "2026-01-10",
+        "valor": 360,
+        "invertido": 300,
+        "aportado_cop": 1200000,
+        "trm": 4100,
+        "periodo": 60,
+        "periodo_cop": 276000,
+        "periodo_pct": 20,
+        "periodo_cop_pct": 23,
+        "aporte": 0,
+        "first": false,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-01-05",
+        "actual": false
+       }
+      ],
+      "month": [
+       {
+        "fecha": "2026-01-10",
+        "valor": 360,
+        "invertido": 300,
+        "aportado_cop": 1200000,
+        "trm": 4100,
+        "periodo": 60,
+        "periodo_cop": 276000,
+        "periodo_pct": 20,
+        "periodo_cop_pct": 23,
+        "aporte": 300,
+        "first": true,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-01-01",
+        "actual": false
+       }
+      ],
+      "year": [
+       {
+        "fecha": "2026-01-10",
+        "valor": 360,
+        "invertido": 300,
+        "aportado_cop": 1200000,
+        "trm": 4100,
+        "periodo": 60,
+        "periodo_cop": 276000,
+        "periodo_pct": 20,
+        "periodo_cop_pct": 23,
+        "aporte": 300,
+        "first": true,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-01-01",
+        "actual": true
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "everyone withdrew: no visible participants",
+  "hoy": "2026-03-15",
+  "trm": null,
+  "historial": [
+   {
+    "fecha": "2026-01-01",
+    "valor_total": 1000,
+    "precio_cuota": 1,
+    "cuotas_circ": 1000,
+    "trm": 4000
+   },
+   {
+    "fecha": "2026-02-01",
+    "valor_total": 0,
+    "precio_cuota": 1,
+    "cuotas_circ": 0,
+    "trm": 4000
+   }
+  ],
+  "movimientos": [
+   {
+    "fecha": "2026-01-01",
+    "persona": "Ana",
+    "tipo": "aporte",
+    "monto": 1000,
+    "precio_cuota_dia": 1,
+    "cuotas": 1000,
+    "monto_cop": 4000000,
+    "trm_dia": 4000
+   },
+   {
+    "fecha": "2026-02-01",
+    "persona": "Ana",
+    "tipo": "retiro",
+    "monto": 1000,
+    "precio_cuota_dia": 1,
+    "cuotas": -1000,
+    "monto_cop": 4000000,
+    "trm_dia": 4000
+   }
+  ],
+  "participantes": [
+   {
+    "fecha": "2026-01-01",
+    "nombre": "Ana",
+    "accion": "agregar"
+   },
+   {
+    "fecha": "2026-02-01",
+    "nombre": "Ana",
+    "accion": "quitar"
+   }
+  ],
+  "expected": {
+   "participantes": [
+    {
+     "nombre": "Ana",
+     "activo": false,
+     "oculto": false,
+     "cuotas": 0,
+     "valor_actual": 0,
+     "posicion": 0
+    }
+   ],
+   "vistas": [
+    {
+     "query": {},
+     "expected": {
+      "participantes": [
+       "Ana"
+      ],
+      "grupos": [
+       {
+        "mes": "2026-02",
+        "items": [
+         {
+          "fecha": "2026-02-01",
+          "persona": "Ana",
+          "tipo": "retiro",
+          "monto": 1000,
+          "precio_cuota_dia": 1,
+          "cuotas": -1000,
+          "monto_cop": 4000000,
+          "trm_dia": 4000,
+          "saldo_pct": 100
+         }
+        ]
+       },
+       {
+        "mes": "2026-01",
+        "items": [
+         {
+          "fecha": "2026-01-01",
+          "persona": "Ana",
+          "tipo": "aporte",
+          "monto": 1000,
+          "precio_cuota_dia": 1,
+          "cuotas": 1000,
+          "monto_cop": 4000000,
+          "trm_dia": 4000,
+          "saldo_pct": null
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "query": {
+      "tipo": "retiro"
+     },
+     "expected": {
+      "participantes": [
+       "Ana"
+      ],
+      "grupos": [
+       {
+        "mes": "2026-02",
+        "items": [
+         {
+          "fecha": "2026-02-01",
+          "persona": "Ana",
+          "tipo": "retiro",
+          "monto": 1000,
+          "precio_cuota_dia": 1,
+          "cuotas": -1000,
+          "monto_cop": 4000000,
+          "trm_dia": 4000,
+          "saldo_pct": 100
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "query": {
+      "tipo": "aporte",
+      "periodo": "3m"
+     },
+     "expected": {
+      "participantes": [
+       "Ana"
+      ],
+      "grupos": [
+       {
+        "mes": "2026-01",
+        "items": [
+         {
+          "fecha": "2026-01-01",
+          "persona": "Ana",
+          "tipo": "aporte",
+          "monto": 1000,
+          "precio_cuota_dia": 1,
+          "cuotas": 1000,
+          "monto_cop": 4000000,
+          "trm_dia": 4000,
+          "saldo_pct": null
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "query": {
+      "periodo": "30d"
+     },
+     "expected": {
+      "participantes": [
+       "Ana"
+      ],
+      "grupos": []
+     }
+    },
+    {
+     "query": {
+      "q": "ang"
+     },
+     "expected": {
+      "participantes": [
+       "Ana"
+      ],
+      "grupos": []
+     }
+    },
+    {
+     "query": {
+      "q": "1000"
+     },
+     "expected": {
+      "participantes": [
+       "Ana"
+      ],
+      "grupos": [
+       {
+        "mes": "2026-02",
+        "items": [
+         {
+          "fecha": "2026-02-01",
+          "persona": "Ana",
+          "tipo": "retiro",
+          "monto": 1000,
+          "precio_cuota_dia": 1,
+          "cuotas": -1000,
+          "monto_cop": 4000000,
+          "trm_dia": 4000,
+          "saldo_pct": 100
+         }
+        ]
+       },
+       {
+        "mes": "2026-01",
+        "items": [
+         {
+          "fecha": "2026-01-01",
+          "persona": "Ana",
+          "tipo": "aporte",
+          "monto": 1000,
+          "precio_cuota_dia": 1,
+          "cuotas": 1000,
+          "monto_cop": 4000000,
+          "trm_dia": 4000,
+          "saldo_pct": null
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "query": {
+      "q": "ana"
+     },
+     "expected": {
+      "participantes": [
+       "Ana"
+      ],
+      "grupos": [
+       {
+        "mes": "2026-02",
+        "items": [
+         {
+          "fecha": "2026-02-01",
+          "persona": "Ana",
+          "tipo": "retiro",
+          "monto": 1000,
+          "precio_cuota_dia": 1,
+          "cuotas": -1000,
+          "monto_cop": 4000000,
+          "trm_dia": 4000,
+          "saldo_pct": 100
+         }
+        ]
+       },
+       {
+        "mes": "2026-01",
+        "items": [
+         {
+          "fecha": "2026-01-01",
+          "persona": "Ana",
+          "tipo": "aporte",
+          "monto": 1000,
+          "precio_cuota_dia": 1,
+          "cuotas": 1000,
+          "monto_cop": 4000000,
+          "trm_dia": 4000,
+          "saldo_pct": null
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "query": {
+      "persona": "Ana"
+     },
+     "expected": {
+      "participantes": [
+       "Ana"
+      ],
+      "grupos": [
+       {
+        "mes": "2026-02",
+        "items": [
+         {
+          "fecha": "2026-02-01",
+          "persona": "Ana",
+          "tipo": "retiro",
+          "monto": 1000,
+          "precio_cuota_dia": 1,
+          "cuotas": -1000,
+          "monto_cop": 4000000,
+          "trm_dia": 4000,
+          "saldo_pct": 100
+         }
+        ]
+       },
+       {
+        "mes": "2026-01",
+        "items": [
+         {
+          "fecha": "2026-01-01",
+          "persona": "Ana",
+          "tipo": "aporte",
+          "monto": 1000,
+          "precio_cuota_dia": 1,
+          "cuotas": 1000,
+          "monto_cop": 4000000,
+          "trm_dia": 4000,
+          "saldo_pct": null
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "paneles": {
+    "Ana": {
+     "nombre": "Ana",
+     "estado": "cerrado",
+     "aportes": 1,
+     "desde": "2026-01-01",
+     "ultimo_retiro": "2026-02-01",
+     "participacion_pct": 0,
+     "cuotas": 0,
+     "lados": [
+      {
+       "moneda": "usd",
+       "arriba": 1000,
+       "puesto": 1000,
+       "ganancia": 0,
+       "ganancia_pct": 0
+      },
+      {
+       "moneda": "cop",
+       "arriba": 4000000,
+       "puesto": 4000000,
+       "ganancia": 0,
+       "ganancia_pct": 0
+      }
+     ],
+     "periodos": {
+      "week": [
+       {
+        "fecha": "2026-01-01",
+        "valor": 1000,
+        "invertido": 1000,
+        "aportado_cop": 4000000,
+        "trm": 4000,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": 0,
+        "periodo_cop_pct": 0,
+        "aporte": 1000,
+        "first": true,
+        "gap": false,
+        "span": 1,
+        "inicio": "2025-12-29",
+        "actual": false
+       },
+       {
+        "fecha": "",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 0,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": true,
+        "span": 0,
+        "inicio": "2026-01-05",
+        "actual": false
+       },
+       {
+        "fecha": "",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 0,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": true,
+        "span": 0,
+        "inicio": "2026-01-12",
+        "actual": false
+       },
+       {
+        "fecha": "",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 0,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": true,
+        "span": 0,
+        "inicio": "2026-01-19",
+        "actual": false
+       },
+       {
+        "fecha": "2026-02-01",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 4000,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": -1000,
+        "first": false,
+        "gap": false,
+        "span": 4,
+        "inicio": "2026-01-26",
+        "actual": false
+       }
+      ],
+      "month": [
+       {
+        "fecha": "2026-01-01",
+        "valor": 1000,
+        "invertido": 1000,
+        "aportado_cop": 4000000,
+        "trm": 4000,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": 0,
+        "periodo_cop_pct": 0,
+        "aporte": 1000,
+        "first": true,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-01-01",
+        "actual": false
+       },
+       {
+        "fecha": "2026-02-01",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 4000,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": -1000,
+        "first": false,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-02-01",
+        "actual": false
+       }
+      ],
+      "year": [
+       {
+        "fecha": "2026-02-01",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 4000,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": true,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-01-01",
+        "actual": true
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "removed participant with shares stays as history; worthless fund",
+  "hoy": "2026-03-15",
+  "trm": null,
+  "historial": [
+   {
+    "fecha": "2026-01-01",
+    "valor_total": 1000,
+    "precio_cuota": 1,
+    "cuotas_circ": 1000,
+    "trm": 4000
+   },
+   {
+    "fecha": "2026-02-15",
+    "valor_total": 0,
+    "precio_cuota": 0,
+    "cuotas_circ": 1000,
+    "trm": 4000
+   }
+  ],
+  "movimientos": [
+   {
+    "fecha": "2026-01-01",
+    "persona": "Ana",
+    "tipo": "aporte",
+    "monto": 500,
+    "precio_cuota_dia": 1,
+    "cuotas": 500,
+    "monto_cop": 2000000,
+    "trm_dia": 4000
+   },
+   {
+    "fecha": "2026-01-01",
+    "persona": "Beto",
+    "tipo": "aporte",
+    "monto": 500,
+    "precio_cuota_dia": 1,
+    "cuotas": 500,
+    "monto_cop": 2000000,
+    "trm_dia": 4000
+   }
+  ],
+  "participantes": [
+   {
+    "fecha": "2026-01-01",
+    "nombre": "Ana",
+    "accion": "agregar"
+   },
+   {
+    "fecha": "2026-01-01",
+    "nombre": "Beto",
+    "accion": "agregar"
+   },
+   {
+    "fecha": "2026-02-01",
+    "nombre": "Beto",
+    "accion": "quitar"
+   }
+  ],
+  "expected": {
+   "participantes": [
+    {
+     "nombre": "Ana",
+     "activo": true,
+     "oculto": false,
+     "cuotas": 500,
+     "valor_actual": 0,
+     "posicion": 0
+    },
+    {
+     "nombre": "Beto",
+     "activo": false,
+     "oculto": false,
+     "cuotas": 500,
+     "valor_actual": 0,
+     "posicion": 1
+    }
+   ],
+   "vistas": [
+    {
+     "query": {},
+     "expected": {
+      "participantes": [
+       "Ana",
+       "Beto"
+      ],
+      "grupos": [
+       {
+        "mes": "2026-01",
+        "items": [
+         {
+          "fecha": "2026-01-01",
+          "persona": "Ana",
+          "tipo": "aporte",
+          "monto": 500,
+          "precio_cuota_dia": 1,
+          "cuotas": 500,
+          "monto_cop": 2000000,
+          "trm_dia": 4000,
+          "saldo_pct": null
+         },
+         {
+          "fecha": "2026-01-01",
+          "persona": "Beto",
+          "tipo": "aporte",
+          "monto": 500,
+          "precio_cuota_dia": 1,
+          "cuotas": 500,
+          "monto_cop": 2000000,
+          "trm_dia": 4000,
+          "saldo_pct": null
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "query": {
+      "tipo": "retiro"
+     },
+     "expected": {
+      "participantes": [
+       "Ana",
+       "Beto"
+      ],
+      "grupos": []
+     }
+    },
+    {
+     "query": {
+      "tipo": "aporte",
+      "periodo": "3m"
+     },
+     "expected": {
+      "participantes": [
+       "Ana",
+       "Beto"
+      ],
+      "grupos": [
+       {
+        "mes": "2026-01",
+        "items": [
+         {
+          "fecha": "2026-01-01",
+          "persona": "Ana",
+          "tipo": "aporte",
+          "monto": 500,
+          "precio_cuota_dia": 1,
+          "cuotas": 500,
+          "monto_cop": 2000000,
+          "trm_dia": 4000,
+          "saldo_pct": null
+         },
+         {
+          "fecha": "2026-01-01",
+          "persona": "Beto",
+          "tipo": "aporte",
+          "monto": 500,
+          "precio_cuota_dia": 1,
+          "cuotas": 500,
+          "monto_cop": 2000000,
+          "trm_dia": 4000,
+          "saldo_pct": null
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "query": {
+      "periodo": "30d"
+     },
+     "expected": {
+      "participantes": [
+       "Ana",
+       "Beto"
+      ],
+      "grupos": []
+     }
+    },
+    {
+     "query": {
+      "q": "ang"
+     },
+     "expected": {
+      "participantes": [
+       "Ana",
+       "Beto"
+      ],
+      "grupos": []
+     }
+    },
+    {
+     "query": {
+      "q": "1000"
+     },
+     "expected": {
+      "participantes": [
+       "Ana",
+       "Beto"
+      ],
+      "grupos": []
+     }
+    },
+    {
+     "query": {
+      "q": "ana"
+     },
+     "expected": {
+      "participantes": [
+       "Ana",
+       "Beto"
+      ],
+      "grupos": [
+       {
+        "mes": "2026-01",
+        "items": [
+         {
+          "fecha": "2026-01-01",
+          "persona": "Ana",
+          "tipo": "aporte",
+          "monto": 500,
+          "precio_cuota_dia": 1,
+          "cuotas": 500,
+          "monto_cop": 2000000,
+          "trm_dia": 4000,
+          "saldo_pct": null
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "query": {
+      "persona": "Ana"
+     },
+     "expected": {
+      "participantes": [
+       "Ana",
+       "Beto"
+      ],
+      "grupos": [
+       {
+        "mes": "2026-01",
+        "items": [
+         {
+          "fecha": "2026-01-01",
+          "persona": "Ana",
+          "tipo": "aporte",
+          "monto": 500,
+          "precio_cuota_dia": 1,
+          "cuotas": 500,
+          "monto_cop": 2000000,
+          "trm_dia": 4000,
+          "saldo_pct": null
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "paneles": {
+    "Ana": {
+     "nombre": "Ana",
+     "estado": "activo",
+     "aportes": 1,
+     "desde": "2026-01-01",
+     "ultimo_retiro": "",
+     "participacion_pct": 50,
+     "cuotas": 500,
+     "lados": [
+      {
+       "moneda": "usd",
+       "arriba": 0,
+       "puesto": 500,
+       "ganancia": -500,
+       "ganancia_pct": -100
+      },
+      {
+       "moneda": "cop",
+       "arriba": 0,
+       "puesto": 2000000,
+       "ganancia": -2000000,
+       "ganancia_pct": -100
+      }
+     ],
+     "periodos": {
+      "week": [
+       {
+        "fecha": "2026-01-01",
+        "valor": 500,
+        "invertido": 500,
+        "aportado_cop": 2000000,
+        "trm": 4000,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": 0,
+        "periodo_cop_pct": 0,
+        "aporte": 500,
+        "first": true,
+        "gap": false,
+        "span": 1,
+        "inicio": "2025-12-29",
+        "actual": false
+       },
+       {
+        "fecha": "",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 0,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": true,
+        "span": 0,
+        "inicio": "2026-01-05",
+        "actual": false
+       },
+       {
+        "fecha": "",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 0,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": true,
+        "span": 0,
+        "inicio": "2026-01-12",
+        "actual": false
+       },
+       {
+        "fecha": "",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 0,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": true,
+        "span": 0,
+        "inicio": "2026-01-19",
+        "actual": false
+       },
+       {
+        "fecha": "",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 0,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": true,
+        "span": 0,
+        "inicio": "2026-01-26",
+        "actual": false
+       },
+       {
+        "fecha": "",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 0,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": true,
+        "span": 0,
+        "inicio": "2026-02-02",
+        "actual": false
+       },
+       {
+        "fecha": "2026-02-15",
+        "valor": 0,
+        "invertido": 500,
+        "aportado_cop": 2000000,
+        "trm": 4000,
+        "periodo": -500,
+        "periodo_cop": -2000000,
+        "periodo_pct": -100,
+        "periodo_cop_pct": -100,
+        "aporte": 0,
+        "first": false,
+        "gap": false,
+        "span": 6,
+        "inicio": "2026-02-09",
+        "actual": false
+       }
+      ],
+      "month": [
+       {
+        "fecha": "2026-01-01",
+        "valor": 500,
+        "invertido": 500,
+        "aportado_cop": 2000000,
+        "trm": 4000,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": 0,
+        "periodo_cop_pct": 0,
+        "aporte": 500,
+        "first": true,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-01-01",
+        "actual": false
+       },
+       {
+        "fecha": "2026-02-15",
+        "valor": 0,
+        "invertido": 500,
+        "aportado_cop": 2000000,
+        "trm": 4000,
+        "periodo": -500,
+        "periodo_cop": -2000000,
+        "periodo_pct": -100,
+        "periodo_cop_pct": -100,
+        "aporte": 0,
+        "first": false,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-02-01",
+        "actual": false
+       }
+      ],
+      "year": [
+       {
+        "fecha": "2026-02-15",
+        "valor": 0,
+        "invertido": 500,
+        "aportado_cop": 2000000,
+        "trm": 4000,
+        "periodo": -500,
+        "periodo_cop": -2000000,
+        "periodo_pct": -100,
+        "periodo_cop_pct": -100,
+        "aporte": 500,
+        "first": true,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-01-01",
+        "actual": true
+       }
+      ]
+     }
+    },
+    "Beto": {
+     "nombre": "Beto",
+     "estado": "activo",
+     "aportes": 1,
+     "desde": "2026-01-01",
+     "ultimo_retiro": "",
+     "participacion_pct": 50,
+     "cuotas": 500,
+     "lados": [
+      {
+       "moneda": "usd",
+       "arriba": 0,
+       "puesto": 500,
+       "ganancia": -500,
+       "ganancia_pct": -100
+      },
+      {
+       "moneda": "cop",
+       "arriba": 0,
+       "puesto": 2000000,
+       "ganancia": -2000000,
+       "ganancia_pct": -100
+      }
+     ],
+     "periodos": {
+      "week": [
+       {
+        "fecha": "2026-01-01",
+        "valor": 500,
+        "invertido": 500,
+        "aportado_cop": 2000000,
+        "trm": 4000,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": 0,
+        "periodo_cop_pct": 0,
+        "aporte": 500,
+        "first": true,
+        "gap": false,
+        "span": 1,
+        "inicio": "2025-12-29",
+        "actual": false
+       },
+       {
+        "fecha": "",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 0,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": true,
+        "span": 0,
+        "inicio": "2026-01-05",
+        "actual": false
+       },
+       {
+        "fecha": "",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 0,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": true,
+        "span": 0,
+        "inicio": "2026-01-12",
+        "actual": false
+       },
+       {
+        "fecha": "",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 0,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": true,
+        "span": 0,
+        "inicio": "2026-01-19",
+        "actual": false
+       },
+       {
+        "fecha": "",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 0,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": true,
+        "span": 0,
+        "inicio": "2026-01-26",
+        "actual": false
+       },
+       {
+        "fecha": "",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 0,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": true,
+        "span": 0,
+        "inicio": "2026-02-02",
+        "actual": false
+       },
+       {
+        "fecha": "2026-02-15",
+        "valor": 0,
+        "invertido": 500,
+        "aportado_cop": 2000000,
+        "trm": 4000,
+        "periodo": -500,
+        "periodo_cop": -2000000,
+        "periodo_pct": -100,
+        "periodo_cop_pct": -100,
+        "aporte": 0,
+        "first": false,
+        "gap": false,
+        "span": 6,
+        "inicio": "2026-02-09",
+        "actual": false
+       }
+      ],
+      "month": [
+       {
+        "fecha": "2026-01-01",
+        "valor": 500,
+        "invertido": 500,
+        "aportado_cop": 2000000,
+        "trm": 4000,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": 0,
+        "periodo_cop_pct": 0,
+        "aporte": 500,
+        "first": true,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-01-01",
+        "actual": false
+       },
+       {
+        "fecha": "2026-02-15",
+        "valor": 0,
+        "invertido": 500,
+        "aportado_cop": 2000000,
+        "trm": 4000,
+        "periodo": -500,
+        "periodo_cop": -2000000,
+        "periodo_pct": -100,
+        "periodo_cop_pct": -100,
+        "aporte": 0,
+        "first": false,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-02-01",
+        "actual": false
+       }
+      ],
+      "year": [
+       {
+        "fecha": "2026-02-15",
+        "valor": 0,
+        "invertido": 500,
+        "aportado_cop": 2000000,
+        "trm": 4000,
+        "periodo": -500,
+        "periodo_cop": -2000000,
+        "periodo_pct": -100,
+        "periodo_cop_pct": -100,
+        "aporte": 500,
+        "first": true,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-01-01",
+        "actual": true
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "hidden slice of 2% is shown",
+  "hoy": "2026-03-15",
+  "trm": null,
+  "historial": [
+   {
+    "fecha": "2026-01-01",
+    "valor_total": 1000,
+    "precio_cuota": 1,
+    "cuotas_circ": 1000,
+    "trm": 4000
+   }
+  ],
+  "movimientos": [
+   {
+    "fecha": "2026-01-01",
+    "persona": "Ana",
+    "tipo": "aporte",
+    "monto": 980,
+    "precio_cuota_dia": 1,
+    "cuotas": 980,
+    "monto_cop": 3920000,
+    "trm_dia": 4000
+   },
+   {
+    "fecha": "2026-01-01",
+    "persona": "Beto",
+    "tipo": "aporte",
+    "monto": 20,
+    "precio_cuota_dia": 1,
+    "cuotas": 20,
+    "monto_cop": 80000,
+    "trm_dia": 4000
+   }
+  ],
+  "participantes": [
+   {
+    "fecha": "2026-01-01",
+    "nombre": "Ana",
+    "accion": "agregar"
+   },
+   {
+    "fecha": "2026-01-01",
+    "nombre": "Beto",
+    "accion": "agregar"
+   },
+   {
+    "fecha": "2026-01-02",
+    "nombre": "Beto",
+    "accion": "ocultar"
+   }
+  ],
+  "expected": {
+   "participantes": [
+    {
+     "nombre": "Ana",
+     "activo": true,
+     "oculto": false,
+     "cuotas": 980,
+     "valor_actual": 980,
+     "posicion": 0
+    },
+    {
+     "nombre": "Beto",
+     "activo": true,
+     "oculto": true,
+     "cuotas": 20,
+     "valor_actual": 20,
+     "posicion": null
+    }
+   ],
+   "vistas": [
+    {
+     "query": {},
+     "expected": {
+      "participantes": [
+       "Ana"
+      ],
+      "grupos": [
+       {
+        "mes": "2026-01",
+        "items": [
+         {
+          "fecha": "2026-01-01",
+          "persona": "Ana",
+          "tipo": "aporte",
+          "monto": 980,
+          "precio_cuota_dia": 1,
+          "cuotas": 980,
+          "monto_cop": 3920000,
+          "trm_dia": 4000,
+          "saldo_pct": null
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "query": {
+      "tipo": "retiro"
+     },
+     "expected": {
+      "participantes": [
+       "Ana"
+      ],
+      "grupos": []
+     }
+    },
+    {
+     "query": {
+      "tipo": "aporte",
+      "periodo": "3m"
+     },
+     "expected": {
+      "participantes": [
+       "Ana"
+      ],
+      "grupos": [
+       {
+        "mes": "2026-01",
+        "items": [
+         {
+          "fecha": "2026-01-01",
+          "persona": "Ana",
+          "tipo": "aporte",
+          "monto": 980,
+          "precio_cuota_dia": 1,
+          "cuotas": 980,
+          "monto_cop": 3920000,
+          "trm_dia": 4000,
+          "saldo_pct": null
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "query": {
+      "periodo": "30d"
+     },
+     "expected": {
+      "participantes": [
+       "Ana"
+      ],
+      "grupos": []
+     }
+    },
+    {
+     "query": {
+      "q": "ang"
+     },
+     "expected": {
+      "participantes": [
+       "Ana"
+      ],
+      "grupos": []
+     }
+    },
+    {
+     "query": {
+      "q": "1000"
+     },
+     "expected": {
+      "participantes": [
+       "Ana"
+      ],
+      "grupos": []
+     }
+    },
+    {
+     "query": {
+      "q": "ana"
+     },
+     "expected": {
+      "participantes": [
+       "Ana"
+      ],
+      "grupos": [
+       {
+        "mes": "2026-01",
+        "items": [
+         {
+          "fecha": "2026-01-01",
+          "persona": "Ana",
+          "tipo": "aporte",
+          "monto": 980,
+          "precio_cuota_dia": 1,
+          "cuotas": 980,
+          "monto_cop": 3920000,
+          "trm_dia": 4000,
+          "saldo_pct": null
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "query": {
+      "persona": "Ana"
+     },
+     "expected": {
+      "participantes": [
+       "Ana"
+      ],
+      "grupos": [
+       {
+        "mes": "2026-01",
+        "items": [
+         {
+          "fecha": "2026-01-01",
+          "persona": "Ana",
+          "tipo": "aporte",
+          "monto": 980,
+          "precio_cuota_dia": 1,
+          "cuotas": 980,
+          "monto_cop": 3920000,
+          "trm_dia": 4000,
+          "saldo_pct": null
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "paneles": {
+    "Ana": {
+     "nombre": "Ana",
+     "estado": "activo",
+     "aportes": 1,
+     "desde": "2026-01-01",
+     "ultimo_retiro": "",
+     "participacion_pct": 98,
+     "cuotas": 980,
+     "lados": [
+      {
+       "moneda": "usd",
+       "arriba": 980,
+       "puesto": 980,
+       "ganancia": 0,
+       "ganancia_pct": 0
+      },
+      {
+       "moneda": "cop",
+       "arriba": 3920000,
+       "puesto": 3920000,
+       "ganancia": 0,
+       "ganancia_pct": 0
+      }
+     ],
+     "periodos": {
+      "week": [
+       {
+        "fecha": "2026-01-01",
+        "valor": 980,
+        "invertido": 980,
+        "aportado_cop": 3920000,
+        "trm": 4000,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": 0,
+        "periodo_cop_pct": 0,
+        "aporte": 980,
+        "first": true,
+        "gap": false,
+        "span": 1,
+        "inicio": "2025-12-29",
+        "actual": false
+       }
+      ],
+      "month": [
+       {
+        "fecha": "2026-01-01",
+        "valor": 980,
+        "invertido": 980,
+        "aportado_cop": 3920000,
+        "trm": 4000,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": 0,
+        "periodo_cop_pct": 0,
+        "aporte": 980,
+        "first": true,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-01-01",
+        "actual": false
+       }
+      ],
+      "year": [
+       {
+        "fecha": "2026-01-01",
+        "valor": 980,
+        "invertido": 980,
+        "aportado_cop": 3920000,
+        "trm": 4000,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": 0,
+        "periodo_cop_pct": 0,
+        "aporte": 980,
+        "first": true,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-01-01",
+        "actual": true
+       }
+      ]
+     }
+    },
+    "Beto": {
+     "nombre": "Beto",
+     "estado": "activo",
+     "aportes": 1,
+     "desde": "2026-01-01",
+     "ultimo_retiro": "",
+     "participacion_pct": 2,
+     "cuotas": 20,
+     "lados": [
+      {
+       "moneda": "usd",
+       "arriba": 20,
+       "puesto": 20,
+       "ganancia": 0,
+       "ganancia_pct": 0
+      },
+      {
+       "moneda": "cop",
+       "arriba": 80000,
+       "puesto": 80000,
+       "ganancia": 0,
+       "ganancia_pct": 0
+      }
+     ],
+     "periodos": {
+      "week": [
+       {
+        "fecha": "2026-01-01",
+        "valor": 20,
+        "invertido": 20,
+        "aportado_cop": 80000,
+        "trm": 4000,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": 0,
+        "periodo_cop_pct": 0,
+        "aporte": 20,
+        "first": true,
+        "gap": false,
+        "span": 1,
+        "inicio": "2025-12-29",
+        "actual": false
+       }
+      ],
+      "month": [
+       {
+        "fecha": "2026-01-01",
+        "valor": 20,
+        "invertido": 20,
+        "aportado_cop": 80000,
+        "trm": 4000,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": 0,
+        "periodo_cop_pct": 0,
+        "aporte": 20,
+        "first": true,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-01-01",
+        "actual": false
+       }
+      ],
+      "year": [
+       {
+        "fecha": "2026-01-01",
+        "valor": 20,
+        "invertido": 20,
+        "aportado_cop": 80000,
+        "trm": 4000,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": 0,
+        "periodo_cop_pct": 0,
+        "aporte": 20,
+        "first": true,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-01-01",
+        "actual": true
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "hidden slice of 0.3% is dropped",
+  "hoy": "2026-03-15",
+  "trm": null,
+  "historial": [
+   {
+    "fecha": "2026-01-01",
+    "valor_total": 1000,
+    "precio_cuota": 1,
+    "cuotas_circ": 1000,
+    "trm": 4000
+   }
+  ],
+  "movimientos": [
+   {
+    "fecha": "2026-01-01",
+    "persona": "Ana",
+    "tipo": "aporte",
+    "monto": 997,
+    "precio_cuota_dia": 1,
+    "cuotas": 997,
+    "monto_cop": 3988000,
+    "trm_dia": 4000
+   },
+   {
+    "fecha": "2026-01-01",
+    "persona": "Beto",
+    "tipo": "aporte",
+    "monto": 3,
+    "precio_cuota_dia": 1,
+    "cuotas": 3,
+    "monto_cop": 12000,
+    "trm_dia": 4000
+   }
+  ],
+  "participantes": [
+   {
+    "fecha": "2026-01-01",
+    "nombre": "Ana",
+    "accion": "agregar"
+   },
+   {
+    "fecha": "2026-01-01",
+    "nombre": "Beto",
+    "accion": "agregar"
+   },
+   {
+    "fecha": "2026-01-02",
+    "nombre": "Beto",
+    "accion": "ocultar"
+   }
+  ],
+  "expected": {
+   "participantes": [
+    {
+     "nombre": "Ana",
+     "activo": true,
+     "oculto": false,
+     "cuotas": 997,
+     "valor_actual": 997,
+     "posicion": 0
+    },
+    {
+     "nombre": "Beto",
+     "activo": true,
+     "oculto": true,
+     "cuotas": 3,
+     "valor_actual": 3,
+     "posicion": null
+    }
+   ],
+   "vistas": [
+    {
+     "query": {},
+     "expected": {
+      "participantes": [
+       "Ana"
+      ],
+      "grupos": [
+       {
+        "mes": "2026-01",
+        "items": [
+         {
+          "fecha": "2026-01-01",
+          "persona": "Ana",
+          "tipo": "aporte",
+          "monto": 997,
+          "precio_cuota_dia": 1,
+          "cuotas": 997,
+          "monto_cop": 3988000,
+          "trm_dia": 4000,
+          "saldo_pct": null
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "query": {
+      "tipo": "retiro"
+     },
+     "expected": {
+      "participantes": [
+       "Ana"
+      ],
+      "grupos": []
+     }
+    },
+    {
+     "query": {
+      "tipo": "aporte",
+      "periodo": "3m"
+     },
+     "expected": {
+      "participantes": [
+       "Ana"
+      ],
+      "grupos": [
+       {
+        "mes": "2026-01",
+        "items": [
+         {
+          "fecha": "2026-01-01",
+          "persona": "Ana",
+          "tipo": "aporte",
+          "monto": 997,
+          "precio_cuota_dia": 1,
+          "cuotas": 997,
+          "monto_cop": 3988000,
+          "trm_dia": 4000,
+          "saldo_pct": null
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "query": {
+      "periodo": "30d"
+     },
+     "expected": {
+      "participantes": [
+       "Ana"
+      ],
+      "grupos": []
+     }
+    },
+    {
+     "query": {
+      "q": "ang"
+     },
+     "expected": {
+      "participantes": [
+       "Ana"
+      ],
+      "grupos": []
+     }
+    },
+    {
+     "query": {
+      "q": "1000"
+     },
+     "expected": {
+      "participantes": [
+       "Ana"
+      ],
+      "grupos": []
+     }
+    },
+    {
+     "query": {
+      "q": "ana"
+     },
+     "expected": {
+      "participantes": [
+       "Ana"
+      ],
+      "grupos": [
+       {
+        "mes": "2026-01",
+        "items": [
+         {
+          "fecha": "2026-01-01",
+          "persona": "Ana",
+          "tipo": "aporte",
+          "monto": 997,
+          "precio_cuota_dia": 1,
+          "cuotas": 997,
+          "monto_cop": 3988000,
+          "trm_dia": 4000,
+          "saldo_pct": null
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "query": {
+      "persona": "Ana"
+     },
+     "expected": {
+      "participantes": [
+       "Ana"
+      ],
+      "grupos": [
+       {
+        "mes": "2026-01",
+        "items": [
+         {
+          "fecha": "2026-01-01",
+          "persona": "Ana",
+          "tipo": "aporte",
+          "monto": 997,
+          "precio_cuota_dia": 1,
+          "cuotas": 997,
+          "monto_cop": 3988000,
+          "trm_dia": 4000,
+          "saldo_pct": null
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "paneles": {
+    "Ana": {
+     "nombre": "Ana",
+     "estado": "activo",
+     "aportes": 1,
+     "desde": "2026-01-01",
+     "ultimo_retiro": "",
+     "participacion_pct": 99.7,
+     "cuotas": 997,
+     "lados": [
+      {
+       "moneda": "usd",
+       "arriba": 997,
+       "puesto": 997,
+       "ganancia": 0,
+       "ganancia_pct": 0
+      },
+      {
+       "moneda": "cop",
+       "arriba": 3988000,
+       "puesto": 3988000,
+       "ganancia": 0,
+       "ganancia_pct": 0
+      }
+     ],
+     "periodos": {
+      "week": [
+       {
+        "fecha": "2026-01-01",
+        "valor": 997,
+        "invertido": 997,
+        "aportado_cop": 3988000,
+        "trm": 4000,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": 0,
+        "periodo_cop_pct": 0,
+        "aporte": 997,
+        "first": true,
+        "gap": false,
+        "span": 1,
+        "inicio": "2025-12-29",
+        "actual": false
+       }
+      ],
+      "month": [
+       {
+        "fecha": "2026-01-01",
+        "valor": 997,
+        "invertido": 997,
+        "aportado_cop": 3988000,
+        "trm": 4000,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": 0,
+        "periodo_cop_pct": 0,
+        "aporte": 997,
+        "first": true,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-01-01",
+        "actual": false
+       }
+      ],
+      "year": [
+       {
+        "fecha": "2026-01-01",
+        "valor": 997,
+        "invertido": 997,
+        "aportado_cop": 3988000,
+        "trm": 4000,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": 0,
+        "periodo_cop_pct": 0,
+        "aporte": 997,
+        "first": true,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-01-01",
+        "actual": true
+       }
+      ]
+     }
+    },
+    "Beto": {
+     "nombre": "Beto",
+     "estado": "activo",
+     "aportes": 1,
+     "desde": "2026-01-01",
+     "ultimo_retiro": "",
+     "participacion_pct": 0.3,
+     "cuotas": 3,
+     "lados": [
+      {
+       "moneda": "usd",
+       "arriba": 3,
+       "puesto": 3,
+       "ganancia": 0,
+       "ganancia_pct": 0
+      },
+      {
+       "moneda": "cop",
+       "arriba": 12000,
+       "puesto": 12000,
+       "ganancia": 0,
+       "ganancia_pct": 0
+      }
+     ],
+     "periodos": {
+      "week": [
+       {
+        "fecha": "2026-01-01",
+        "valor": 3,
+        "invertido": 3,
+        "aportado_cop": 12000,
+        "trm": 4000,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": 0,
+        "periodo_cop_pct": 0,
+        "aporte": 3,
+        "first": true,
+        "gap": false,
+        "span": 1,
+        "inicio": "2025-12-29",
+        "actual": false
+       }
+      ],
+      "month": [
+       {
+        "fecha": "2026-01-01",
+        "valor": 3,
+        "invertido": 3,
+        "aportado_cop": 12000,
+        "trm": 4000,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": 0,
+        "periodo_cop_pct": 0,
+        "aporte": 3,
+        "first": true,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-01-01",
+        "actual": false
+       }
+      ],
+      "year": [
+       {
+        "fecha": "2026-01-01",
+        "valor": 3,
+        "invertido": 3,
+        "aportado_cop": 12000,
+        "trm": 4000,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": 0,
+        "periodo_cop_pct": 0,
+        "aporte": 3,
+        "first": true,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-01-01",
+        "actual": true
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "weekly history across the year boundary with gaps, closed and hidden people",
+  "hoy": "2026-03-15",
+  "trm": null,
+  "historial": [
+   {
+    "fecha": "2025-12-29",
+    "valor_total": 2000,
+    "precio_cuota": 1,
+    "cuotas_circ": 2000,
+    "trm": 3900
+   },
+   {
+    "fecha": "2026-01-05",
+    "valor_total": 2040,
+    "precio_cuota": 1.02,
+    "cuotas_circ": 2000,
+    "trm": 3925
+   },
+   {
+    "fecha": "2026-01-12",
+    "valor_total": 2100,
+    "precio_cuota": 1.05,
+    "cuotas_circ": 2000,
+    "trm": 3950
+   },
+   {
+    "fecha": "2026-01-19",
+    "valor_total": 2090,
+    "precio_cuota": 1.045,
+    "cuotas_circ": 2000,
+    "trm": 3975
+   },
+   {
+    "fecha": "2026-02-23",
+    "valor_total": 2400,
+    "precio_cuota": 1.0909,
+    "cuotas_circ": 2200,
+    "trm": 4000
+   },
+   {
+    "fecha": "2026-03-02",
+    "valor_total": 2500,
+    "precio_cuota": 1.1364,
+    "cuotas_circ": 2200,
+    "trm": 4025
+   },
+   {
+    "fecha": "2026-03-09",
+    "valor_total": 2480,
+    "precio_cuota": 1.1273,
+    "cuotas_circ": 2200,
+    "trm": 4050
+   },
+   {
+    "fecha": "2026-03-11T10:30",
+    "valor_total": 2560,
+    "precio_cuota": 1.1636,
+    "cuotas_circ": 2200,
+    "trm": 4075
+   }
+  ],
+  "movimientos": [
+   {
+    "fecha": "2025-12-29",
+    "persona": "Ana",
+    "tipo": "aporte",
+    "monto": 1000,
+    "precio_cuota_dia": 1,
+    "cuotas": 1000,
+    "monto_cop": 3900000,
+    "trm_dia": 3900
+   },
+   {
+    "fecha": "2025-12-29",
+    "persona": "Ángela",
+    "tipo": "aporte",
+    "monto": 1000,
+    "precio_cuota_dia": 1,
+    "cuotas": 1000,
+    "monto_cop": 3950000,
+    "trm_dia": 3950
+   },
+   {
+    "fecha": "2026-01-12",
+    "persona": "Beto",
+    "tipo": "aporte",
+    "monto": 500,
+    "precio_cuota_dia": 1.05,
+    "cuotas": 476.1905,
+    "monto_cop": 2000000,
+    "trm_dia": 4000
+   },
+   {
+    "fecha": "2026-02-23",
+    "persona": "Ángela",
+    "tipo": "retiro",
+    "monto": 1090.9,
+    "precio_cuota_dia": 1.0909,
+    "cuotas": -1000,
+    "monto_cop": 0,
+    "trm_dia": 0
+   },
+   {
+    "fecha": "2026-03-02",
+    "persona": "Ana",
+    "tipo": "retiro",
+    "monto": 227.28,
+    "precio_cuota_dia": 1.1364,
+    "cuotas": -200,
+    "monto_cop": 920000,
+    "trm_dia": 4050
+   },
+   {
+    "fecha": "2026-03-11T10:30",
+    "persona": "Cata",
+    "tipo": "aporte",
+    "monto": 300,
+    "precio_cuota_dia": 1.1636,
+    "cuotas": 257.8,
+    "monto_cop": 1230000,
+    "trm_dia": 4100
+   }
+  ],
+  "participantes": [
+   {
+    "fecha": "2025-12-29",
+    "nombre": "Ana",
+    "accion": "agregar"
+   },
+   {
+    "fecha": "2025-12-29",
+    "nombre": "Ángela",
+    "accion": "agregar"
+   },
+   {
+    "fecha": "2026-01-12",
+    "nombre": "Beto",
+    "accion": "agregar"
+   },
+   {
+    "fecha": "2026-02-23",
+    "nombre": "Ángela",
+    "accion": "quitar"
+   },
+   {
+    "fecha": "2026-03-01",
+    "nombre": "Beto",
+    "accion": "ocultar"
+   },
+   {
+    "fecha": "2026-03-11",
+    "nombre": "Cata",
+    "accion": "agregar"
+   }
+  ],
+  "expected": {
+   "participantes": [
+    {
+     "nombre": "Ana",
+     "activo": true,
+     "oculto": false,
+     "cuotas": 800,
+     "valor_actual": 930.88,
+     "posicion": 0
+    },
+    {
+     "nombre": "Beto",
+     "activo": true,
+     "oculto": true,
+     "cuotas": 476.1905,
+     "valor_actual": 554.0952658,
+     "posicion": null
+    },
+    {
+     "nombre": "Cata",
+     "activo": true,
+     "oculto": false,
+     "cuotas": 257.8,
+     "valor_actual": 299.97608,
+     "posicion": 1
+    },
+    {
+     "nombre": "Ángela",
+     "activo": false,
+     "oculto": false,
+     "cuotas": 0,
+     "valor_actual": 0,
+     "posicion": 2
+    }
+   ],
+   "vistas": [
+    {
+     "query": {},
+     "expected": {
+      "participantes": [
+       "Ana",
+       "Cata",
+       "Ángela"
+      ],
+      "grupos": [
+       {
+        "mes": "2026-03",
+        "items": [
+         {
+          "fecha": "2026-03-11T10:30",
+          "persona": "Cata",
+          "tipo": "aporte",
+          "monto": 300,
+          "precio_cuota_dia": 1.1636,
+          "cuotas": 257.8,
+          "monto_cop": 1230000,
+          "trm_dia": 4100,
+          "saldo_pct": null
+         },
+         {
+          "fecha": "2026-03-02",
+          "persona": "Ana",
+          "tipo": "retiro",
+          "monto": 227.28,
+          "precio_cuota_dia": 1.1364,
+          "cuotas": -200,
+          "monto_cop": 920000,
+          "trm_dia": 4050,
+          "saldo_pct": 20
+         }
+        ]
+       },
+       {
+        "mes": "2026-02",
+        "items": [
+         {
+          "fecha": "2026-02-23",
+          "persona": "Ángela",
+          "tipo": "retiro",
+          "monto": 1090.9,
+          "precio_cuota_dia": 1.0909,
+          "cuotas": -1000,
+          "monto_cop": 0,
+          "trm_dia": 0,
+          "saldo_pct": 100
+         }
+        ]
+       },
+       {
+        "mes": "2025-12",
+        "items": [
+         {
+          "fecha": "2025-12-29",
+          "persona": "Ana",
+          "tipo": "aporte",
+          "monto": 1000,
+          "precio_cuota_dia": 1,
+          "cuotas": 1000,
+          "monto_cop": 3900000,
+          "trm_dia": 3900,
+          "saldo_pct": null
+         },
+         {
+          "fecha": "2025-12-29",
+          "persona": "Ángela",
+          "tipo": "aporte",
+          "monto": 1000,
+          "precio_cuota_dia": 1,
+          "cuotas": 1000,
+          "monto_cop": 3950000,
+          "trm_dia": 3950,
+          "saldo_pct": null
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "query": {
+      "tipo": "retiro"
+     },
+     "expected": {
+      "participantes": [
+       "Ana",
+       "Cata",
+       "Ángela"
+      ],
+      "grupos": [
+       {
+        "mes": "2026-03",
+        "items": [
+         {
+          "fecha": "2026-03-02",
+          "persona": "Ana",
+          "tipo": "retiro",
+          "monto": 227.28,
+          "precio_cuota_dia": 1.1364,
+          "cuotas": -200,
+          "monto_cop": 920000,
+          "trm_dia": 4050,
+          "saldo_pct": 20
+         }
+        ]
+       },
+       {
+        "mes": "2026-02",
+        "items": [
+         {
+          "fecha": "2026-02-23",
+          "persona": "Ángela",
+          "tipo": "retiro",
+          "monto": 1090.9,
+          "precio_cuota_dia": 1.0909,
+          "cuotas": -1000,
+          "monto_cop": 0,
+          "trm_dia": 0,
+          "saldo_pct": 100
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "query": {
+      "tipo": "aporte",
+      "periodo": "3m"
+     },
+     "expected": {
+      "participantes": [
+       "Ana",
+       "Cata",
+       "Ángela"
+      ],
+      "grupos": [
+       {
+        "mes": "2026-03",
+        "items": [
+         {
+          "fecha": "2026-03-11T10:30",
+          "persona": "Cata",
+          "tipo": "aporte",
+          "monto": 300,
+          "precio_cuota_dia": 1.1636,
+          "cuotas": 257.8,
+          "monto_cop": 1230000,
+          "trm_dia": 4100,
+          "saldo_pct": null
+         }
+        ]
+       },
+       {
+        "mes": "2025-12",
+        "items": [
+         {
+          "fecha": "2025-12-29",
+          "persona": "Ana",
+          "tipo": "aporte",
+          "monto": 1000,
+          "precio_cuota_dia": 1,
+          "cuotas": 1000,
+          "monto_cop": 3900000,
+          "trm_dia": 3900,
+          "saldo_pct": null
+         },
+         {
+          "fecha": "2025-12-29",
+          "persona": "Ángela",
+          "tipo": "aporte",
+          "monto": 1000,
+          "precio_cuota_dia": 1,
+          "cuotas": 1000,
+          "monto_cop": 3950000,
+          "trm_dia": 3950,
+          "saldo_pct": null
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "query": {
+      "periodo": "30d"
+     },
+     "expected": {
+      "participantes": [
+       "Ana",
+       "Cata",
+       "Ángela"
+      ],
+      "grupos": [
+       {
+        "mes": "2026-03",
+        "items": [
+         {
+          "fecha": "2026-03-11T10:30",
+          "persona": "Cata",
+          "tipo": "aporte",
+          "monto": 300,
+          "precio_cuota_dia": 1.1636,
+          "cuotas": 257.8,
+          "monto_cop": 1230000,
+          "trm_dia": 4100,
+          "saldo_pct": null
+         },
+         {
+          "fecha": "2026-03-02",
+          "persona": "Ana",
+          "tipo": "retiro",
+          "monto": 227.28,
+          "precio_cuota_dia": 1.1364,
+          "cuotas": -200,
+          "monto_cop": 920000,
+          "trm_dia": 4050,
+          "saldo_pct": 20
+         }
+        ]
+       },
+       {
+        "mes": "2026-02",
+        "items": [
+         {
+          "fecha": "2026-02-23",
+          "persona": "Ángela",
+          "tipo": "retiro",
+          "monto": 1090.9,
+          "precio_cuota_dia": 1.0909,
+          "cuotas": -1000,
+          "monto_cop": 0,
+          "trm_dia": 0,
+          "saldo_pct": 100
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "query": {
+      "q": "ang"
+     },
+     "expected": {
+      "participantes": [
+       "Ana",
+       "Cata",
+       "Ángela"
+      ],
+      "grupos": [
+       {
+        "mes": "2026-02",
+        "items": [
+         {
+          "fecha": "2026-02-23",
+          "persona": "Ángela",
+          "tipo": "retiro",
+          "monto": 1090.9,
+          "precio_cuota_dia": 1.0909,
+          "cuotas": -1000,
+          "monto_cop": 0,
+          "trm_dia": 0,
+          "saldo_pct": 100
+         }
+        ]
+       },
+       {
+        "mes": "2025-12",
+        "items": [
+         {
+          "fecha": "2025-12-29",
+          "persona": "Ángela",
+          "tipo": "aporte",
+          "monto": 1000,
+          "precio_cuota_dia": 1,
+          "cuotas": 1000,
+          "monto_cop": 3950000,
+          "trm_dia": 3950,
+          "saldo_pct": null
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "query": {
+      "q": "1000"
+     },
+     "expected": {
+      "participantes": [
+       "Ana",
+       "Cata",
+       "Ángela"
+      ],
+      "grupos": [
+       {
+        "mes": "2025-12",
+        "items": [
+         {
+          "fecha": "2025-12-29",
+          "persona": "Ana",
+          "tipo": "aporte",
+          "monto": 1000,
+          "precio_cuota_dia": 1,
+          "cuotas": 1000,
+          "monto_cop": 3900000,
+          "trm_dia": 3900,
+          "saldo_pct": null
+         },
+         {
+          "fecha": "2025-12-29",
+          "persona": "Ángela",
+          "tipo": "aporte",
+          "monto": 1000,
+          "precio_cuota_dia": 1,
+          "cuotas": 1000,
+          "monto_cop": 3950000,
+          "trm_dia": 3950,
+          "saldo_pct": null
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "query": {
+      "q": "ana"
+     },
+     "expected": {
+      "participantes": [
+       "Ana",
+       "Cata",
+       "Ángela"
+      ],
+      "grupos": [
+       {
+        "mes": "2026-03",
+        "items": [
+         {
+          "fecha": "2026-03-02",
+          "persona": "Ana",
+          "tipo": "retiro",
+          "monto": 227.28,
+          "precio_cuota_dia": 1.1364,
+          "cuotas": -200,
+          "monto_cop": 920000,
+          "trm_dia": 4050,
+          "saldo_pct": 20
+         }
+        ]
+       },
+       {
+        "mes": "2025-12",
+        "items": [
+         {
+          "fecha": "2025-12-29",
+          "persona": "Ana",
+          "tipo": "aporte",
+          "monto": 1000,
+          "precio_cuota_dia": 1,
+          "cuotas": 1000,
+          "monto_cop": 3900000,
+          "trm_dia": 3900,
+          "saldo_pct": null
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "query": {
+      "persona": "Ana"
+     },
+     "expected": {
+      "participantes": [
+       "Ana",
+       "Cata",
+       "Ángela"
+      ],
+      "grupos": [
+       {
+        "mes": "2026-03",
+        "items": [
+         {
+          "fecha": "2026-03-02",
+          "persona": "Ana",
+          "tipo": "retiro",
+          "monto": 227.28,
+          "precio_cuota_dia": 1.1364,
+          "cuotas": -200,
+          "monto_cop": 920000,
+          "trm_dia": 4050,
+          "saldo_pct": 20
+         }
+        ]
+       },
+       {
+        "mes": "2025-12",
+        "items": [
+         {
+          "fecha": "2025-12-29",
+          "persona": "Ana",
+          "tipo": "aporte",
+          "monto": 1000,
+          "precio_cuota_dia": 1,
+          "cuotas": 1000,
+          "monto_cop": 3900000,
+          "trm_dia": 3900,
+          "saldo_pct": null
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "paneles": {
+    "Ana": {
+     "nombre": "Ana",
+     "estado": "activo",
+     "aportes": 1,
+     "desde": "2025-12-29",
+     "ultimo_retiro": "2026-03-02",
+     "participacion_pct": 52.15156156442951,
+     "cuotas": 800,
+     "lados": [
+      {
+       "moneda": "usd",
+       "arriba": 930.88,
+       "puesto": 772.72,
+       "ganancia": 158.16000000000008,
+       "ganancia_pct": 16.359999999999996
+      },
+      {
+       "moneda": "cop",
+       "arriba": 3793336,
+       "puesto": 2980000,
+       "ganancia": 813336,
+       "ganancia_pct": 21.581282051282052
+      }
+     ],
+     "periodos": {
+      "week": [
+       {
+        "fecha": "2025-12-29",
+        "valor": 1000,
+        "invertido": 1000,
+        "aportado_cop": 3900000,
+        "trm": 3900,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": 0,
+        "periodo_cop_pct": 0,
+        "aporte": 1000,
+        "first": true,
+        "gap": false,
+        "span": 1,
+        "inicio": "2025-12-29",
+        "actual": false
+       },
+       {
+        "fecha": "2026-01-05",
+        "valor": 1020,
+        "invertido": 1000,
+        "aportado_cop": 3900000,
+        "trm": 3925,
+        "periodo": 20,
+        "periodo_cop": 103500,
+        "periodo_pct": 2,
+        "periodo_cop_pct": 2.6538461538461537,
+        "aporte": 0,
+        "first": false,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-01-05",
+        "actual": false
+       },
+       {
+        "fecha": "2026-01-12",
+        "valor": 1050,
+        "invertido": 1000,
+        "aportado_cop": 3900000,
+        "trm": 3950,
+        "periodo": 30,
+        "periodo_cop": 144000,
+        "periodo_pct": 2.941176470588235,
+        "periodo_cop_pct": 3.59685275384039,
+        "aporte": 0,
+        "first": false,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-01-12",
+        "actual": false
+       },
+       {
+        "fecha": "2026-01-19",
+        "valor": 1045,
+        "invertido": 1000,
+        "aportado_cop": 3900000,
+        "trm": 3975,
+        "periodo": -5,
+        "periodo_cop": 6375,
+        "periodo_pct": -0.4761904761904762,
+        "periodo_cop_pct": 0.15370705244122965,
+        "aporte": 0,
+        "first": false,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-01-19",
+        "actual": false
+       },
+       {
+        "fecha": "",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 0,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": true,
+        "span": 0,
+        "inicio": "2026-01-26",
+        "actual": false
+       },
+       {
+        "fecha": "",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 0,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": true,
+        "span": 0,
+        "inicio": "2026-02-02",
+        "actual": false
+       },
+       {
+        "fecha": "",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 0,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": true,
+        "span": 0,
+        "inicio": "2026-02-09",
+        "actual": false
+       },
+       {
+        "fecha": "",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 0,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": true,
+        "span": 0,
+        "inicio": "2026-02-16",
+        "actual": false
+       },
+       {
+        "fecha": "2026-02-23",
+        "valor": 1090.9,
+        "invertido": 1000,
+        "aportado_cop": 3900000,
+        "trm": 4000,
+        "periodo": 45.90000000000009,
+        "periodo_cop": 209725,
+        "periodo_pct": 4.392344497607664,
+        "periodo_cop_pct": 5.048900123378773,
+        "aporte": 0,
+        "first": false,
+        "gap": false,
+        "span": 5,
+        "inicio": "2026-02-23",
+        "actual": false
+       },
+       {
+        "fecha": "2026-03-02",
+        "valor": 909.1200000000001,
+        "invertido": 772.72,
+        "aportado_cop": 2980000,
+        "trm": 4025,
+        "periodo": 45.5,
+        "periodo_cop": 215608.00000000047,
+        "periodo_pct": 5.268520877237673,
+        "periodo_cop_pct": 6.2611220815425845,
+        "aporte": -227.27999999999997,
+        "first": false,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-03-02",
+        "actual": false
+       },
+       {
+        "fecha": "2026-03-11T10:30",
+        "valor": 930.88,
+        "invertido": 772.72,
+        "aportado_cop": 2980000,
+        "trm": 4075,
+        "periodo": 21.759999999999877,
+        "periodo_cop": 134127.99999999953,
+        "periodo_pct": 2.3935234072509544,
+        "periodo_cop_pct": 3.665492642123638,
+        "aporte": 0,
+        "first": false,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-03-09",
+        "actual": true
+       }
+      ],
+      "month": [
+       {
+        "fecha": "2025-12-29",
+        "valor": 1000,
+        "invertido": 1000,
+        "aportado_cop": 3900000,
+        "trm": 3900,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": 0,
+        "periodo_cop_pct": 0,
+        "aporte": 1000,
+        "first": true,
+        "gap": false,
+        "span": 1,
+        "inicio": "2025-12-01",
+        "actual": false
+       },
+       {
+        "fecha": "2026-01-19",
+        "valor": 1045,
+        "invertido": 1000,
+        "aportado_cop": 3900000,
+        "trm": 3975,
+        "periodo": 45,
+        "periodo_cop": 253875,
+        "periodo_pct": 4.5,
+        "periodo_cop_pct": 6.509615384615384,
+        "aporte": 0,
+        "first": false,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-01-01",
+        "actual": false
+       },
+       {
+        "fecha": "2026-02-23",
+        "valor": 1090.9,
+        "invertido": 1000,
+        "aportado_cop": 3900000,
+        "trm": 4000,
+        "periodo": 45.90000000000009,
+        "periodo_cop": 209725,
+        "periodo_pct": 4.392344497607664,
+        "periodo_cop_pct": 5.048900123378773,
+        "aporte": 0,
+        "first": false,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-02-01",
+        "actual": false
+       },
+       {
+        "fecha": "2026-03-11T10:30",
+        "valor": 930.88,
+        "invertido": 772.72,
+        "aportado_cop": 2980000,
+        "trm": 4075,
+        "periodo": 67.25999999999988,
+        "periodo_cop": 349736,
+        "periodo_pct": 7.788147564901214,
+        "periodo_cop_pct": 10.156115692879544,
+        "aporte": -227.27999999999997,
+        "first": false,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-03-01",
+        "actual": true
+       }
+      ],
+      "year": [
+       {
+        "fecha": "2025-12-29",
+        "valor": 1000,
+        "invertido": 1000,
+        "aportado_cop": 3900000,
+        "trm": 3900,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": 0,
+        "periodo_cop_pct": 0,
+        "aporte": 1000,
+        "first": true,
+        "gap": false,
+        "span": 1,
+        "inicio": "2025-01-01",
+        "actual": false
+       },
+       {
+        "fecha": "2026-03-11T10:30",
+        "valor": 930.88,
+        "invertido": 772.72,
+        "aportado_cop": 2980000,
+        "trm": 4075,
+        "periodo": 158.15999999999997,
+        "periodo_cop": 813336,
+        "periodo_pct": 20.467957345480894,
+        "periodo_cop_pct": 27.293154362416104,
+        "aporte": -227.27999999999997,
+        "first": false,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-01-01",
+        "actual": true
+       }
+      ]
+     }
+    },
+    "Cata": {
+     "nombre": "Cata",
+     "estado": "activo",
+     "aportes": 1,
+     "desde": "2026-03-11T10:30",
+     "ultimo_retiro": "",
+     "participacion_pct": 16.805840714137407,
+     "cuotas": 257.8,
+     "lados": [
+      {
+       "moneda": "usd",
+       "arriba": 299.97608,
+       "puesto": 300,
+       "ganancia": -0.023919999999975516,
+       "ganancia_pct": -0.00797333333333053
+      },
+      {
+       "moneda": "cop",
+       "arriba": 1222402.526,
+       "puesto": 1230000,
+       "ganancia": -7597.473999999929,
+       "ganancia_pct": -0.6176808130081275
+      }
+     ],
+     "periodos": {
+      "week": [
+       {
+        "fecha": "2026-03-11T10:30",
+        "valor": 299.97608,
+        "invertido": 300,
+        "aportado_cop": 1230000,
+        "trm": 4075,
+        "periodo": -0.023919999999975516,
+        "periodo_cop": -7597.473999999929,
+        "periodo_pct": -0.007973333333325172,
+        "periodo_cop_pct": -0.6176808130081244,
+        "aporte": 300,
+        "first": true,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-03-09",
+        "actual": true
+       }
+      ],
+      "month": [
+       {
+        "fecha": "2026-03-11T10:30",
+        "valor": 299.97608,
+        "invertido": 300,
+        "aportado_cop": 1230000,
+        "trm": 4075,
+        "periodo": -0.023919999999975516,
+        "periodo_cop": -7597.473999999929,
+        "periodo_pct": -0.007973333333325172,
+        "periodo_cop_pct": -0.6176808130081244,
+        "aporte": 300,
+        "first": true,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-03-01",
+        "actual": true
+       }
+      ],
+      "year": [
+       {
+        "fecha": "2026-03-11T10:30",
+        "valor": 299.97608,
+        "invertido": 300,
+        "aportado_cop": 1230000,
+        "trm": 4075,
+        "periodo": -0.023919999999975516,
+        "periodo_cop": -7597.473999999929,
+        "periodo_pct": -0.007973333333325172,
+        "periodo_cop_pct": -0.6176808130081244,
+        "aporte": 300,
+        "first": true,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-01-01",
+        "actual": true
+       }
+      ]
+     }
+    },
+    "Ángela": {
+     "nombre": "Ángela",
+     "estado": "cerrado",
+     "aportes": 1,
+     "desde": "2025-12-29",
+     "ultimo_retiro": "2026-02-23",
+     "participacion_pct": 0,
+     "cuotas": 0,
+     "lados": [
+      {
+       "moneda": "usd",
+       "arriba": 1090.9,
+       "puesto": 1000,
+       "ganancia": 90.90000000000009,
+       "ganancia_pct": 16.359999999999996
+      },
+      {
+       "moneda": "cop",
+       "arriba": 4363600,
+       "puesto": 3950000,
+       "ganancia": 413600,
+       "ganancia_pct": 20.04227848101266
+      }
+     ],
+     "periodos": {
+      "week": [
+       {
+        "fecha": "2025-12-29",
+        "valor": 1000,
+        "invertido": 1000,
+        "aportado_cop": 3950000,
+        "trm": 3900,
+        "periodo": 0,
+        "periodo_cop": -50000,
+        "periodo_pct": 0,
+        "periodo_cop_pct": -1.2658227848101267,
+        "aporte": 1000,
+        "first": true,
+        "gap": false,
+        "span": 1,
+        "inicio": "2025-12-29",
+        "actual": false
+       },
+       {
+        "fecha": "2026-01-05",
+        "valor": 1020,
+        "invertido": 1000,
+        "aportado_cop": 3950000,
+        "trm": 3925,
+        "periodo": 20,
+        "periodo_cop": 103500,
+        "periodo_pct": 2,
+        "periodo_cop_pct": 2.6538461538461537,
+        "aporte": 0,
+        "first": false,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-01-05",
+        "actual": false
+       },
+       {
+        "fecha": "2026-01-12",
+        "valor": 1050,
+        "invertido": 1000,
+        "aportado_cop": 3950000,
+        "trm": 3950,
+        "periodo": 30,
+        "periodo_cop": 144000,
+        "periodo_pct": 2.941176470588235,
+        "periodo_cop_pct": 3.59685275384039,
+        "aporte": 0,
+        "first": false,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-01-12",
+        "actual": false
+       },
+       {
+        "fecha": "2026-01-19",
+        "valor": 1045,
+        "invertido": 1000,
+        "aportado_cop": 3950000,
+        "trm": 3975,
+        "periodo": -5,
+        "periodo_cop": 6375,
+        "periodo_pct": -0.4761904761904762,
+        "periodo_cop_pct": 0.15370705244122965,
+        "aporte": 0,
+        "first": false,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-01-19",
+        "actual": false
+       },
+       {
+        "fecha": "",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 0,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": true,
+        "span": 0,
+        "inicio": "2026-01-26",
+        "actual": false
+       },
+       {
+        "fecha": "",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 0,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": true,
+        "span": 0,
+        "inicio": "2026-02-02",
+        "actual": false
+       },
+       {
+        "fecha": "",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 0,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": true,
+        "span": 0,
+        "inicio": "2026-02-09",
+        "actual": false
+       },
+       {
+        "fecha": "",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 0,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": true,
+        "span": 0,
+        "inicio": "2026-02-16",
+        "actual": false
+       },
+       {
+        "fecha": "2026-02-23",
+        "valor": 0,
+        "invertido": -90.90000000000009,
+        "aportado_cop": -413600,
+        "trm": 4000,
+        "periodo": 45.90000000000009,
+        "periodo_cop": 209725,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": -1090.9,
+        "first": false,
+        "gap": false,
+        "span": 5,
+        "inicio": "2026-02-23",
+        "actual": false
+       },
+       {
+        "fecha": "2026-03-02",
+        "valor": 0,
+        "invertido": -90.90000000000009,
+        "aportado_cop": -413600,
+        "trm": 4025,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-03-02",
+        "actual": false
+       },
+       {
+        "fecha": "2026-03-11T10:30",
+        "valor": 0,
+        "invertido": -90.90000000000009,
+        "aportado_cop": -413600,
+        "trm": 4075,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-03-09",
+        "actual": true
+       }
+      ],
+      "month": [
+       {
+        "fecha": "2025-12-29",
+        "valor": 1000,
+        "invertido": 1000,
+        "aportado_cop": 3950000,
+        "trm": 3900,
+        "periodo": 0,
+        "periodo_cop": -50000,
+        "periodo_pct": 0,
+        "periodo_cop_pct": -1.2658227848101267,
+        "aporte": 1000,
+        "first": true,
+        "gap": false,
+        "span": 1,
+        "inicio": "2025-12-01",
+        "actual": false
+       },
+       {
+        "fecha": "2026-01-19",
+        "valor": 1045,
+        "invertido": 1000,
+        "aportado_cop": 3950000,
+        "trm": 3975,
+        "periodo": 45,
+        "periodo_cop": 253875,
+        "periodo_pct": 4.5,
+        "periodo_cop_pct": 6.509615384615384,
+        "aporte": 0,
+        "first": false,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-01-01",
+        "actual": false
+       },
+       {
+        "fecha": "2026-02-23",
+        "valor": 0,
+        "invertido": -90.90000000000009,
+        "aportado_cop": -413600,
+        "trm": 4000,
+        "periodo": 45.90000000000009,
+        "periodo_cop": 209725,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": -1090.9,
+        "first": false,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-02-01",
+        "actual": false
+       },
+       {
+        "fecha": "2026-03-11T10:30",
+        "valor": 0,
+        "invertido": -90.90000000000009,
+        "aportado_cop": -413600,
+        "trm": 4075,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-03-01",
+        "actual": true
+       }
+      ],
+      "year": [
+       {
+        "fecha": "2025-12-29",
+        "valor": 1000,
+        "invertido": 1000,
+        "aportado_cop": 3950000,
+        "trm": 3900,
+        "periodo": 0,
+        "periodo_cop": -50000,
+        "periodo_pct": 0,
+        "periodo_cop_pct": -1.2658227848101267,
+        "aporte": 1000,
+        "first": true,
+        "gap": false,
+        "span": 1,
+        "inicio": "2025-01-01",
+        "actual": false
+       },
+       {
+        "fecha": "2026-03-11T10:30",
+        "valor": 0,
+        "invertido": -90.90000000000009,
+        "aportado_cop": -413600,
+        "trm": 4075,
+        "periodo": 90.90000000000009,
+        "periodo_cop": 463600,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": -1090.9,
+        "first": false,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-01-01",
+        "actual": true
+       }
+      ]
+     }
+    },
+    "Beto": {
+     "nombre": "Beto",
+     "estado": "activo",
+     "aportes": 1,
+     "desde": "2026-01-12",
+     "ultimo_retiro": "",
+     "participacion_pct": 31.042597721433086,
+     "cuotas": 476.1905,
+     "lados": [
+      {
+       "moneda": "usd",
+       "arriba": 554.0952658,
+       "puesto": 500,
+       "ganancia": 54.09526579999999,
+       "ganancia_pct": 10.819053160000001
+      },
+      {
+       "moneda": "cop",
+       "arriba": 2257938.208135,
+       "puesto": 2000000,
+       "ganancia": 257938.20813499996,
+       "ganancia_pct": 12.896910406749996
+      }
+     ],
+     "periodos": {
+      "week": [
+       {
+        "fecha": "2026-01-12",
+        "valor": 500.000025,
+        "invertido": 500,
+        "aportado_cop": 2000000,
+        "trm": 3950,
+        "periodo": 0.000024999999993724487,
+        "periodo_cop": -24999.90125000011,
+        "periodo_pct": 0.0000049999999987448975,
+        "periodo_cop_pct": -1.2499950625000056,
+        "aporte": 500,
+        "first": true,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-01-12",
+        "actual": false
+       },
+       {
+        "fecha": "2026-01-19",
+        "valor": 497.61907249999996,
+        "invertido": 500,
+        "aportado_cop": 2000000,
+        "trm": 3975,
+        "periodo": -2.380952500000035,
+        "periodo_cop": 3035.714437499875,
+        "periodo_pct": -0.47619047619048316,
+        "periodo_cop_pct": 0.15370705244122335,
+        "aporte": 0,
+        "first": false,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-01-19",
+        "actual": false
+       },
+       {
+        "fecha": "",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 0,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": true,
+        "span": 0,
+        "inicio": "2026-01-26",
+        "actual": false
+       },
+       {
+        "fecha": "",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 0,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": true,
+        "span": 0,
+        "inicio": "2026-02-02",
+        "actual": false
+       },
+       {
+        "fecha": "",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 0,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": true,
+        "span": 0,
+        "inicio": "2026-02-09",
+        "actual": false
+       },
+       {
+        "fecha": "",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 0,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": true,
+        "span": 0,
+        "inicio": "2026-02-16",
+        "actual": false
+       },
+       {
+        "fecha": "2026-02-23",
+        "valor": 519.4762164499999,
+        "invertido": 500,
+        "aportado_cop": 2000000,
+        "trm": 4000,
+        "periodo": 21.857143949999966,
+        "periodo_cop": 99869.05261250003,
+        "periodo_pct": 4.392344497607649,
+        "periodo_cop_pct": 5.048900123378775,
+        "aporte": 0,
+        "first": false,
+        "gap": false,
+        "span": 5,
+        "inicio": "2026-02-23",
+        "actual": false
+       },
+       {
+        "fecha": "2026-03-02",
+        "valor": 541.1428842,
+        "invertido": 500,
+        "aportado_cop": 2000000,
+        "trm": 4025,
+        "periodo": 21.6666677500001,
+        "periodo_cop": 100195.24310500035,
+        "periodo_pct": 4.170868090567441,
+        "periodo_cop_pct": 4.821936016133485,
+        "aporte": 0,
+        "first": false,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-03-02",
+        "actual": false
+       },
+       {
+        "fecha": "2026-03-11T10:30",
+        "valor": 554.0952658,
+        "invertido": 500,
+        "aportado_cop": 2000000,
+        "trm": 4075,
+        "periodo": 12.952381599999967,
+        "periodo_cop": 79838.09922999982,
+        "periodo_pct": 2.3935234072509615,
+        "periodo_cop_pct": 3.6654926421236427,
+        "aporte": 0,
+        "first": false,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-03-09",
+        "actual": true
+       }
+      ],
+      "month": [
+       {
+        "fecha": "2026-01-19",
+        "valor": 497.61907249999996,
+        "invertido": 500,
+        "aportado_cop": 2000000,
+        "trm": 3975,
+        "periodo": -2.380927500000041,
+        "periodo_cop": -21964.186812500237,
+        "periodo_pct": -0.4761855000000082,
+        "periodo_cop_pct": -1.098209340625012,
+        "aporte": 500,
+        "first": true,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-01-01",
+        "actual": false
+       },
+       {
+        "fecha": "2026-02-23",
+        "valor": 519.4762164499999,
+        "invertido": 500,
+        "aportado_cop": 2000000,
+        "trm": 4000,
+        "periodo": 21.857143949999966,
+        "periodo_cop": 99869.05261250003,
+        "periodo_pct": 4.392344497607649,
+        "periodo_cop_pct": 5.048900123378775,
+        "aporte": 0,
+        "first": false,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-02-01",
+        "actual": false
+       },
+       {
+        "fecha": "2026-03-11T10:30",
+        "valor": 554.0952658,
+        "invertido": 500,
+        "aportado_cop": 2000000,
+        "trm": 4075,
+        "periodo": 34.61904935000007,
+        "periodo_cop": 180033.34233500017,
+        "periodo_pct": 6.664222201851697,
+        "periodo_cop_pct": 8.66417636813641,
+        "aporte": 0,
+        "first": false,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-03-01",
+        "actual": true
+       }
+      ],
+      "year": [
+       {
+        "fecha": "2026-03-11T10:30",
+        "valor": 554.0952658,
+        "invertido": 500,
+        "aportado_cop": 2000000,
+        "trm": 4075,
+        "periodo": 54.09526579999999,
+        "periodo_cop": 257938.20813499996,
+        "periodo_pct": 10.81905316,
+        "periodo_cop_pct": 12.896910406749997,
+        "aporte": 500,
+        "first": true,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-01-01",
+        "actual": true
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "new participant without movements and a monthly gap",
+  "hoy": "2026-03-15",
+  "trm": 4100,
+  "historial": [
+   {
+    "fecha": "2025-06-10",
+    "valor_total": 1000,
+    "precio_cuota": 1,
+    "cuotas_circ": 1000,
+    "trm": 4000
+   },
+   {
+    "fecha": "2025-09-15",
+    "valor_total": 1300,
+    "precio_cuota": 1.3,
+    "cuotas_circ": 1000,
+    "trm": 4100
+   },
+   {
+    "fecha": "2026-03-14",
+    "valor_total": 900,
+    "precio_cuota": 0.9,
+    "cuotas_circ": 1000,
+    "trm": 4200
+   }
+  ],
+  "movimientos": [
+   {
+    "fecha": "2025-06-10",
+    "persona": "Ana",
+    "tipo": "aporte",
+    "monto": 1000,
+    "precio_cuota_dia": 1,
+    "cuotas": 1000,
+    "monto_cop": 4000000,
+    "trm_dia": 4000
+   }
+  ],
+  "participantes": [
+   {
+    "fecha": "2025-06-10",
+    "nombre": "Ana",
+    "accion": "agregar"
+   },
+   {
+    "fecha": "2025-06-10",
+    "nombre": "Nuevo",
+    "accion": "agregar"
+   }
+  ],
+  "expected": {
+   "participantes": [
+    {
+     "nombre": "Ana",
+     "activo": true,
+     "oculto": false,
+     "cuotas": 1000,
+     "valor_actual": 900,
+     "posicion": 0
+    },
+    {
+     "nombre": "Nuevo",
+     "activo": true,
+     "oculto": false,
+     "cuotas": 0,
+     "valor_actual": 0,
+     "posicion": 1
+    }
+   ],
+   "vistas": [
+    {
+     "query": {},
+     "expected": {
+      "participantes": [
+       "Ana",
+       "Nuevo"
+      ],
+      "grupos": [
+       {
+        "mes": "2025-06",
+        "items": [
+         {
+          "fecha": "2025-06-10",
+          "persona": "Ana",
+          "tipo": "aporte",
+          "monto": 1000,
+          "precio_cuota_dia": 1,
+          "cuotas": 1000,
+          "monto_cop": 4000000,
+          "trm_dia": 4000,
+          "saldo_pct": null
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "query": {
+      "tipo": "retiro"
+     },
+     "expected": {
+      "participantes": [
+       "Ana",
+       "Nuevo"
+      ],
+      "grupos": []
+     }
+    },
+    {
+     "query": {
+      "tipo": "aporte",
+      "periodo": "3m"
+     },
+     "expected": {
+      "participantes": [
+       "Ana",
+       "Nuevo"
+      ],
+      "grupos": []
+     }
+    },
+    {
+     "query": {
+      "periodo": "30d"
+     },
+     "expected": {
+      "participantes": [
+       "Ana",
+       "Nuevo"
+      ],
+      "grupos": []
+     }
+    },
+    {
+     "query": {
+      "q": "ang"
+     },
+     "expected": {
+      "participantes": [
+       "Ana",
+       "Nuevo"
+      ],
+      "grupos": []
+     }
+    },
+    {
+     "query": {
+      "q": "1000"
+     },
+     "expected": {
+      "participantes": [
+       "Ana",
+       "Nuevo"
+      ],
+      "grupos": [
+       {
+        "mes": "2025-06",
+        "items": [
+         {
+          "fecha": "2025-06-10",
+          "persona": "Ana",
+          "tipo": "aporte",
+          "monto": 1000,
+          "precio_cuota_dia": 1,
+          "cuotas": 1000,
+          "monto_cop": 4000000,
+          "trm_dia": 4000,
+          "saldo_pct": null
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "query": {
+      "q": "ana"
+     },
+     "expected": {
+      "participantes": [
+       "Ana",
+       "Nuevo"
+      ],
+      "grupos": [
+       {
+        "mes": "2025-06",
+        "items": [
+         {
+          "fecha": "2025-06-10",
+          "persona": "Ana",
+          "tipo": "aporte",
+          "monto": 1000,
+          "precio_cuota_dia": 1,
+          "cuotas": 1000,
+          "monto_cop": 4000000,
+          "trm_dia": 4000,
+          "saldo_pct": null
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "query": {
+      "persona": "Ana"
+     },
+     "expected": {
+      "participantes": [
+       "Ana",
+       "Nuevo"
+      ],
+      "grupos": [
+       {
+        "mes": "2025-06",
+        "items": [
+         {
+          "fecha": "2025-06-10",
+          "persona": "Ana",
+          "tipo": "aporte",
+          "monto": 1000,
+          "precio_cuota_dia": 1,
+          "cuotas": 1000,
+          "monto_cop": 4000000,
+          "trm_dia": 4000,
+          "saldo_pct": null
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "paneles": {
+    "Ana": {
+     "nombre": "Ana",
+     "estado": "activo",
+     "aportes": 1,
+     "desde": "2025-06-10",
+     "ultimo_retiro": "",
+     "participacion_pct": 100,
+     "cuotas": 1000,
+     "lados": [
+      {
+       "moneda": "usd",
+       "arriba": 900,
+       "puesto": 1000,
+       "ganancia": -100,
+       "ganancia_pct": -9.999999999999998
+      },
+      {
+       "moneda": "cop",
+       "arriba": 3690000,
+       "puesto": 4000000,
+       "ganancia": -310000,
+       "ganancia_pct": -7.75
+      }
+     ],
+     "periodos": {
+      "week": [
+       {
+        "fecha": "",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 0,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": true,
+        "span": 0,
+        "inicio": "2025-12-22",
+        "actual": false
+       },
+       {
+        "fecha": "",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 0,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": true,
+        "span": 0,
+        "inicio": "2025-12-29",
+        "actual": false
+       },
+       {
+        "fecha": "",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 0,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": true,
+        "span": 0,
+        "inicio": "2026-01-05",
+        "actual": false
+       },
+       {
+        "fecha": "",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 0,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": true,
+        "span": 0,
+        "inicio": "2026-01-12",
+        "actual": false
+       },
+       {
+        "fecha": "",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 0,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": true,
+        "span": 0,
+        "inicio": "2026-01-19",
+        "actual": false
+       },
+       {
+        "fecha": "",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 0,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": true,
+        "span": 0,
+        "inicio": "2026-01-26",
+        "actual": false
+       },
+       {
+        "fecha": "",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 0,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": true,
+        "span": 0,
+        "inicio": "2026-02-02",
+        "actual": false
+       },
+       {
+        "fecha": "",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 0,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": true,
+        "span": 0,
+        "inicio": "2026-02-09",
+        "actual": false
+       },
+       {
+        "fecha": "",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 0,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": true,
+        "span": 0,
+        "inicio": "2026-02-16",
+        "actual": false
+       },
+       {
+        "fecha": "",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 0,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": true,
+        "span": 0,
+        "inicio": "2026-02-23",
+        "actual": false
+       },
+       {
+        "fecha": "",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 0,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": true,
+        "span": 0,
+        "inicio": "2026-03-02",
+        "actual": false
+       },
+       {
+        "fecha": "2026-03-14",
+        "valor": 900,
+        "invertido": 1000,
+        "aportado_cop": 4000000,
+        "trm": 4200,
+        "periodo": -400,
+        "periodo_cop": -1550000,
+        "periodo_pct": -30.76923076923077,
+        "periodo_cop_pct": -29.080675422138835,
+        "aporte": 0,
+        "first": false,
+        "gap": false,
+        "span": 25,
+        "inicio": "2026-03-09",
+        "actual": true
+       }
+      ],
+      "month": [
+       {
+        "fecha": "2025-06-10",
+        "valor": 1000,
+        "invertido": 1000,
+        "aportado_cop": 4000000,
+        "trm": 4000,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": 0,
+        "periodo_cop_pct": 0,
+        "aporte": 1000,
+        "first": true,
+        "gap": false,
+        "span": 1,
+        "inicio": "2025-06-01",
+        "actual": false
+       },
+       {
+        "fecha": "",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 0,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": true,
+        "span": 0,
+        "inicio": "2025-07-01",
+        "actual": false
+       },
+       {
+        "fecha": "",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 0,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": true,
+        "span": 0,
+        "inicio": "2025-08-01",
+        "actual": false
+       },
+       {
+        "fecha": "2025-09-15",
+        "valor": 1300,
+        "invertido": 1000,
+        "aportado_cop": 4000000,
+        "trm": 4100,
+        "periodo": 300,
+        "periodo_cop": 1330000,
+        "periodo_pct": 30,
+        "periodo_cop_pct": 33.25,
+        "aporte": 0,
+        "first": false,
+        "gap": false,
+        "span": 3,
+        "inicio": "2025-09-01",
+        "actual": false
+       },
+       {
+        "fecha": "",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 0,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": true,
+        "span": 0,
+        "inicio": "2025-10-01",
+        "actual": false
+       },
+       {
+        "fecha": "",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 0,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": true,
+        "span": 0,
+        "inicio": "2025-11-01",
+        "actual": false
+       },
+       {
+        "fecha": "",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 0,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": true,
+        "span": 0,
+        "inicio": "2025-12-01",
+        "actual": false
+       },
+       {
+        "fecha": "",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 0,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": true,
+        "span": 0,
+        "inicio": "2026-01-01",
+        "actual": false
+       },
+       {
+        "fecha": "",
+        "valor": 0,
+        "invertido": 0,
+        "aportado_cop": 0,
+        "trm": 0,
+        "periodo": 0,
+        "periodo_cop": 0,
+        "periodo_pct": null,
+        "periodo_cop_pct": null,
+        "aporte": 0,
+        "first": false,
+        "gap": true,
+        "span": 0,
+        "inicio": "2026-02-01",
+        "actual": false
+       },
+       {
+        "fecha": "2026-03-14",
+        "valor": 900,
+        "invertido": 1000,
+        "aportado_cop": 4000000,
+        "trm": 4200,
+        "periodo": -400,
+        "periodo_cop": -1550000,
+        "periodo_pct": -30.76923076923077,
+        "periodo_cop_pct": -29.080675422138835,
+        "aporte": 0,
+        "first": false,
+        "gap": false,
+        "span": 6,
+        "inicio": "2026-03-01",
+        "actual": true
+       }
+      ],
+      "year": [
+       {
+        "fecha": "2025-09-15",
+        "valor": 1300,
+        "invertido": 1000,
+        "aportado_cop": 4000000,
+        "trm": 4100,
+        "periodo": 300,
+        "periodo_cop": 1330000,
+        "periodo_pct": 30,
+        "periodo_cop_pct": 33.25,
+        "aporte": 1000,
+        "first": true,
+        "gap": false,
+        "span": 1,
+        "inicio": "2025-01-01",
+        "actual": false
+       },
+       {
+        "fecha": "2026-03-14",
+        "valor": 900,
+        "invertido": 1000,
+        "aportado_cop": 4000000,
+        "trm": 4200,
+        "periodo": -400,
+        "periodo_cop": -1550000,
+        "periodo_pct": -30.76923076923077,
+        "periodo_cop_pct": -29.080675422138835,
+        "aporte": 0,
+        "first": false,
+        "gap": false,
+        "span": 1,
+        "inicio": "2026-01-01",
+        "actual": true
+       }
+      ]
+     }
+    },
+    "Nuevo": {
+     "nombre": "Nuevo",
+     "estado": "nuevo",
+     "aportes": 0,
+     "desde": "",
+     "ultimo_retiro": "",
+     "participacion_pct": 0,
+     "cuotas": 0,
+     "lados": [
+      {
+       "moneda": "usd",
+       "arriba": 0,
+       "puesto": 0,
+       "ganancia": 0,
+       "ganancia_pct": 0
+      }
+     ],
+     "periodos": {
+      "week": [],
+      "month": [],
+      "year": []
+     }
+    }
+   }
+  }
+ }
+]

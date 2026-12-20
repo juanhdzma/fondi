@@ -1,0 +1,37 @@
+from datetime import date
+
+from app.movements_view import build_vista
+
+ROWS = [
+    {"fecha": "2026-08-15T10:00", "persona": "Ana", "tipo": "aporte", "monto": 2.5, "precio_cuota_dia": 1, "cuotas": 2.5, "monto_cop": 10000, "trm_dia": 4000},
+    {"fecha": "2026-09-14", "persona": "Sofía", "tipo": "aporte", "monto": 1500, "precio_cuota_dia": 1, "cuotas": 1500, "monto_cop": 6000000, "trm_dia": 4000},
+    {"fecha": "2026-09-20", "persona": "Ana", "tipo": "retiro", "monto": 1, "precio_cuota_dia": 2, "cuotas": -0.5, "monto_cop": 0, "trm_dia": 0},
+]
+LOG = [{"fecha": "2026-01-01", "nombre": n, "accion": "agregar"} for n in ("Ana", "Sofía")]
+TODAY = date(2026, 9, 26)
+
+
+def vista(**filters):
+    result = build_vista(ROWS, LOG, [{"nombre": "Ana", "activo": True, "posicion": 1}, {"nombre": "Sofía", "activo": True, "posicion": 0}], TODAY, **filters)
+    return [(m["persona"], m["fecha"][:10]) for group in result["grupos"] for m in group["items"]]
+
+
+def test_a_period_includes_the_boundary_day_and_a_withdrawal_reports_its_share_of_the_balance():
+    assert vista(periodo="30d") == [("Ana", "2026-09-20"), ("Sofía", "2026-09-14")]
+    boundary = [{**ROWS[1], "fecha": "2026-08-27"}]
+    result = build_vista(boundary, LOG, [], TODAY, periodo="30d")
+    assert len(result["grupos"][0]["items"]) == 1
+
+
+def test_search_ignores_accents_and_rounds_amounts_half_up():
+    assert vista(q="sofia") == [("Sofía", "2026-09-14")]
+    assert vista(q="1.500") == [("Sofía", "2026-09-14")]
+    assert vista(q="3", persona="Ana") == [("Ana", "2026-08-15")]
+
+
+def test_groups_by_month_newest_first_and_chips_follow_position():
+    result = build_vista(ROWS, LOG, [{"nombre": "Ana", "activo": True, "posicion": 1}, {"nombre": "Sofía", "activo": False, "posicion": 0}, {"nombre": "X", "activo": True, "posicion": None}], TODAY)
+    assert [g["mes"] for g in result["grupos"]] == ["2026-09", "2026-08"]
+    assert result["participantes"] == [{"nombre": "Sofía", "activo": False}, {"nombre": "Ana", "activo": True}]
+    assert result["grupos"][0]["items"][0]["saldo_pct"] == 20
+    assert result["grupos"][1]["items"][0]["saldo_pct"] is None

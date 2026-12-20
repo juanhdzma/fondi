@@ -12,6 +12,9 @@ test('a first contribution recorded in Admin shows up in Resumen and Movimientos
   await page.getByLabel('Nuevo participante').fill('Ana');
   await page.getByRole('button', { name: 'Agregar' }).click();
   await expect(page.getByRole('button', { name: /Participantes/ })).toContainText('1 activo');
+  await page.getByLabel('Nuevo participante').fill('ana');
+  await page.getByRole('button', { name: 'Agregar' }).click();
+  await expect(page.getByText('Ya existe el participante Ana')).toBeVisible();
 
   await page.getByRole('button', { name: 'Movimiento', exact: true }).click();
   await page.getByRole('button', { name: 'Continuar' }).click();
@@ -29,7 +32,14 @@ test('a first contribution recorded in Admin shows up in Resumen and Movimientos
   await expect(resumen).toContainText('Ana');
 
   await page.locator('#nav-movimientos').click();
-  await expect(page.locator('#tab-movimientos')).toContainText('+US$ 1.000,00');
+  const timeline = page.locator('#tab-movimientos');
+  await expect(timeline).toContainText('+US$ 1.000,00');
+  await page.getByRole('button', { name: /^Ana/ }).click();
+  await expect(timeline).toContainText('100% del fondo');
+  await page.getByRole('searchbox', { name: 'Buscar movimientos' }).fill('zzz');
+  await expect(timeline).toContainText('Ningún movimiento coincide con los filtros.');
+  await page.getByRole('searchbox', { name: 'Buscar movimientos' }).fill('ana');
+  await expect(timeline).toContainText('+US$ 1.000,00');
 
   await page.locator('#nav-admin').click();
   await page.getByRole('button', { name: 'Movimiento', exact: true }).click();

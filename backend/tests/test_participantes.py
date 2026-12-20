@@ -5,11 +5,15 @@ from .helpers import ADMIN
 
 @pytest.mark.parametrize("accion", ["agregar", "quitar", "ocultar", "mostrar"])
 def test_post_participante_accepts_every_action_and_persists_it(client, accion):
+    first = {"fecha": "2026-01-09T00:00", "nombre": "Patico", "accion": "agregar"}
+    if accion != "agregar":
+        client.post("/api/participante", json=first, headers=ADMIN)
     payload = {"fecha": "2026-01-10T00:00", "nombre": "Patico", "accion": accion}
     r = client.post("/api/participante", json=payload, headers=ADMIN)
     assert r.status_code == 201
 
-    assert client.get("/api/all").json()["participantes_config"] == [payload]
+    expected = [payload] if accion == "agregar" else [first, payload]
+    assert client.get("/api/all").json()["participantes_config"] == expected
 
 
 def test_participante_rejects_unknown_action(client):
@@ -24,3 +28,64 @@ def test_participante_rejects_extra_fields(client):
                     json={"fecha": "2026-01-01T00:00", "nombre": "Ana", "accion": "agregar", "rol": "x"})
     assert r.status_code == 422
     assert r.json()["detail"] == "Campo no permitido: rol"
+
+
+def _participante(client, nombre, accion, fecha="2026-01-10T00:00"):
+    return client.post("/api/participante", headers=ADMIN, json={"fecha": fecha, "nombre": nombre, "accion": accion})
+
+
+def _aporte(client, persona, **over):
+    from .helpers import aporte
+    return client.post("/api/movimiento", headers=ADMIN, json=aporte(persona=persona, **over))
+
+
+def test_adding_an_active_name_is_rejected_whatever_its_case(client):
+    assert _participante(client, "Ana", "agregar").status_code == 201
+
+    for name in ("Ana", "ana", "ANA"):
+        r = _participante(client, name, "agregar")
+        assert r.status_code == 400
+        assert r.json()["detail"] == "Ya existe el participante Ana"
+    assert len(client.get("/api/all").json()["participantes_config"]) == 1
+
+
+def test_a_removed_participant_can_be_added_again_with_the_same_spelling_only(client):
+    _participante(client, "Ana", "agregar", "2026-01-01T00:00")
+    _participante(client, "Ana", "quitar", "2026-01-02T00:00")
+
+    assert _participante(client, "ana", "agregar", "2026-01-03T00:00").json()["detail"] == "Ya existe el participante Ana"
+    assert _participante(client, "Ana", "agregar", "2026-01-03T00:00").status_code == 201
+
+
+def test_other_actions_resolve_the_stored_spelling_and_reject_strangers(client):
+    _participante(client, "Ana", "agregar")
+
+    r = _participante(client, "ANA", "ocultar")
+    assert r.status_code == 201
+    assert r.json()["message"] == "Participante Ana ocultado"
+    assert client.get("/api/all").json()["participantes_config"][-1]["nombre"] == "Ana"
+
+    r = _participante(client, "Zeta", "ocultar")
+    assert r.status_code == 400
+    assert r.json()["detail"] == "Zeta no es un participante conocido"
+    assert _participante(client, "Zeta", "quitar").json()["detail"] == "Zeta no es un participante activo"
+
+
+def test_a_movement_needs_an_active_participant_and_keeps_the_stored_spelling(client):
+    r = _aporte(client, "Ana")
+    assert r.status_code == 400
+    assert r.json()["detail"] == "Ana no es un participante activo"
+    assert client.get("/api/all").json()["movimientos"] == []
+
+    _participante(client, "Ana", "agregar", "2026-01-01T00:00")
+    assert _aporte(client, "ana").status_code == 201
+    assert client.get("/api/all").json()["movimientos"][0]["persona"] == "Ana"
+
+    _participante(client, "Ana", "quitar", "2026-01-11T00:00")
+    assert _aporte(client, "Ana", fecha="2026-01-12T00:00").json()["detail"] == "Ana no es un participante activo"
+
+
+def test_a_hidden_participant_still_receives_movements(client):
+    _participante(client, "Ana", "agregar", "2026-01-01T00:00")
+    _participante(client, "Ana", "ocultar", "2026-01-02T00:00")
+    assert _aporte(client, "Ana").status_code == 201

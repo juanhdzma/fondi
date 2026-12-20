@@ -1,3 +1,4 @@
+import pytest
 import io
 
 from openpyxl import load_workbook
@@ -10,6 +11,7 @@ EVIL_NAMES = ["=1+1", '=HYPERLINK("http://e.com","x")', "+cmd|' /C calc'!A0", "-
 
 
 def test_export_xlsx(client):
+    client.post("/api/participante", headers=ADMIN, json={"fecha": "2026-01-01", "nombre": "Patico", "accion": "agregar"})
     client.post("/api/movimiento", headers={"X-Admin-Key": "s3cret"}, json={
         "fecha": "2026-01-10T00:00", "persona": "Patico", "tipo": "aporte",
         "monto": 100, "monto_cop": 330000, "trm_dia": 3300,
@@ -79,14 +81,14 @@ def test_import_invalid_file_keeps_previous_data(client):
 def test_reimported_export_leaves_the_db_unchanged(client):
     # El export es el único backup que sale de la máquina: tiene que poder volver a entrar
     # tal cual, incluida la validación de columnas requeridas del import.
+    client.post("/api/participante", headers={"X-Admin-Key": "s3cret"},
+                json={"fecha": "2026-01-10T00:00", "nombre": "Patico", "accion": "agregar"})
     r = client.post("/api/movimiento", headers={"X-Admin-Key": "s3cret"}, json={
         "fecha": "2026-01-10T00:00", "persona": "Patico", "tipo": "aporte",
         "monto": 100, "monto_cop": 330000, "trm_dia": 3300,
         "fondo": {"valor_total": 100, "trm": 3300},
     })
     assert r.status_code == 201
-    client.post("/api/participante", headers={"X-Admin-Key": "s3cret"},
-                json={"fecha": "2026-01-10T00:00", "nombre": "Patico", "accion": "agregar"})
 
     antes = client.get("/api/all").json()
     export = client.get("/api/export").content

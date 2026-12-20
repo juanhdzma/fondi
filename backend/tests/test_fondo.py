@@ -4,6 +4,8 @@ from .helpers import ADMIN, aporte, insert_raw_movement
 
 NO_SHARES = "No hay cuotas en circulación — registra primero un aporte"
 
+pytestmark = pytest.mark.team
+
 
 def post_fondo(client, valor, fecha="2026-02-01"):
     return client.post("/api/fondo", headers=ADMIN, json={"fecha": fecha, "valor_total": valor, "trm": 4000})

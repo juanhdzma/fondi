@@ -28,6 +28,16 @@ COLUMN_BOUNDS = {
     "trm_dia": NON_NEGATIVE,
 }
 
+MOVEMENT_PERIODS = (
+    ("todo", "Todo el historial", None),
+    ("30d", "Últimos 30 días", 30),
+    ("3m", "Últimos 3 meses", 91),
+    ("6m", "Últimos 6 meses", 182),
+    ("1a", "Último año", 365),
+)
+MOVEMENT_PERIOD_DAYS = {value: days for value, _, days in MOVEMENT_PERIODS}
+CHART_PERIODS = (("week", "Semana"), ("month", "Mes"), ("year", "Año"))
+
 NAME_MAX_LENGTH = 80
 AVISO_CUOTAS_DIFERENCIA = 0.01
 

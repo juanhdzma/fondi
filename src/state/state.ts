@@ -23,12 +23,6 @@ export type Movement = {
   trm_dia: number;
 };
 
-export type ParticipantEvent = {
-  fecha: string;
-  nombre: string;
-  accion: ParticipantAction;
-};
-
 export type Meta = {
   tipos: MovementType[];
   acciones: ParticipantAction[];
@@ -36,6 +30,58 @@ export type Meta = {
   auth_max_fails: number;
   auth_window_s: number;
   trm_desviacion_aviso: number;
+  periodos_movimientos: Array<[string, string]>;
+  periodos_grafica: Array<[Period, string]>;
+};
+
+export type Period = 'week' | 'month' | 'year';
+
+export type Participant = {
+  nombre: string;
+  activo: boolean;
+  oculto: boolean;
+  cuotas: number;
+  valor_actual: number;
+  posicion: number | null;
+};
+
+export type MovementRow = Movement & { saldo_pct: number | null };
+
+export type MovementsView = {
+  participantes: Array<{ nombre: string; activo: boolean }>;
+  grupos: Array<{ mes: string; items: MovementRow[] }>;
+};
+
+export type PeriodPointData = {
+  fecha: string;
+  valor: number;
+  invertido: number;
+  aportado_cop: number;
+  trm: number;
+  inicio: string;
+  periodo: number;
+  periodo_cop: number;
+  periodo_pct: number | null;
+  periodo_cop_pct: number | null;
+  aporte: number;
+  first: boolean;
+  gap: boolean;
+  span: number;
+  actual: boolean;
+};
+
+export type PanelSide = { moneda: 'usd' | 'cop'; arriba: number; puesto: number; ganancia: number; ganancia_pct: number };
+
+export type ParticipantPanel = {
+  nombre: string;
+  estado: 'nuevo' | 'activo' | 'cerrado';
+  aportes: number;
+  desde: string;
+  ultimo_retiro: string;
+  participacion_pct: number;
+  cuotas: number;
+  lados: PanelSide[];
+  periodos: Record<Period, PeriodPointData[]>;
 };
 
 export type Aviso = { codigo: string; mensaje: string };
@@ -94,6 +140,14 @@ export const DEFAULT_META: Meta = {
   auth_max_fails: 10,
   auth_window_s: 300,
   trm_desviacion_aviso: 0.15,
+  periodos_movimientos: [
+    ['todo', 'Todo el historial'],
+    ['30d', 'Últimos 30 días'],
+    ['3m', 'Últimos 3 meses'],
+    ['6m', 'Últimos 6 meses'],
+    ['1a', 'Último año'],
+  ],
+  periodos_grafica: [['week', 'Semana'], ['month', 'Mes'], ['year', 'Año']],
 };
 
 export const S: {
@@ -101,7 +155,7 @@ export const S: {
   trmReal: boolean;
   historial: FundSnapshot[];
   movimientos: Movement[];
-  participantesLog: ParticipantEvent[];
+  participantes: Participant[];
   meta: Meta;
   avisos: Aviso[];
   resumen: Resumen;
@@ -110,7 +164,7 @@ export const S: {
   trmReal: false,
   historial: [],
   movimientos: [],
-  participantesLog: [],
+  participantes: [],
   meta: { ...DEFAULT_META },
   avisos: [],
   resumen: EMPTY_RESUMEN,

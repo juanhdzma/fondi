@@ -5,6 +5,8 @@ from app.db import fetch_all
 
 from .helpers import ADMIN, aporte, insert_raw_movement, retiro
 
+pytestmark = pytest.mark.team
+
 
 def test_movimiento_saves_both_rows(client):
     r = client.post("/api/movimiento", json=aporte(persona="Patico"), headers=ADMIN)
