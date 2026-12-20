@@ -1,4 +1,4 @@
-import { S } from '../../state/state.js';
+import { S } from '../../state/state';
 
 export const rangeInfo = (range: string) => S.meta.rangos_hero.find(info => info.valor === range);
 

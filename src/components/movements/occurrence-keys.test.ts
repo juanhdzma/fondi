@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { withOccurrenceKeys } from './movements.js';
+import { withOccurrenceKeys } from './occurrence-keys';
 
-const m = (persona, tipo, monto, fecha) => ({ persona, tipo, monto, fecha });
+const m = (persona: string, tipo: string, monto: number, fecha: string) => ({ persona, tipo, monto, fecha });
 
 describe('withOccurrenceKeys', () => {
   it('keeps keys stable and unique, numbering only exact duplicates', () => {

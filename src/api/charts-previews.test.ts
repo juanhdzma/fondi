@@ -1,21 +1,23 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_META, EMPTY_FONDO, EMPTY_RESUMEN, S } from '../state/state.js';
-import { fetchAll, fetchFundPreview, fetchMovementPreview } from './backend.js';
+import { DEFAULT_META, EMPTY_FONDO, EMPTY_RESUMEN, S } from '../state/state';
+import { fetchAll, fetchFundPreview, fetchMovementPreview } from './backend';
 
-const json = (body, status = 200) => new Response(JSON.stringify(body), { status });
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 const trmBody = (trm = 4000, fresca = true) => json({ trm, fresca });
 const HERO = { rangos: { '1M': { puntos: [], cambio_pct: null, cambio_cop_pct: null, cambio_trm_pct: null, spots: { usd: null, cop: null, trm: null } } } };
 
-let calls;
-let inits;
+type Init = RequestInit & { headers: Record<string, string>; body: string };
 
-function stubNetwork(handler) {
+let calls: string[];
+let inits: Init[];
+
+function stubNetwork(handler: (url: string, init?: Init) => Response | Promise<Response>) {
   calls = [];
   inits = [];
-  vi.stubGlobal('fetch', vi.fn(async (url, init) => {
+  vi.stubGlobal('fetch', vi.fn(async (url: unknown, init?: RequestInit) => {
     calls.push(String(url));
-    inits.push(init);
-    return handler(String(url), init);
+    inits.push(init as Init);
+    return handler(String(url), init as Init);
   }));
 }
 

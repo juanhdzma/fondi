@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { daysSince, fmtDateShort, freshness, greeting, monthYearParts, normDate, shiftToCurrentWeek, sortByDate, todayLocal } from './dates.js';
+import { daysSince, fmtDateShort, freshness, greeting, monthYearParts, normDate, todayLocal } from './dates';
 
 describe('greeting', () => {
   it('depends on the local hour', () => {
@@ -32,21 +32,6 @@ describe('freshness', () => {
   });
 });
 
-describe('shiftToCurrentWeek', () => {
-  const rows = [{ fecha: '2026-09-21', valor: 1 }, { fecha: '2026-09-28', valor: 2 }];
-
-  it('moves every date by whole weeks so the last one lands in the current week', () => {
-    expect(shiftToCurrentWeek(rows, '2026-09-28', new Date(2026, 9, 10, 10))).toEqual([
-      { fecha: '2026-09-28', valor: 1 },
-      { fecha: '2026-10-05', valor: 2 },
-    ]);
-  });
-
-  it('never moves dates backwards', () => {
-    expect(shiftToCurrentWeek(rows, '2026-09-28', new Date(2026, 8, 20, 10))).toEqual(rows);
-  });
-});
-
 describe('todayLocal', () => {
   it('uses the local day even after 19:00, when UTC is already tomorrow', () => {
     expect(todayLocal(new Date(2026, 8, 26, 23, 30))).toBe('2026-09-26');
@@ -63,11 +48,8 @@ describe('normDate', () => {
   it.each([
     ['2026-06-16 8:43', '2026-06-16T08:43'],
     ['2026-06-14T17:56', '2026-06-14T17:56'],
-    ['2026-06-14 17:56:00', '2026-06-14T17:56'],
+    ['2026-06-14T17:56:30', '2026-06-14T17:56'],
     ['2026-06-14', '2026-06-14'],
-    ['5/3/2026', '2026-03-05'],
-    ['05-03-2026 7:05', '2026-03-05T07:05'],
-    ['  05/03/2026, 17:05 ', '2026-03-05T17:05'],
     ['', ''],
     [null, ''],
     [undefined, ''],
@@ -85,14 +67,6 @@ describe('fmtDateShort', () => {
   it('degrades on empty or invalid dates instead of printing Invalid Date', () => {
     expect(fmtDateShort('')).toBe('—');
     expect(fmtDateShort('basura')).toBe('—');
-  });
-});
-
-describe('sortByDate', () => {
-  it('orders ascending without mutating the input', () => {
-    const rows = [{ fecha: '2026-03-01' }, { fecha: '2026-01-01T10:00' }, { fecha: '2026-01-01' }];
-    expect(sortByDate(rows).map(row => row.fecha)).toEqual(['2026-01-01', '2026-01-01T10:00', '2026-03-01']);
-    expect(rows[0].fecha).toBe('2026-03-01');
   });
 });
 

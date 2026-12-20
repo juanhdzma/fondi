@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { postParticipante } from '../../api/backend.js';
-import { S, type Participant, type ParticipantAction } from '../../state/state.js';
+import { postParticipante } from '../../api/backend';
+import { S, type Participant, type ParticipantAction } from '../../state/state';
 import { localNow } from './now';
 import type { AdminActions } from './useAdminActions';
 

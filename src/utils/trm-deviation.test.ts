@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { DEFAULT_META, S } from '../state/state.js';
+import { DEFAULT_META, S } from '../state/state';
 import { exceedsTrmWarning, trmDeviation } from './trm-deviation';
 
 afterEach(() => { S.meta = { ...DEFAULT_META }; });

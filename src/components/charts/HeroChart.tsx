@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { Chart, type ChartDataset, type ChartOptions, type Plugin } from 'chart.js/auto';
-import { compact, fmt0, fmtSigned } from '../../utils/format.js';
+import { compact, fmt0, fmtSigned } from '../../utils/format';
 import { gainPhrase } from '../../utils/gain-phrase';
 import { cssVar, useTheme, withAlpha } from '../../theme/theme';
 import { dismissTooltipOutside, crosshairHooks, xAxis } from './chart-options';

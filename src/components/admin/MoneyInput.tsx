@@ -1,4 +1,4 @@
-import { fmtMoneyInput } from '../../utils/money-input.js';
+import { fmtMoneyInput } from '../../utils/money-input';
 
 export function MoneyInput({ id, value, onChange, decimals = 2, suffix, placeholder = '0,00' }: {
   id: string;

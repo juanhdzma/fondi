@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import { S } from '../../state/state.js';
-import { daysSince, freshness, greeting } from '../../utils/dates.js';
+import { S } from '../../state/state';
+import { daysSince, freshness, greeting } from '../../utils/dates';
 
 export function PageHeading({ title, children }: { title: string; children?: ReactNode }) {
   const last = S.fondo.ultima;

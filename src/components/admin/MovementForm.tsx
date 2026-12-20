@@ -1,7 +1,7 @@
 import { motion } from 'motion/react';
-import { S } from '../../state/state.js';
+import { S } from '../../state/state';
 import { typeFormOptions } from '../../utils/movement-types';
-import { COP, fmt, fmtN, fmtPct, fmtQuota } from '../../utils/format.js';
+import { COP, fmt, fmtN, fmtPct, fmtQuota } from '../../utils/format';
 import { staggered, reveal } from '../../theme/motion';
 import { Icon } from '../common/Icon';
 import { ParticipantPicker } from '../common/ParticipantPicker';

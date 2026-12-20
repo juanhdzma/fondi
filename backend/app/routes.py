@@ -31,12 +31,11 @@ from .xlsx import build_workbook, parse_workbook
 log = logging.getLogger("fondi")
 
 _TRM_QUERY = Query(default=None, allow_inf_nan=False, le=TRM_MAX)
-TABLES_INVALIDATED = ("historial", "movimientos", "participantes_config")
 XLSX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
-def _ok(message: str, invalida: list[str]) -> dict:
-    return {"ok": True, "message": message, "invalida": invalida}
+def _ok(message: str) -> dict:
+    return {"ok": True, "message": message}
 
 
 def _resolve_trm(conn, sent: float | None) -> float:
@@ -70,6 +69,8 @@ def build_router(guard: AdminGuard, trm_provider: TrmProvider | None = None) -> 
 
     @router.get("/health")
     def health():
+        with get_conn() as conn:
+            conn.execute("SELECT 1")
         return {"ok": True}
 
     @router.post("/auth/verify", dependencies=admin)
@@ -183,10 +184,7 @@ def build_router(guard: AdminGuard, trm_provider: TrmProvider | None = None) -> 
             "movimiento persona=%r tipo=%s retiro_total=%s monto=%s cuotas=%.4f fecha=%s valuacion=%s",
             persona, m.tipo, m.retiro_total, m.monto, calculado.cuotas, m.fecha, m.fondo.valor_total,
         )
-        return _ok(
-            messages.movimiento_guardado(m.tipo, persona, m.monto, m.retiro_total),
-            ["historial", "movimientos"],
-        )
+        return _ok(messages.movimiento_guardado(m.tipo, persona, m.monto, m.retiro_total))
 
     @router.post("/fondo", status_code=201, dependencies=admin)
     def post_fondo(f: Fondo):
@@ -204,7 +202,7 @@ def build_router(guard: AdminGuard, trm_provider: TrmProvider | None = None) -> 
             "valuacion valor_total=%s precio_cuota=%.6f cuotas_circ=%.4f fecha=%s",
             f.valor_total, valuacion.precio_cuota, valuacion.cuotas_circ, f.fecha,
         )
-        return _ok(messages.valuacion_guardada(f.valor_total), ["historial"])
+        return _ok(messages.valuacion_guardada(f.valor_total))
 
     @router.post("/participante", status_code=201, dependencies=admin)
     def post_participante(p: Participante):
@@ -214,7 +212,7 @@ def build_router(guard: AdminGuard, trm_provider: TrmProvider | None = None) -> 
             insert_participante(conn, {**p.model_dump(), "nombre": nombre})
 
         log.info("participante nombre=%r accion=%s fecha=%s", nombre, p.accion, p.fecha)
-        return _ok(messages.participante_guardado(nombre, p.accion), ["participantes_config"])
+        return _ok(messages.participante_guardado(nombre, p.accion))
 
     @router.get("/export")
     def export_xlsx():
@@ -236,7 +234,7 @@ def build_router(guard: AdminGuard, trm_provider: TrmProvider | None = None) -> 
 
         counts = {k: len(v) for k, v in parsed.items()}
         log.warning("import destructivo aplicado archivo=%r counts=%s", file.filename, counts)
-        return _ok(messages.import_aplicado(counts), list(TABLES_INVALIDATED))
+        return _ok(messages.import_aplicado(counts))
 
     return router
 

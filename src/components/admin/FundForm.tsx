@@ -1,6 +1,6 @@
 import { motion } from 'motion/react';
-import { fmt } from '../../utils/format.js';
-import { S } from '../../state/state.js';
+import { fmt } from '../../utils/format';
+import { S } from '../../state/state';
 import { staggered, reveal } from '../../theme/motion';
 import { DateTimeField } from './DateTimeField';
 import { MoneyInput } from './MoneyInput';

@@ -1,4 +1,4 @@
-import type { HeroPointData } from '../../state/state.js';
+import type { HeroPointData } from '../../state/state';
 import { toTimestamp } from './timestamps';
 
 export type HeroPoint = HeroPointData & { ts: number };

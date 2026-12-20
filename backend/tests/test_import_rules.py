@@ -7,7 +7,7 @@ from .helpers import HIST_HEADER, MOV_HEADER, PART_HEADER, assert_db_empty, asse
 
 HISTORIAL_ROW = ["2026-01-01", 100, 1, 100, 4000]
 RETIRO_ROW = ["2026-01-01", "Ana", "retiro", 10, 1, -10, 0, 0]
-NON_NEGATIVE = ["valor_total", "precio_cuota", "trm", "precio_cuota_dia", "monto_cop", "trm_dia"]
+NON_NEGATIVE = ["valor_total", "trm", "precio_cuota", "precio_cuota_dia", "monto_cop", "trm_dia"]
 
 
 def sheet_with(column, value):

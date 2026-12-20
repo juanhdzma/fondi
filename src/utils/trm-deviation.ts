@@ -1,4 +1,4 @@
-import { S } from '../state/state.js';
+import { S } from '../state/state';
 
 export function trmDeviation(rate: number, reference: number | null) {
   return reference && rate ? Math.abs(rate - reference) / reference : 0;

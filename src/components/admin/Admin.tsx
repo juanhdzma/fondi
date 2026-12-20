@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { S } from '../../state/state.js';
+import { S } from '../../state/state';
 import { quickTransition, revealWithExit } from '../../theme/motion';
 import { PageHeading } from '../common/PageHeading';
 import { AdminLock } from './AdminLock';

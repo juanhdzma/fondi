@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
-import { EMPTY_HERO_RANGE, S, type ResumenParticipant } from '../../state/state.js';
+import { EMPTY_HERO_RANGE, S, type ResumenParticipant } from '../../state/state';
 import { staggered, reveal } from '../../theme/motion';
-import { compact, COP, fmt0, fmtN, fmtN0, fmtQuotaUsd, fmtSigned, fmtSignedPct } from '../../utils/format.js';
-import { fmtDateShort } from '../../utils/dates.js';
+import { compact, COP, fmt0, fmtN, fmtN0, fmtQuotaUsd, fmtSigned, fmtSignedPct } from '../../utils/format';
+import { fmtDateShort } from '../../utils/dates';
 import { participantColorStyle } from '../../utils/participant-color';
 import { gainPhrase } from '../../utils/gain-phrase';
 import { tone } from '../../utils/tone';

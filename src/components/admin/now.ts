@@ -1,5 +1,5 @@
-import { S } from '../../state/state.js';
-import { todayLocal } from '../../utils/dates.js';
+import { S } from '../../state/state';
+import { todayLocal } from '../../utils/dates';
 
 export function localNow() {
   const date = new Date();

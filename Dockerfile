@@ -14,7 +14,9 @@ COPY backend/requirements.lock .
 RUN pip install --no-cache-dir --require-hashes -r requirements.lock
 COPY backend/app ./app
 COPY --from=build /app/dist ./static
+ARG APP_VERSION=dev
 ENV DB_PATH=/data/fondi.db \
+    APP_VERSION=$APP_VERSION \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 # /data is created and chowned BEFORE VOLUME so a new volume inherits that owner and the
@@ -26,4 +28,4 @@ USER fondi
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health').read()"
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-proxy-headers"]

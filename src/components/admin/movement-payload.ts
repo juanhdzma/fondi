@@ -1,5 +1,5 @@
-import { fmtN } from '../../utils/format.js';
-import type { MovementType } from '../../state/state.js';
+import { fmtN } from '../../utils/format';
+import type { MovementType } from '../../state/state';
 import type { ConversionMode } from './types';
 
 type Exchange = { amountCOP: number; exchangeRate: number };

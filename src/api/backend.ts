@@ -1,21 +1,25 @@
-import { API_BASE_URL, MOCK_MODE, MOCK_HISTORIAL, MOCK_MOVIMIENTOS } from '../state/config.js';
-import { DEFAULT_META, EMPTY_FONDO, EMPTY_RESUMEN, S } from '../state/state.js';
-import { shiftToCurrentWeek, todayLocal } from '../utils/dates.js';
+import { API_BASE_URL } from '../state/config';
+import { DEFAULT_META, EMPTY_FONDO, S } from '../state/state';
+import type { Aviso, Fondo, FundPreview, HeroRange, Meta, MovementPreview, MovementsView, Participant, ParticipantPanel, Resumen } from '../state/state';
+import { todayLocal } from '../utils/dates';
 
-const STATUS_MESSAGES = {
+export type WriteResult = { ok: boolean; message: string };
+type Payload = Record<string, unknown>;
+
+const STATUS_MESSAGES: Record<number, string> = {
   401: 'La clave de administrador no es correcta',
   413: 'El archivo es demasiado grande',
   429: 'Demasiados intentos fallidos, espera unos minutos',
 };
 
-export async function parseResponse(r) {
+export async function parseResponse<T = unknown>(r: Response): Promise<T> {
   if (r.ok) return r.json();
   const body = await r.json().catch(() => null);
   const detail = typeof body?.detail === 'string' ? body.detail : '';
   throw new Error(detail || STATUS_MESSAGES[r.status] || `El servidor respondió con error ${r.status}`);
 }
 
-async function postJSON(path, body, adminKey) {
+async function postJSON(path: string, body: Payload, adminKey: string): Promise<WriteResult> {
   const r = await fetch(`${API_BASE_URL}${path}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Admin-Key': adminKey },
@@ -24,19 +28,19 @@ async function postJSON(path, body, adminKey) {
   return parseResponse(r);
 }
 
-export function postMovimiento(payload, adminKey) {
+export function postMovimiento(payload: Payload, adminKey: string) {
   return postJSON('/api/movimiento', payload, adminKey);
 }
 
-export function verifyAdmin(adminKey) {
+export function verifyAdmin(adminKey: string) {
   return postJSON('/api/auth/verify', {}, adminKey);
 }
 
-export function postFondo(payload, adminKey) {
+export function postFondo(payload: Payload, adminKey: string) {
   return postJSON('/api/fondo', payload, adminKey);
 }
 
-export function postParticipante(payload, adminKey) {
+export function postParticipante(payload: Payload, adminKey: string) {
   return postJSON('/api/participante', payload, adminKey);
 }
 
@@ -44,7 +48,7 @@ export function exportUrl() {
   return `${API_BASE_URL}/api/export`;
 }
 
-export async function postImportXlsx(file, adminKey) {
+export async function postImportXlsx(file: File, adminKey: string): Promise<WriteResult> {
   const formData = new FormData();
   formData.append('file', file);
   const r = await fetch(`${API_BASE_URL}/api/import`, {
@@ -74,7 +78,7 @@ function ultimaTrm() {
 // nunca se guarda ni se manda al backend. `cached` es true si la tasa no es la del día.
 export async function fetchTRM() {
   try {
-    const { trm, fresca } = await fetch(`${API_BASE_URL}/api/trm`, { signal: AbortSignal.timeout(TRM_TIMEOUT_MS) }).then(parseResponse);
+    const { trm, fresca } = await fetch(`${API_BASE_URL}/api/trm`, { signal: AbortSignal.timeout(TRM_TIMEOUT_MS) }).then(r => parseResponse<{ trm: number; fresca: boolean }>(r));
     if (!Number.isFinite(trm) || trm <= 0) throw new Error('TRM inválida');
     S.trm = trm;
     S.trmReal = true;
@@ -88,9 +92,9 @@ export async function fetchTRM() {
   }
 }
 
-function queryString(params) {
+function queryString(params: Record<string, string | number | undefined>) {
   const query = new URLSearchParams();
-  for (const [key, value] of Object.entries(params)) if (value) query.set(key, value);
+  for (const [key, value] of Object.entries(params)) if (value) query.set(key, String(value));
   const text = query.toString();
   return text ? `?${text}` : '';
 }
@@ -101,29 +105,34 @@ const resumenUrl = () => `${API_BASE_URL}/api/resumen${queryString(trmParam())}`
 
 const heroUrl = () => `${API_BASE_URL}/api/grafica/hero${queryString({ ...trmParam(), hoy: todayLocal() })}`;
 
-function postPreview(path, body, signal) {
+function postPreview<T>(path: string, body: Payload, signal?: AbortSignal): Promise<T> {
   return fetch(`${API_BASE_URL}${path}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
     signal,
-  }).then(parseResponse);
+  }).then(r => parseResponse<T>(r));
 }
 
-export const fetchMovementPreview = (body, signal) => postPreview('/api/movimiento/preview', body, signal);
+export const fetchMovementPreview = (body: Payload, signal?: AbortSignal) =>
+  postPreview<MovementPreview>('/api/movimiento/preview', body, signal);
 
-export const fetchFundPreview = ({ valor_total }, signal) =>
-  fetch(`${API_BASE_URL}/api/fondo/preview${queryString({ valor_total })}`, { signal }).then(parseResponse);
+export const fetchFundPreview = ({ valor_total }: { valor_total: number }, signal?: AbortSignal) =>
+  fetch(`${API_BASE_URL}/api/fondo/preview${queryString({ valor_total })}`, { signal }).then(r => parseResponse<FundPreview>(r));
 
-export function fetchMovementsView({ person, type, query, period }, signal) {
+type MovementsFilters = { person: string; type: string; query: string; period: string };
+
+export function fetchMovementsView({ person, type, query, period }: MovementsFilters, signal?: AbortSignal) {
   const params = { persona: person, tipo: type === 'all' ? '' : type, q: query.trim(), periodo: period === 'todo' ? '' : period, hoy: todayLocal() };
-  return fetch(`${API_BASE_URL}/api/movimientos/vista${queryString(params)}`, { signal }).then(parseResponse);
+  return fetch(`${API_BASE_URL}/api/movimientos/vista${queryString(params)}`, { signal }).then(r => parseResponse<MovementsView>(r));
 }
 
-export function fetchParticipantPanel(name, signal) {
+export function fetchParticipantPanel(name: string, signal?: AbortSignal) {
   const params = { ...trmParam(), hoy: todayLocal() };
-  return fetch(`${API_BASE_URL}/api/participantes/${encodeURIComponent(name)}${queryString(params)}`, { signal }).then(parseResponse);
+  return fetch(`${API_BASE_URL}/api/participantes/${encodeURIComponent(name)}${queryString(params)}`, { signal }).then(r => parseResponse<ParticipantPanel>(r));
 }
+
+type AllResponse = { fondo?: Fondo; meta?: Partial<Meta>; avisos?: Aviso[] };
 
 export async function fetchAll({ trm = true } = {}) {
   // La TRM va en paralelo, no antes: nunca rechaza (tiene fallback) y los datos del fondo no
@@ -131,30 +140,21 @@ export async function fetchAll({ trm = true } = {}) {
   const trmListo = trm ? fetchTRM() : Promise.resolve(null);
   let error = null;
   try {
-    let fondo = EMPTY_FONDO, participantes = [], meta = DEFAULT_META, avisos = [], resumen = EMPTY_RESUMEN, hero = {};
-    if (MOCK_MODE) {
-      const last = MOCK_HISTORIAL.at(-1).fecha;
-      const historial = shiftToCurrentWeek(MOCK_HISTORIAL, last);
-      const movimientos = shiftToCurrentWeek(MOCK_MOVIMIENTOS, last);
-      fondo = { ultima: historial.at(-1), cuotas_circ: movimientos.reduce((total, m) => total + m.cuotas, 0), precio_cuota: historial.at(-1).precio_cuota };
-    } else {
-      const loadAll = () => fetch(`${API_BASE_URL}/api/all`).then(parseResponse);
-      const afterTrm = url => trmListo.then(() => fetch(url())).then(parseResponse);
-      const loadParticipantes = () => fetch(`${API_BASE_URL}/api/participantes`).then(parseResponse);
-      let data, heroData;
-      [data, resumen, participantes, heroData] = await Promise.all([loadAll(), afterTrm(resumenUrl), loadParticipantes(), afterTrm(heroUrl)]);
-      fondo = data.fondo ?? EMPTY_FONDO;
-      meta = data.meta ?? DEFAULT_META;
-      avisos = data.avisos ?? [];
-      hero = heroData.rangos;
-    }
+    const load = <T>(url: string) => fetch(url).then(r => parseResponse<T>(r));
+    const afterTrm = <T>(url: () => string) => trmListo.then(() => load<T>(url()));
+    const [data, resumen, participantes, heroData] = await Promise.all([
+      load<AllResponse>(`${API_BASE_URL}/api/all`),
+      afterTrm<Resumen>(resumenUrl),
+      load<Participant[]>(`${API_BASE_URL}/api/participantes`),
+      afterTrm<{ rangos: Record<string, HeroRange> }>(heroUrl),
+    ]);
 
-    S.fondo = fondo;
+    S.fondo = data.fondo ?? EMPTY_FONDO;
     S.participantes = participantes;
-    S.meta = { ...DEFAULT_META, ...meta };
-    S.avisos = avisos;
+    S.meta = { ...DEFAULT_META, ...data.meta };
+    S.avisos = data.avisos ?? [];
     S.resumen = resumen;
-    S.hero = hero;
+    S.hero = heroData.rangos;
   } catch (err) {
     error = err instanceof Error ? err.message : String(err);
   }

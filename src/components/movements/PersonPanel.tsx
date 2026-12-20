@@ -1,9 +1,9 @@
 import { useMemo } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { S, type PanelSide, type ParticipantPanel } from '../../state/state.js';
+import { S, type PanelSide, type ParticipantPanel } from '../../state/state';
 import { quickTransition, springTransition, revealWithExit, reveal } from '../../theme/motion';
-import { COP, fmt, fmt0, fmtSigned, fmtSignedPct, signStr } from '../../utils/format.js';
-import { fmtDateShort, normDate } from '../../utils/dates.js';
+import { COP, fmt, fmt0, fmtSigned, fmtSignedPct, signStr } from '../../utils/format';
+import { fmtDateShort, normDate } from '../../utils/dates';
 import { tone } from '../../utils/tone';
 import { ParticipantBars } from '../charts/ParticipantBars';
 import { periodToDateLabel } from '../charts/period-labels';

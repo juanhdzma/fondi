@@ -1,5 +1,5 @@
-import { fmtQuotaUsd, fmtSignedPct } from '../../utils/format.js';
-import type { FundPreview, MovementPreview } from '../../state/state.js';
+import { fmtQuotaUsd, fmtSignedPct } from '../../utils/format';
+import type { FundPreview, MovementPreview } from '../../state/state';
 
 export function fundHint(totalValue: number, data: FundPreview | null, error: string) {
   if (!totalValue) return '';

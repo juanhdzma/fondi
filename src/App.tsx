@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { motion } from 'motion/react';
-import { fetchAll } from './api/backend.js';
+import { fetchAll } from './api/backend';
 import { Admin } from './components/admin/Admin';
 import { Movements } from './components/movements/Movements';
 import { Summary } from './components/summary/Summary';
 import { Icon, type IconName } from './components/common/Icon';
 import { LoadError } from './components/common/States';
 import { useRovingTabs } from './components/common/useRovingTabs';
-import { S } from './state/state.js';
+import { S } from './state/state';
 import { quickTransition, springTransition, revealWhen } from './theme/motion';
 import { applyTheme, currentTheme, type Theme } from './theme/theme';
 

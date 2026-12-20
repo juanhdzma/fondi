@@ -6,7 +6,7 @@ from app.domain import (
 )
 
 
-NON_NEGATIVE = ["valor_total", "precio_cuota", "trm", "precio_cuota_dia", "monto_cop", "trm_dia"]
+NON_NEGATIVE = ["valor_total", "trm", "precio_cuota_dia", "monto_cop", "trm_dia"]
 
 
 @pytest.mark.parametrize("tipo,monto_cop,trm_dia,expected", [

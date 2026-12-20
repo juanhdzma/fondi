@@ -1,6 +1,7 @@
 import os
 from dataclasses import dataclass
 
+DEFAULT_ADMIN_PASSWORD = "admin"
 MAX_IMPORT_BYTES = 5 * 1024 * 1024
 REQUEST_BODY_MARGIN_BYTES = 64 * 1024
 MAX_XLSX_UNCOMPRESSED_BYTES = 20 * 1024 * 1024
@@ -40,7 +41,7 @@ def load_settings() -> Settings:
     env = os.environ.get
     return Settings(
         # El default "admin" es a propósito: la app no debe quedar inutilizable si se olvida la variable.
-        admin_password=env("ADMIN_PASSWORD", "admin"),
+        admin_password=env("ADMIN_PASSWORD", "").strip() or DEFAULT_ADMIN_PASSWORD,
         static_dir=env("STATIC_DIR", os.path.join(os.path.dirname(__file__), "..", "static")),
         serve_static=env("SERVE_STATIC", "1").strip().lower() not in ("0", "false", "no"),
         # Vacío = ningún origen cruzado; sin el filtro, "" dejaba [""] por accidente.

@@ -1,29 +1,31 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_META, EMPTY_FONDO, EMPTY_RESUMEN, S } from '../state/state.js';
-import { exportUrl, fetchAll, fetchFundPreview, fetchMovementPreview, fetchTRM, parseResponse, postFondo, postImportXlsx, postMovimiento, postParticipante, verifyAdmin } from './backend.js';
+import { DEFAULT_META, EMPTY_FONDO, EMPTY_RESUMEN, S } from '../state/state';
+import { exportUrl, fetchAll, fetchFundPreview, fetchMovementPreview, fetchTRM, parseResponse, postFondo, postImportXlsx, postMovimiento, postParticipante, verifyAdmin } from './backend';
 
 const TRM_URL = '/api/trm';
-const json = (body, status = 200) => new Response(JSON.stringify(body), { status });
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
-let store;
-let calls;
-let inits;
+let store: Map<string, string>;
+type Init = RequestInit & { headers: Record<string, string>; body: string };
 
-function stubNetwork(handler) {
+let calls: string[];
+let inits: Init[];
+
+function stubNetwork(handler: (url: string, init?: Init) => Response | Promise<Response>) {
   calls = [];
   inits = [];
-  vi.stubGlobal('fetch', vi.fn(async (url, init) => {
+  vi.stubGlobal('fetch', vi.fn(async (url: unknown, init?: RequestInit) => {
     calls.push(String(url));
-    inits.push(init);
-    return handler(String(url), init);
+    inits.push(init as Init);
+    return handler(String(url), init as Init);
   }));
 }
 
 beforeEach(() => {
   store = new Map();
   vi.stubGlobal('localStorage', {
-    getItem: key => store.get(key) ?? null,
-    setItem: (key, value) => store.set(key, value),
+    getItem: (key: string) => store.get(key) ?? null,
+    setItem: (key: string, value: string) => store.set(key, value),
   });
   S.trm = null;
   S.trmReal = false;
@@ -40,7 +42,9 @@ const trmBody = (trm = 4000, fresca = true) => json({ trm, fresca });
 const HERO = { rangos: { '1M': { puntos: [], cambio_pct: null, cambio_cop_pct: null, cambio_trm_pct: null, spots: { usd: null, cop: null, trm: null } } } };
 const FONDO = { ultima: { fecha: '2026-01-01', valor_total: 1, precio_cuota: 1, cuotas_circ: 1, trm: 4000 }, cuotas_circ: 1, precio_cuota: 1 };
 
-function serve({ all = {}, trm = trmBody(), resumen = EMPTY_RESUMEN, hero = HERO } = {}) {
+type Reply = Response | Promise<Response>;
+
+function serve({ all = {}, trm = trmBody(), resumen = EMPTY_RESUMEN, hero = HERO }: { all?: object; trm?: Reply | (() => Reply); resumen?: unknown; hero?: unknown } = {}) {
   stubNetwork(url => {
     if (url.includes(TRM_URL)) return typeof trm === 'function' ? trm() : trm;
     if (url.includes('/api/resumen')) return json(resumen);
@@ -117,7 +121,7 @@ describe('fetchAll', () => {
     serve({ all: { meta, avisos } });
     const result = await fetchAll();
     expect(calls.some(url => url.includes(TRM_URL))).toBe(true);
-    expect(result.trm.real).toBe(true);
+    expect(result.trm?.real).toBe(true);
     expect(S.meta.tolerancia_cuotas).toBe(0.5);
     expect(S.avisos).toHaveLength(1);
     expect(S.fondo).toEqual(FONDO);
@@ -186,7 +190,7 @@ describe('fetchAll con errores', () => {
     stubNetwork(url => (url.includes(TRM_URL) ? trmBody(4100) : json({}, 500)));
     const result = await fetchAll();
     expect(result.error).toBe('El servidor respondió con error 500');
-    expect(result.trm.real).toBe(true);
+    expect(result.trm?.real).toBe(true);
     expect(S.trm).toBe(4100);
   });
 
@@ -208,7 +212,7 @@ describe('postJSON', () => {
   it('manda la clave en X-Admin-Key y el cuerpo como JSON', async () => {
     stubNetwork(() => json({ ok: true }, 201));
     await postFondo({ valor_total: 5 }, 'secreta');
-    const [, init] = fetch.mock.calls[0];
+    const [, init] = vi.mocked(fetch).mock.calls[0] as [string, Init];
     expect(init.headers['X-Admin-Key']).toBe('secreta');
     expect(JSON.parse(init.body)).toEqual({ valor_total: 5 });
   });
@@ -236,7 +240,7 @@ describe('rutas de escritura', () => {
     expect(calls[0].endsWith('/api/import')).toBe(true);
     expect(inits[0].method).toBe('POST');
     expect(inits[0].headers['X-Admin-Key']).toBe('clave');
-    expect(inits[0].body.get('file')).toBe(file);
+    expect((inits[0].body as unknown as FormData).get('file')).toBe(file);
   });
 
   it('exportUrl apunta al endpoint de exportación', () => {
@@ -272,6 +276,6 @@ describe('mutaciones', () => {
 
   it('postImportXlsx lanza el detail del backend', async () => {
     stubNetwork(() => json({ detail: 'Hoja sin columnas' }, 400));
-    await expect(postImportXlsx(new Blob(['x']), 'k')).rejects.toThrow('Hoja sin columnas');
+    await expect(postImportXlsx(new File(['x'], 'r.xlsx'), 'k')).rejects.toThrow('Hoja sin columnas');
   });
 });

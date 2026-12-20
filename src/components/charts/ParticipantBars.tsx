@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { COP, compact, fmt } from '../../utils/format.js';
+import { COP, compact, fmt } from '../../utils/format';
 import { useTheme } from '../../theme/theme';
 import { gainPhrase } from '../../utils/gain-phrase';
 import { tone } from '../../utils/tone';

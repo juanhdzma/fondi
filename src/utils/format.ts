@@ -1,0 +1,19 @@
+// Los formatters se instancian una sola vez: varios de estos se llaman desde callbacks de
+// ticks/tooltips de Chart.js, que corren por cada tick en cada frame de render.
+const NF2 = new Intl.NumberFormat('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const NF1 = new Intl.NumberFormat('es-CO', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const NF0 = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 0 });
+const NF4 = new Intl.NumberFormat('es-CO', { minimumFractionDigits: 4, maximumFractionDigits: 4 });
+
+export const fmt = (usd: number) => 'US$ ' + NF2.format(usd);
+export const fmt0 = (usd: number) => 'US$ ' + NF0.format(usd);
+export const fmtN = (n: number | null | undefined) => NF2.format(Number(n || 0));
+export const fmtN0 = (n: number | null | undefined) => NF0.format(Number(n || 0));
+export const fmtPct = (n: number) => NF2.format(n);
+export const fmtQuota = (n: number) => NF4.format(n);
+export const COP = (n: number) => '$ ' + NF0.format(n);
+export const signStr = (n: number) => n >= 0 ? '+' : '−';
+export const compact = (n: number) => Math.abs(n) >= 1e6 ? NF1.format(n / 1e6) + 'M' : Math.abs(n) >= 1e4 ? NF1.format(n / 1e3) + 'k' : NF0.format(n);
+export const fmtSigned = (value: number, formatter: (n: number) => string) => `${signStr(value)}${formatter(Math.abs(value))}`;
+export const fmtSignedPct = (value: number) => `${fmtSigned(value, fmtPct)}%`;
+export const fmtQuotaUsd = (value: number) => `US$ ${fmtQuota(value)}`;

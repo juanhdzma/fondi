@@ -1,9 +1,9 @@
 import { motion } from 'motion/react';
-import type { MovementRow } from '../../state/state.js';
+import type { MovementRow } from '../../state/state';
 import { staggered, reveal } from '../../theme/motion';
-import { COP, fmt, fmtN0, fmtPct, signStr } from '../../utils/format.js';
-import { fmtDateShort, monthYearParts, normDate } from '../../utils/dates.js';
-import { withOccurrenceKeys } from '../../utils/movements.js';
+import { COP, fmt, fmtN0, fmtPct, signStr } from '../../utils/format';
+import { fmtDateShort, monthYearParts, normDate } from '../../utils/dates';
+import { withOccurrenceKeys } from './occurrence-keys';
 import { tone } from '../../utils/tone';
 
 type Group = { mes: string; items: MovementRow[] };
@@ -37,7 +37,7 @@ export function MovementTimeline({ groups }: { groups: Group[] }) {
           <small>{group.items.length} mov.</small>
         </div>
         <ol className="timeline">
-          {withOccurrenceKeys(group.items).map(({ movement, key }: { movement: MovementRow; key: string }) => (
+          {withOccurrenceKeys(group.items).map(({ movement, key }) => (
             <li key={key} className={`timeline-item ${movement.tipo}`}>
               <Entry movement={movement} />
             </li>

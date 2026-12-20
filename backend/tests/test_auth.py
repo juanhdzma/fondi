@@ -214,14 +214,13 @@ def settings_with(password, monkeypatch, tmp_path):
     return create_app()
 
 
-def test_an_empty_admin_password_never_authenticates(tmp_path, monkeypatch):
-    with TestClient(settings_with("", monkeypatch, tmp_path)) as c:
-        assert c.post("/api/auth/verify").status_code == 401
+@pytest.mark.parametrize("password", ["", "   "])
+def test_an_empty_admin_password_falls_back_to_the_default_and_warns(tmp_path, monkeypatch, caplog, password):
+    with caplog.at_level(logging.WARNING, logger="fondi"), TestClient(settings_with(password, monkeypatch, tmp_path)) as c:
         assert c.post("/api/auth/verify", headers={"X-Admin-Key": ""}).status_code == 401
         assert c.post("/api/auth/verify", headers={"X-Admin-Key": "x"}).status_code == 401
-        body = {"fecha": "2026-01-10", "nombre": "Ana", "accion": "agregar"}
-        assert c.post("/api/participante", json=body, headers={"X-Admin-Key": ""}).status_code == 401
-        assert c.get("/api/all").json()["participantes_config"] == []
+        assert c.post("/api/auth/verify", headers={"X-Admin-Key": "admin"}).status_code == 200
+    assert [r for r in caplog.records if "ADMIN_PASSWORD" in r.getMessage()]
 
 
 def test_each_client_address_has_its_own_counter(tmp_path, monkeypatch):

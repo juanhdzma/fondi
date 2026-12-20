@@ -83,7 +83,7 @@ That file is a full restore: Admin → Restaurar desde archivo replaces all thre
 3. Copy the snapshot over `fondi.db` inside the volume.
 4. Start the container.
 
-Import limits: the upload may be up to 5 MB (`413` above that) and 20 MB once decompressed; any other POST body is capped at that 5 MB plus a 64 KB margin. Each sheet is read in read-only mode and may have at most 100,000 rows and 30 columns. A file over a limit, a sheet with missing required columns, or a row with an invalid value aborts the import with `400` and a Spanish message naming the sheet and row, before the database is touched. The response of a successful import is `{ok, message, invalida}`; the counts are only inside `message`.
+Import limits: the upload may be up to 5 MB (`413` above that) and 20 MB once decompressed; any other POST body is capped at that 5 MB plus a 64 KB margin. Each sheet is read in read-only mode and may have at most 100,000 rows and 30 columns. A file over a limit, a sheet with missing required columns, or a row with an invalid value aborts the import with `400` and a Spanish message naming the sheet and row, before the database is touched. The response of a successful import is `{ok, message}`; the counts are only inside `message`. Every valuation in the file needs a `precio_cuota` above 0, like every `monto`.
 
 ## Separate frontend and API
 
@@ -102,11 +102,11 @@ All variables are optional; the defaults run. This is the only full list: `.env.
 
 | Variable | Default | What it does |
 |---|---|---|
-| `ADMIN_PASSWORD` | `admin` | Admin panel password. Set your own; the default exists so a missing variable never makes the app unusable. The backend logs a warning at startup while it is `admin` or `change-me`. |
+| `ADMIN_PASSWORD` | `admin` | Admin panel password. Set your own; the default exists so a missing variable never makes the app unusable, and an empty value falls back to it. The backend logs a warning at startup while it is `admin` or `change-me`. |
 | `TRUST_PROXY` | off | Read the last `X-Forwarded-For` address for the login rate limit (`1`, `true` or `yes`). Only behind a reverse proxy. |
 | `BACKUP_INTERVAL_H` | `24` | Hours between automatic DB snapshots. `0` disables them. |
 | `LOG_LEVEL` | `INFO` | Backend log level. |
-| `APP_VERSION` | `dev` | Free-form label written in the startup log line (`version=...`). Neither the `Dockerfile` nor the CI workflow sets it, and `docker-compose.yml` doesn't forward it, so the log says `version=dev` unless you add it to the container's environment yourself. |
+| `APP_VERSION` | `dev` | Label written in the startup log line (`version=...`). It is a build argument of the `Dockerfile` (`--build-arg APP_VERSION=...`, forwarded by `docker-compose.yml`); CI sets it to the short commit sha, so the published image logs `version=<sha>` and a local build logs `version=dev`. |
 | `ALLOWED_ORIGINS` | empty (same origin only) | Comma-separated CORS origins. Only needed when the frontend runs on another origin (`npm run dev`, or a split deploy). The compose file sets it empty. |
 | `SERVE_STATIC` | `1` | `0`, `false` or `no` stops the backend from serving the frontend. |
 | `VITE_API_BASE_URL` | same origin | Build-time API URL for a separately hosted frontend. |
@@ -120,7 +120,7 @@ The login rate limit is 10 failures per 5 minutes per client; IPv6 clients are c
 `.github/workflows/docker.yml` runs on pushes to `main` and on pull requests, but only when a file under `index.html`, `src/`, `public/`, `e2e/`, `backend/`, `package*.json`, `vite.config.ts`, `playwright.config.ts`, `tsconfig.json`, `Dockerfile`, `.dockerignore` or the workflow itself changes. A docs-only or `docker-compose.yml`-only push runs nothing and publishes nothing. A manual dispatch ignores that filter.
 
 - **`test`**: installs the backend from `requirements-dev.lock` with `--require-hashes`, runs `pytest` and `pip-audit` on `requirements.lock`; then `npm ci`, `npm audit --omit=dev --audit-level=high`, `vitest`, `npm run typecheck` and the Playwright e2e.
-- **`build`** (needs `test`): builds the image and smoke-tests it (`/api/health` answers and the process runs as uid `10001`). `/api/health` only answers `{"ok": true}`: it doesn't open the database, so neither this smoke test nor the container healthcheck notices a volume that became unreadable after startup. A pull request stops there. Only a run on `main` that is not a pull request (a push, or a manual dispatch) logs in to GHCR and publishes `:latest` and `:<commit sha>`.
+- **`build`** (needs `test`): builds the image and smoke-tests it (`/api/health` answers, the process runs as uid `10001` and the log carries the build's `version`), running it with the same restrictions as `docker-compose.yml` (read-only root, no capabilities). `/api/health` runs a `SELECT 1`, so the smoke test and the container healthcheck notice an unreadable database. A pull request stops there. Only a run on `main` that is not a pull request (a push, or a manual dispatch) logs in to GHCR and pushes that same smoke-tested image as `:latest` and `:<commit sha>`; nothing is rebuilt for publishing. Both jobs have a 20-minute timeout.
 - A new run cancels the previous one only for pull requests; runs on `main` always finish.
 
 ## Dependency locks and base images
@@ -132,7 +132,7 @@ uv pip compile backend/requirements.txt --generate-hashes --python-version 3.13 
 uv pip compile backend/requirements-dev.txt --generate-hashes --python-version 3.13 -o backend/requirements-dev.lock
 ```
 
-The two base images in the `Dockerfile` are pinned by digest and nothing updates them automatically (no Dependabot). To refresh one, read the digest of the tag and replace the `@sha256:...` part:
+The two base images in the `Dockerfile` are pinned by digest and nothing updates them automatically (no Dependabot; the repository has GitHub secret scanning and push protection on). To refresh one, read the digest of the tag and replace the `@sha256:...` part:
 
 ```bash
 docker buildx imagetools inspect node:24-alpine --format '{{.Manifest.Digest}}'

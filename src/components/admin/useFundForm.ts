@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { fetchFundPreview, postFondo } from '../../api/backend.js';
-import { S, type FundPreview } from '../../state/state.js';
-import { parseMoneyValue } from '../../utils/money-input.js';
+import { fetchFundPreview, postFondo } from '../../api/backend';
+import { S, type FundPreview } from '../../state/state';
+import { parseMoneyValue } from '../../utils/money-input';
 import { currentTrm, localNow, pickedDateTime } from './now';
 import type { DateMode } from './types';
 import type { AdminActions } from './useAdminActions';

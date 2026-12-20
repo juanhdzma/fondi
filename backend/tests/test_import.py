@@ -103,7 +103,7 @@ def test_retiro_above_balance_and_negative_balance_still_import(client):
     assert [m["cuotas"] for m in client.get("/api/all").json()["movimientos"]] == [100, -500]
 
 
-def test_import_responds_with_message_and_invalida(client):
+def test_import_responds_with_message(client):
     r = import_sheets(client, {
         "historial_fondo": [HIST_HEADER, ["2026-01-10", 400, 1.0, 400, 3300]],
         **mov_sheet(["2026-01-10", "Ana", "aporte", 100, 1.0, 100, 330000, 3300]),
@@ -112,7 +112,6 @@ def test_import_responds_with_message_and_invalida(client):
     assert r.json() == {
         "ok": True,
         "message": "Importación completada: 1 valuación, 1 movimiento y 1 cambio de participantes",
-        "invalida": ["historial", "movimientos", "participantes_config"],
     }
 
 

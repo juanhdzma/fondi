@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COP, compact, fmt, fmt0, fmtN, fmtN0, fmtQuota, fmtSigned, fmtSignedPct, fmtQuotaUsd, signStr } from './format.js';
+import { COP, compact, fmt, fmt0, fmtN, fmtN0, fmtQuota, fmtSigned, fmtSignedPct, fmtQuotaUsd, signStr } from './format';
 
 describe('money formatting', () => {
   it('prefixes USD amounts with US$', () => {
@@ -31,8 +31,8 @@ describe('signed formatting', () => {
   });
 
   it('treats null as zero instead of printing NaN', () => {
-    expect(fmtSigned(null, fmt)).toBe('+US$ 0,00');
-    expect(fmtSignedPct(null)).toBe('+0,00%');
+    expect(fmtSigned(null as unknown as number, fmt)).toBe('+US$ 0,00');
+    expect(fmtSignedPct(null as unknown as number)).toBe('+0,00%');
   });
 
   it('formats signed percentages', () => {
@@ -51,7 +51,7 @@ describe('plain numbers', () => {
     expect(fmtN(undefined)).toBe('0,00');
     expect(fmtN0(null)).toBe('0');
     expect(fmtN(1234.5)).toBe('1.234,50');
-    expect(fmtN0('1234.6')).toBe('1.235');
+    expect(fmtN0('1234.6' as unknown as number)).toBe('1.235');
   });
 
   it('fmtQuota always shows four decimals', () => {

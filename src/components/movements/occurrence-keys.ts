@@ -1,6 +1,8 @@
 // Clave estable: fecha + persona + tipo + monto, con un contador solo para duplicados exactos.
-export function withOccurrenceKeys(movs) {
-  const seen = new Map();
+type Keyable = { fecha: string; persona: string; tipo: string; monto: number };
+
+export function withOccurrenceKeys<T extends Keyable>(movs: T[]) {
+  const seen = new Map<string, number>();
   return movs.map(movement => {
     const base = `${movement.fecha}|${movement.persona}|${movement.tipo}|${movement.monto}`;
     const count = seen.get(base) ?? 0;

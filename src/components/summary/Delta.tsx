@@ -1,4 +1,4 @@
-import { fmtPct } from '../../utils/format.js';
+import { fmtPct } from '../../utils/format';
 import { tone } from '../../utils/tone';
 
 

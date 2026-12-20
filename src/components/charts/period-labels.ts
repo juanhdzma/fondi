@@ -1,4 +1,4 @@
-import { compact, fmtSigned } from '../../utils/format.js';
+import { compact, fmtSigned } from '../../utils/format';
 import { formatTimestamp } from './timestamps';
 import type { Period, PeriodPoint } from './period-points';
 

@@ -1,3 +1,6 @@
+import sqlite3
+
+import pytest
 from fastapi.testclient import TestClient
 
 from app.main import create_app
@@ -7,6 +10,12 @@ def test_health(client):
     r = client.get("/api/health")
     assert r.status_code == 200
     assert r.json() == {"ok": True}
+
+
+def test_health_fails_when_the_database_is_unreachable(client, monkeypatch):
+    monkeypatch.setenv("DB_PATH", "/nonexistent-dir/fondi.db")
+    with pytest.raises(sqlite3.OperationalError):
+        client.get("/api/health")
 
 
 def test_get_all_empty(client):

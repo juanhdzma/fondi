@@ -1,7 +1,7 @@
 import { useState, type KeyboardEvent } from 'react';
 import { motion } from 'motion/react';
-import { S } from '../../state/state.js';
-import { verifyAdmin } from '../../api/backend.js';
+import { S } from '../../state/state';
+import { verifyAdmin } from '../../api/backend';
 import { errorMessage } from '../../utils/error-message';
 import { pluralize } from '../../utils/plural';
 import { springTransition, reveal } from '../../theme/motion';

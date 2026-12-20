@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { postImportXlsx } from '../../api/backend.js';
+import { postImportXlsx } from '../../api/backend';
 import type { AdminActions } from './useAdminActions';
 
 export function useImport(actions: AdminActions, adminKey: string) {

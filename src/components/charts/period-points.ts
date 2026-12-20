@@ -1,4 +1,4 @@
-import type { Period, PeriodPointData } from '../../state/state.js';
+import type { Period, PeriodPointData } from '../../state/state';
 
 export type { Period };
 export type PeriodPoint = PeriodPointData & { ts: number };

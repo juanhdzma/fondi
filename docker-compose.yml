@@ -4,6 +4,7 @@ services:
       context: .
       args:
         VITE_API_BASE_URL: ${VITE_API_BASE_URL:-}
+        APP_VERSION: ${APP_VERSION:-dev}
     container_name: fondi
     ports:
       - "8080:8000"
@@ -20,6 +21,14 @@ services:
     volumes:
       - fondi-db:/data
     restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
 
 volumes:
   # `name` pins the real volume name: otherwise Compose prefixes the stack's (fondi_fondi-db)

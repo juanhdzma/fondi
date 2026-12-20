@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { exportUrl } from '../../api/backend.js';
+import { exportUrl } from '../../api/backend';
 import { pluralize } from '../../utils/plural';
 import { quickTransition, staggered, reveal } from '../../theme/motion';
 import { Icon } from '../common/Icon';

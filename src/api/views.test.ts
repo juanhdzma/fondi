@@ -1,19 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_META, S } from '../state/state.js';
-import { fetchAll, fetchMovementsView, fetchParticipantPanel } from './backend.js';
+import { DEFAULT_META, S } from '../state/state';
+import { fetchAll, fetchMovementsView, fetchParticipantPanel } from './backend';
 
-const json = (body, status = 200) => new Response(JSON.stringify(body), { status });
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
-let calls;
-let inits;
+type Init = RequestInit & { headers: Record<string, string>; body: string };
 
-function stubNetwork(handler) {
+let calls: string[];
+let inits: Init[];
+
+function stubNetwork(handler: (url: string, init?: Init) => Response | Promise<Response>) {
   calls = [];
   inits = [];
-  vi.stubGlobal('fetch', vi.fn(async (url, init) => {
+  vi.stubGlobal('fetch', vi.fn(async (url: unknown, init?: RequestInit) => {
     calls.push(String(url));
-    inits.push(init);
-    return handler(String(url), init);
+    inits.push(init as Init);
+    return handler(String(url), init as Init);
   }));
 }
 

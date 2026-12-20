@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { fetchMovementPreview, postMovimiento } from '../../api/backend.js';
-import { S, type MovementPreview, type MovementType } from '../../state/state.js';
+import { fetchMovementPreview, postMovimiento } from '../../api/backend';
+import { S, type MovementPreview, type MovementType } from '../../state/state';
 import { errorMessage } from '../../utils/error-message';
-import { parseMoneyValue, resolveContributionExchange } from '../../utils/money-input.js';
-import { fmtDateShort } from '../../utils/dates.js';
+import { parseMoneyValue, resolveContributionExchange } from '../../utils/money-input';
+import { fmtDateShort } from '../../utils/dates';
 import { exceedsTrmWarning, trmDeviation } from '../../utils/trm-deviation';
 import { currentTrm, localNow, pickedDateTime } from './now';
 import { buildMovementPayload, movementAmountsError, withdrawAllPrefill } from './movement-payload';

@@ -1,4 +1,4 @@
-import { fmtDateShort, todayLocal } from '../../utils/dates.js';
+import { fmtDateShort, todayLocal } from '../../utils/dates';
 
 export const DAY_MS = 86400000;
 

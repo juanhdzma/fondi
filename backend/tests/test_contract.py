@@ -17,13 +17,12 @@ def post(client, path, body):
     return client.post(path, headers=ADMIN, json=body)
 
 
-def test_aporte_responds_with_message_and_invalida(client):
+def test_aporte_responds_with_message(client):
     r = post(client, "/api/movimiento", aporte(monto=1000, fondo={"valor_total": 1000, "trm": 4000}))
     assert r.status_code == 201
     assert r.json() == {
         "ok": True,
         "message": "Aporte de Ana por US$ 1.000,00 guardado",
-        "invalida": ["historial", "movimientos"],
     }
 
 
@@ -37,23 +36,19 @@ def test_retiro_and_retiro_total_have_their_own_message(client):
     assert total.json()["message"] == "Retiro total de Ana por US$ 760,00 guardado"
 
 
-def test_valuation_responds_with_message_and_invalida(client):
+def test_valuation_responds_with_message(client):
     r = post(client, "/api/fondo", {"fecha": "2026-01-10", "valor_total": 1103.91, "trm": 4000})
-    assert r.json() == {
-        "ok": True, "message": "Valuación del fondo en US$ 1.103,91 guardada", "invalida": ["historial"],
-    }
+    assert r.json() == {"ok": True, "message": "Valuación del fondo en US$ 1.103,91 guardada"}
 
 
 @pytest.mark.parametrize("accion,texto", [
     ("agregar", "agregado"), ("quitar", "quitado"), ("ocultar", "ocultado"), ("mostrar", "visible de nuevo"),
 ])
-def test_participante_responds_with_message_and_invalida(client, accion, texto):
+def test_participante_responds_with_message(client, accion, texto):
     if accion != "agregar":
         post(client, "/api/participante", {"fecha": "2026-01-09", "nombre": "Zeta", "accion": "agregar"})
     r = post(client, "/api/participante", {"fecha": "2026-01-10", "nombre": "Zeta", "accion": accion})
-    assert r.json() == {
-        "ok": True, "message": f"Participante Zeta {texto}", "invalida": ["participantes_config"],
-    }
+    assert r.json() == {"ok": True, "message": f"Participante Zeta {texto}"}
 
 
 def test_all_exposes_meta_from_the_real_constants(client):

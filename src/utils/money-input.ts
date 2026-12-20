@@ -1,4 +1,4 @@
-export function fmtMoneyInput(el, decimals) {
+export function fmtMoneyInput(el: HTMLInputElement, decimals: number) {
   // La posición del cursor se cuenta en caracteres "reales" (dígitos y la coma decimal), no
   // en índice: los separadores de miles se agregan y se quitan al escribir y corren el índice
   // con ellos. Mandándolo siempre al final no se podía corregir un dígito en la mitad del monto.
@@ -18,12 +18,12 @@ export function fmtMoneyInput(el, decimals) {
   el.setSelectionRange(pos, pos);
 }
 
-export function parseMoneyValue(value) {
+export function parseMoneyValue(value: string) {
   const raw = value.replace(/\./g, '').replace(',', '.');
   return parseFloat(raw) || 0;
 }
 
-export function resolveContributionExchange({ usd, mode, cop, trm }) {
+export function resolveContributionExchange({ usd, mode, cop, trm }: { usd: number; mode: string; cop: number; trm: number }) {
   if (!Number.isFinite(usd) || usd <= 0) return { amountCOP: 0, exchangeRate: 0 };
 
   if (mode === 'trm') {

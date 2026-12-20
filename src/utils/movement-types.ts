@@ -1,4 +1,4 @@
-import type { MovementType } from '../state/state.js';
+import type { MovementType } from '../state/state';
 
 const FORM_LABELS: Record<MovementType, string> = { aporte: 'Aporte', retiro: 'Retiro' };
 const FILTER_LABELS: Record<MovementType, string> = { aporte: 'Aportes', retiro: 'Retiros' };

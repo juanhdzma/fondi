@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { fmtMoneyInput, parseMoneyValue, resolveContributionExchange } from './money-input.js';
+import { fmtMoneyInput, parseMoneyValue, resolveContributionExchange } from './money-input';
 
 // El input real solo se usa por .value/.selectionStart/.setSelectionRange, así que alcanza
 // con un doble sin DOM.
-function fakeInput(value, caret = value.length) {
-  return {
+function fakeInput(value: string, caret = value.length) {
+  const input = {
     value,
-    selectionStart: caret,
-    setSelectionRange(pos) { this.selectionStart = pos; },
+    selectionStart: caret as number | null,
+    setSelectionRange(pos: number) { input.selectionStart = pos; },
   };
+  return input as unknown as HTMLInputElement & { selectionStart: number };
 }
 
 describe('fmtMoneyInput', () => {

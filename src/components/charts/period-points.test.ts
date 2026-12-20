@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { PeriodPointData } from '../../state/state.js';
+import type { PeriodPointData } from '../../state/state';
 import { currentPeriodPoint, toPoints } from './period-points';
 
 const point = (inicio: string, actual = false): PeriodPointData => ({

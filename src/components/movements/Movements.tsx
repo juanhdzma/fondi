@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { fetchMovementsView, fetchParticipantPanel } from '../../api/backend.js';
+import { fetchMovementsView, fetchParticipantPanel } from '../../api/backend';
 import { typeFilterOptions } from '../../utils/movement-types';
-import { S, type MovementsView, type ParticipantPanel } from '../../state/state.js';
+import { S, type MovementsView, type ParticipantPanel } from '../../state/state';
 import { quickTransition, revealWithExit } from '../../theme/motion';
 import { participantColorStyle } from '../../utils/participant-color';
 import { Icon } from '../common/Icon';

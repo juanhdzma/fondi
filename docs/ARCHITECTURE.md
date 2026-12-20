@@ -12,7 +12,7 @@ One household admin writes; a handful of participants read. The app runs as a si
 |---|---|---|
 | Screens | `src/components/` | snapshot, I/O adapter, theme |
 | Snapshot | `src/state/state.ts` | nothing |
-| I/O adapter | `src/api/backend.js` | HTTP, snapshot |
+| I/O adapter | `src/api/backend.ts` | HTTP, snapshot |
 | API | `backend/app/routes.py`, `schemas.py`, `auth.py`, `limits.py`, `errors.py`, `messages.py` | domain, persistence, xlsx |
 | Domain | `backend/app/domain.py`, `dates.py` | nothing (pure) |
 | Persistence | `backend/app/db.py`, `backups.py`, `xlsx.py` | sqlite3, openpyxl |
@@ -23,7 +23,7 @@ Business logic lives in the backend: it validates and normalizes names and dates
 
 | Endpoint | Auth | Does |
 |---|---|---|
-| `GET /api/health` | no | `{ok: true}` for the container healthcheck. It never touches the database: it only proves the process answers. |
+| `GET /api/health` | no | `{ok: true}` for the container healthcheck. It runs a `SELECT 1`, so it also fails when the database file became unreadable. |
 | `GET /api/all` | no | `{historial, movimientos, participantes_config, fondo, meta, avisos}`, each table `ORDER BY fecha, id`; `historial` keeps one valuation per day (the latest). `fondo` is `{ultima, cuotas_circ, precio_cuota}`. `meta` has the enums, the share tolerance, the auth limits, the TRM warning threshold and `rangos_hero` (the hero ranges); `avisos` is a list of `{codigo, mensaje}` (for example `cuotas_inconsistentes`). |
 | `GET /api/participantes` | no | Everyone known (active plus anyone with movements): `nombre`, `activo`, `oculto`, `cuotas`, `valor_actual` and `posicion` (rank by shares among the visible, `null` if hidden). |
 | `GET /api/participantes/{nombre}?trm=&hoy=` | no | The person panel: `estado`, `aportes`, `desde`, `ultimo_retiro`, `participacion_pct`, `cuotas`, `lados` (USD and COP: amount, put in, gain, return) and `periodos` (`week`, `month`, `year` points with gaps, `span` and the `actual` flag). `404` for a name never seen. |
@@ -41,7 +41,7 @@ Business logic lives in the backend: it validates and normalizes names and dates
 | `POST /api/import` | `X-Admin-Key` | Replaces the three tables from an `.xlsx` (multipart field `file`). |
 
 - Write fields use the read vocabulary (`monto`, `valor_total`); fields the server computes are rejected (`extra="forbid"`), and `trm` may be `null`, which uses the last valuation's rate.
-- Every successful write answers `{ok, message, invalida}`: a ready-to-show message in Spanish and the tables that changed (`historial`, `movimientos`, `participantes_config`; all three for an import, which returns no per-table counts, only the figures inside `message`). The backend computes `invalida`, but the frontend doesn't use it yet: after any write it fetches `GET /api/all` again in full, skipping only the exchange-rate request (`fetchAll({ trm: false })`).
+- Every successful write answers `{ok, message}`: a ready-to-show message in Spanish (an import returns no per-table counts, only the figures inside `message`). After any write the frontend fetches everything again, skipping only the exchange-rate request (`fetchAll({ trm: false })`).
 - Every error is `{"detail": "<text>"}` in Spanish:
   - `422`: `"<Etiqueta>: <mensaje>"`, several joined with `"; "`. Unknown fields are `"Campo no permitido: x"`, a bad `tipo` or `accion` lists the valid options, and a malformed body says so.
   - `400`: a business rule (`DomainError`), such as a withdrawal above the person's shares, a valuation with history but no shares, no TRM available, or an invalid import file.
@@ -55,16 +55,16 @@ index.html                 Vite shell
 public/                    Icons and theme.js (applies the saved theme before first paint)
 src/
   main.tsx, App.tsx        Entry point; data refresh, navigation, theme toggle and load errors
-  api/                     backend.js: all HTTP I/O, including the exchange rate through `/api/trm`
-  state/                   state.ts (in-memory snapshot, meta, avisos, TRM), config.js (API URL, colors, mock data)
+  api/                     backend.ts: all HTTP I/O, including the exchange rate through `/api/trm`
+  state/                   state.ts (in-memory snapshot, meta, avisos, TRM), config.ts (API URL, participant color count)
   theme/                   theme.ts (light/dark, cssVar, withAlpha), motion.ts (transitions and the reveal presets)
   styles/                  index.css imports one CSS file per responsibility; tokens.css has both themes
-  utils/                   Dates, money format and input, movement filters and types, gain phrase, TRM deviation, error messages, tabs and small helpers
+  utils/                   Dates, money format and input, gain phrase, TRM deviation, error messages, tabs and small helpers
   components/
     admin/                 Admin screen: lock, movement and valuation forms (one hook per form, movement-payload.ts builds the request), participants, import
     charts/                Hero chart, participant bar charts, hero-series.ts (timestamps of the backend's points), ranges.ts (labels from `meta`) and period-points
     summary/               Resumen screen (renders `S.resumen`) and the TRM tile logic (trm-tile.ts)
-    movements/             Movimientos screen: chips, person panel and timeline (`useRemote` fetches the backend views)
+    movements/             Movimientos screen: chips, person panel and timeline (`useRemote` fetches the backend views; `occurrence-keys.ts` builds the React keys)
     common/                Icon, Segmented, Skeleton, PopoverMenu, SelectMenu, ParticipantPicker, States, PageHeading, CountUp, keyboard hooks
 backend/
   app/
@@ -87,12 +87,14 @@ backend/
     dates.py               Date validation and normalization
     messages.py            Success messages in Spanish
     errors.py              Handlers that turn validation, domain and HTTP errors into `{detail}` in Spanish
+    demo.py, demo_data.json  `python -m app.demo`: loads a demo fund into DB_PATH, dates shifted to the current week
     db.py                  Schema, connection helper, queries and the import swap (`replace_all`)
     backups.py             Atomic snapshots and rotation
     xlsx.py                xlsx export/import format, limits and validation (`InvalidWorkbook` is a `DomainError`)
-  tests/                   pytest by feature (auth, backups, contract, dates, db, domain, errors, export and import, limits, messages, ordering, movements, valuations, participants); conftest.py and helpers.py are shared; fixtures/cuotas-cases.json is shared with the frontend
+  tests/                   pytest by feature (auth, backups, contract, dates, db, domain, errors, export and import, limits, messages, ordering, movements, valuations, participants); conftest.py and helpers.py are shared; fixtures/*.json hold cases generated from the old frontend formulas (shares, resumen, participants, hero) and must not be regenerated to make a suite pass
   requirements*.txt        Direct dependencies
   requirements*.lock       Pinned with hashes, what the image and CI install
+playwright.config.ts       At the repo root on purpose: it is part of the CI paths filter and `npm run e2e` runs from there
 e2e/                       Playwright against the built app and a real backend (smoke.e2e.ts, smoke.errors.e2e.ts)
 Dockerfile                 Node build stage, then the Python runtime serving dist/
 ```

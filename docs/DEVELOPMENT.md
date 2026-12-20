@@ -25,7 +25,15 @@ npm run dev     # http://localhost:8080
 
 With no `dist/` build next to it, the backend serves only the API.
 
-To work on the UI without a backend, set `MOCK_MODE = true` in `src/state/config.js`. It reads `MOCK_HISTORIAL` and `MOCK_MOVIMIENTOS` for the latest valuation instead of calling `/api/all`. `/api/resumen`, `/api/grafica/hero` and `/api/participantes` are not mocked, so those screens stay empty. Writes still go to the backend. Set it back to `false` before committing.
+To work on the UI with data, load the demo fund (6 participants, 96 weekly valuations, shifted so the last one lands in the current week) into a throwaway database and point the backend at it:
+
+```bash
+cd backend
+DB_PATH=/tmp/fondi-demo.db python -m app.demo
+DB_PATH=/tmp/fondi-demo.db ADMIN_PASSWORD=whatever ALLOWED_ORIGINS=http://localhost:8080 uvicorn app.main:app --port 8000 --reload
+```
+
+`python -m app.demo` refuses to touch a database that already has data unless you pass `--force`. The screens read the real endpoints, so there is no mock mode in the frontend; use this database to recapture `docs/img`.
 
 ## Tests
 
@@ -54,9 +62,9 @@ docker build -t fondi .
 
 - Business logic lives in the backend; the frontend renders resolved data. If you need a figure the screens don't have, add it to the backend response instead of computing it in the browser; the few exceptions that remain (the "Retirar todo" prefill and the TRM deviation warning) live in `.ts` helpers next to their component. If you touch the share math, change `backend/app/domain.py` and add the case to `backend/tests/fixtures/cuotas-cases.json`.
 - Constants shared with the backend (share tolerance, auth limits, TRM warning threshold, enums, hero ranges) come from `GET /api/all` as `meta` into `S.meta`; don't hardcode them in the frontend. Warnings come from the backend as `S.avisos`.
-- A write answers `{ok, message, invalida}`. Show `message` as is and refresh with `fetchAll({ trm: false })` so the exchange rate isn't fetched again; that fetches all three tables, since the frontend doesn't use `invalida` yet.
-- Build dates with `todayLocal()` (`src/utils/dates.js`), never `toISOString()`: it returns UTC, which in Colombia is already tomorrow after 19:00.
-- Format money through `src/utils/format.js` (`US$ 12.450`, `$ 48.230.000`; `fmtSigned` and `fmtQuotaUsd` for signed and share-price figures); don't append currency suffixes.
+- A write answers `{ok, message}`. Show `message` as is and refresh with `fetchAll({ trm: false })` so the exchange rate isn't fetched again.
+- Build dates with `todayLocal()` (`src/utils/dates.ts`), never `toISOString()`: it returns UTC, which in Colombia is already tomorrow after 19:00.
+- Format money through `src/utils/format.ts` (`US$ 12.450`, `$ 48.230.000`; `fmtSigned` and `fmtQuotaUsd` for signed and share-price figures); don't append currency suffixes.
 - Colors are CSS tokens in `src/styles/tokens.css` for both themes; the rest of `src/styles/` is split by responsibility and joined by `index.css` with `@import`. Charts read them with `cssVar()` and rebuild on theme change.
 - New external assets are blocked by the Content-Security-Policy until they are added there (`CSP` in `backend/app/config.py`).
 - Admin form fields are controlled React state; iOS Safari clears uncontrolled date inputs on re-render.

@@ -47,6 +47,7 @@ env:
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
 
@@ -74,6 +75,7 @@ jobs:
   build:
     needs: test
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: read
       packages: write
@@ -85,23 +87,27 @@ jobs:
 
       - uses: docker/setup-buildx-action@v4
 
+      - run: echo "APP_VERSION=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+
       - uses: docker/build-push-action@v7
         with:
           context: .
           load: true
+          build-args: APP_VERSION=${{ env.APP_VERSION }}
           tags: fondi:smoke
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
       - name: Smoke test the image
         run: |
-          docker run -d --name smoke -p 8000:8000 fondi:smoke
+          docker run -d --name smoke -p 8000:8000 --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true fondi:smoke
           for i in $(seq 1 30); do
             curl -sf http://127.0.0.1:8000/api/health && break
             sleep 2
           done
           curl -sf http://127.0.0.1:8000/api/health
           test "$(docker exec smoke id -u)" = 10001
+          docker logs smoke 2>&1 | grep -q "version=$APP_VERSION"
           docker rm -f smoke
 
       - if: env.PUBLISH == 'true'
@@ -112,12 +118,8 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - if: env.PUBLISH == 'true'
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          push: true
-          tags: |
-            ${{ env.IMAGE }}:latest
-            ${{ env.IMAGE }}:${{ github.sha }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+        run: |
+          for tag in latest "$GITHUB_SHA"; do
+            docker tag fondi:smoke "$IMAGE:$tag"
+            docker push "$IMAGE:$tag"
+          done

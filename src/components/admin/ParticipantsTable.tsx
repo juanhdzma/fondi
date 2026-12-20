@@ -1,4 +1,4 @@
-import type { Participant } from '../../state/state.js';
+import type { Participant } from '../../state/state';
 import { participantColorStyle } from '../../utils/participant-color';
 import { Icon } from '../common/Icon';
 

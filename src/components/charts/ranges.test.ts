@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { DEFAULT_META, S } from '../../state/state.js';
+import { DEFAULT_META, S } from '../../state/state';
 import { rangeInfo, rangeLabel } from './ranges';
 
 beforeEach(() => {
