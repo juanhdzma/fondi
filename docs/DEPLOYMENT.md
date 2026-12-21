@@ -52,7 +52,7 @@ Fondi is built for a trusted network.
 
 - Port 8080 from `docker-compose.yml` is plain HTTP and is meant for a LAN only. The admin password travels in the `X-Admin-Key` header on every write, so on any other network it is readable.
 - Any other use needs a reverse proxy with TLS in front, and the stack above (no published port, `TRUST_PROXY=1`) is the way to run it.
-- Every `GET` is public by design (`/api/all`, `/api/resumen`, `/api/participantes`, `/api/movimientos/vista`, `/api/grafica/hero`, `/api/export`): anyone who can reach the URL reads every contribution and each person's shares. None has its own rate limit, so the proxy should limit request rate as well as authenticate. Whoever publishes the app must add authentication in the proxy (basic auth, SSO, or a VPN such as Tailscale); the app's own password only protects writes.
+- Every `GET` is public by design (`/api/all`, `/api/resumen`, `/api/participantes`, `/api/movimientos/vista`, `/api/grafica/hero`, `/api/export`): anyone who can reach the URL reads every contribution and each person's shares. None has its own rate limit and none is paginated (measured with 5,000 rows per table: `/api/export` 0.6 s, `/api/movimientos/vista` 0.9 MB), so the proxy should limit request rate as well as authenticate. Decided not to add HSTS, `--no-server-header`, pagination or per-route body limits in the app: TLS and request shaping belong to the proxy, and the volumes are small. Whoever publishes the app must add authentication in the proxy (basic auth, SSO, or a VPN such as Tailscale); the app's own password only protects writes.
 
 ## Local build with Compose
 

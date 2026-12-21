@@ -24,7 +24,7 @@ Business logic lives in the backend: it validates and normalizes names and dates
 | Endpoint | Auth | Does |
 |---|---|---|
 | `GET /api/health` | no | `{ok: true}` for the container healthcheck. It runs a `SELECT 1`, so it also fails when the database file became unreadable. |
-| `GET /api/all` | no | `{fondo, meta, avisos, participantes_resumen}`, two SQL reads and no tables. `fondo` is `{ultima, frescura}`: the latest valuation and the freshness sentence with its stale flag. `meta` has the movement types with their labels and flags (`requiere_conversion`, `permite_retiro_total`), the default type, the "all types" filter value, the lock warning sentence, the search length, the movement and chart periods with their defaults and `rangos_hero` with its default; `avisos` is a list of `{codigo, mensaje}` (for example `cuotas_inconsistentes`); `participantes_resumen` is the "2 activos · 1 oculto" line. |
+| `GET /api/all` | no | `{ahora, fondo, meta, avisos, participantes_resumen}`, two SQL reads and no tables. `ahora` is Colombia's clock, used to prefill custom dates. `fondo` is `{ultima: {valor_total}, frescura}`: the latest value and the freshness sentence with its stale flag. `meta` has the movement types with their labels, tone and flags (`requiere_conversion`, `permite_retiro_total`), the total-withdrawal labels, the default type, the "all types" filter value, the lock warning sentence, the search length, the movement and chart periods with their defaults and `rangos_hero` with its default; `avisos` is a list of `{codigo, mensaje}` (for example `cuotas_inconsistentes`); `participantes_resumen` is the "2 activos · 1 oculto" line. |
 | `GET /api/participantes` | no | Everyone known (active plus anyone with movements): `nombre`, `activo`, `oculto`, `elegible` (who the movement form offers), `cuotas`, `valor_actual`, `posicion` (rank by shares among the visible, `null` if hidden) and `retiro_total` (`{monto, valor_total_despues}` prefill, `null` without shares). |
 | `GET /api/participantes/{nombre}?trm=` | no | The person panel: `estado` and its label, `resumen`, `aviso`, `participacion_pct`, `lados` (USD and COP: amount, put in, gain, return and their titles and labels) and `periodos` (`week`, `month`, `year` points with gaps, their labels, `span_texto` and the `actual` flag). `404` for a name never seen. A hidden person's panel still answers: hiding is presentation only, and every read is public. |
 | `GET /api/movimientos/vista?persona=&tipo=&q=&periodo=` | no | The Movimientos screen: `participantes` (chips by shares, with `activo`) and `grupos` by month (`titulo`, `anio`, `conteo`), newest first, each movement with its `id`, signed amount and its `etiqueta_tipo`, `cuando` and `detalle` texts. `tipo` and `periodo` are validated (`400`); a period of months counts calendar months and clamps the day. Rows on the same date come newest first. |
@@ -32,7 +32,7 @@ Business logic lives in the backend: it validates and normalizes names and dates
 | `GET /api/grafica/hero?trm=` | no | The hero chart already resolved (`app/hero.py`): for each range (`1W`, `2W`, `1M`, `3M`, `6M`, `1A`, `todo`) the `puntos` (real date `fecha`, axis date `eje`, `ganancia_periodo` and the change against the first point), the range's `cambio_pct`, `cambio_cop_pct` and `cambio_trm_pct`, and the `spots` (min, max and where today falls) of the USD, COP and TRM tiles. Above 150 points it downsamples with LTTB. |
 | `GET /api/trm` | no | `{trm, fresca}`: the COP/USD rate from datos.gov.co, cached an hour in memory. `fresca: false` means the source failed and this is the last good rate; `502` only if there never was one. |
 | `POST /api/movimiento/conversion` | no | Body `{monto, monto_cop?, trm_dia?, trm?}`: the COP and the applied rate derived from whichever the person typed, and the warning sentence when the rate is far from today's `trm`. |
-| `POST /api/movimiento/preview` | no | Body `{persona, tipo, monto, valor_total, retiro_total}`: the shares, prices before and after, the price change, the person's share before and after, `aviso` (nobody keeps shares) and `nota` (the burned shares of a total withdrawal), computed with `calcular_movimiento` and `validate_saldo` but never stored. Same `400` messages as the write (not an active participant, shares above the balance). |
+| `POST /api/movimiento/preview` | no | Body `{persona, tipo, monto, valor_total, retiro_total, trm?}` (it runs the same `prepare_movement` as the write, so it rejects exactly what `POST /api/movimiento` rejects, including a missing TRM): the shares, prices before and after, the price change, the person's share before and after, `aviso` (nobody keeps shares) and `nota` (the burned shares of a total withdrawal), computed with `calcular_movimiento` and `validate_saldo` but never stored. Same `400` messages as the write (not an active participant, shares above the balance). |
 | `GET /api/fondo/preview?valor_total=` | no | The share price a valuation would give, its change against the current price and `primer_registro`; `400` when there is history but no shares. |
 | `GET /api/export` | no | The three tables as `.xlsx`. Public like every read; measured with 50,000 movements and 20,000 valuations it takes about 2.3 s and 1.5 MB, so the proxy should rate-limit it. |
 | `POST /api/auth/verify` | `X-Admin-Key` | Checks the key without writing. |
@@ -81,18 +81,21 @@ backend/
     periods.py             Week, month and year summaries with gaps and the current-period flag
     hero.py                The hero chart series (`build_hero`): ranges, cutoffs, backward-fill, LTTB, period changes and spots
     preview.py             The live previews of a movement and a valuation, over `domain.py`
+    movement_flow.py       `prepare_movement`: the one path (active person, rate, shares, balance check) the write and its preview share
     trm.py                 The exchange rate from datos.gov.co with an in-memory cache and a stale fallback
     figures.py             Shared helpers: daily snapshots, TRM resolution, COP of a movement, running totals, returns
     summary.py             The Resumen figures (`build_resumen`): participants, shares, returns and series, ported from the old frontend formulas
     domain.py              Every business rule: share calculation, column bounds and enums, COP of a movement, warnings (`DomainError`)
-    dates.py               Date validation and normalization
+    dates.py               Date validation and normalization, the Colombian clock and `add_months`
     messages.py            Success messages in Spanish
+    labels.py              Period and "everyone" labels
+    http_messages.py       Texts of the auth, size and unexpected-error responses
     errors.py              Handlers that turn validation, domain and HTTP errors into `{detail}` in Spanish
     demo.py, demo_data.json  `python -m app.demo`: loads a demo fund into DB_PATH, dates shifted to the current week (not copied into the image)
     db.py                  Schema, connection helper, queries and the import swap (`replace_all`)
     backups.py             Atomic snapshots and rotation
     xlsx.py                xlsx export/import format, limits and validation (`InvalidWorkbook` is a `DomainError`)
-  tests/                   pytest by feature (auth, backups, config, contract, dates, db, domain, errors, export and import, limits, messages, ordering, movements, valuations, participants, views); see DEVELOPMENT.md; conftest.py and helpers.py are shared; fixtures/*.json hold cases generated from the old frontend formulas (shares, resumen, participants, hero); they must not be regenerated to make a suite pass
+  tests/                   pytest by feature (auth, backups, config, write messages, contract shapes, dates, db, domain, errors, export and import, limits, messages, ordering, movements, valuations, participants, views); see DEVELOPMENT.md; conftest.py and helpers.py are shared; fixtures/*.json hold cases generated from the old frontend formulas (shares, resumen, participants, hero); they must not be regenerated to make a suite pass
   requirements*.txt        Direct dependencies
   requirements*.lock       Pinned with hashes, what the image and CI install
 playwright.config.ts       At the repo root on purpose: it is part of the CI paths filter and `npm run e2e` runs from there

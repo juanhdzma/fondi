@@ -6,6 +6,7 @@ import time
 
 from fastapi import Header, HTTPException, Request
 
+from . import http_messages
 from .config import AUTH_MAX_FAILS, AUTH_WINDOW_S, Settings
 
 log = logging.getLogger("fondi")
@@ -13,12 +14,14 @@ log = logging.getLogger("fondi")
 UNKNOWN_CLIENT = "desconocida"
 
 
-# Un cliente IPv6 recibe un /64 entero: rotar la parte baja de la dirección no debe dar intentos nuevos.
+# An IPv6 client gets a whole /64 (IPv4-mapped addresses count as IPv4): rotating the low bits must not buy new attempts.
 def rate_limit_key(ip: str) -> str:
     try:
         address = ipaddress.ip_address(ip)
     except ValueError:
         return ip
+    if address.version == 6 and address.ipv4_mapped:
+        address = address.ipv4_mapped
     if address.version == 6:
         return str(ipaddress.ip_network(f"{ip}/64", strict=False))
     return str(address)
@@ -38,7 +41,7 @@ class AdminGuard:
                 return forwarded
         return request.client.host if request.client else UNKNOWN_CLIENT
 
-    # compare_digest sobre str tira TypeError con no-ASCII (una "ñ" daba 500 en vez de 401).
+    # compare_digest on str raises TypeError for non-ASCII keys (an "ñ" gave a 500 instead of a 401).
     def require_admin(self, request: Request, x_admin_key: str = Header(default="")):
         ip = self.client_ip(request)
         key = rate_limit_key(ip)
@@ -49,11 +52,14 @@ class AdminGuard:
             if now - since > AUTH_WINDOW_S:
                 attempts, since = 0, now
             if attempts >= AUTH_MAX_FAILS:
-                raise HTTPException(status_code=429, detail="Demasiados intentos fallidos, espera unos minutos")
+                if attempts == AUTH_MAX_FAILS:
+                    self._fails[key] = (attempts + 1, since)
+                    log.warning("auth bloqueada ip=%r", ip)
+                raise HTTPException(status_code=429, detail=http_messages.TOO_MANY_ATTEMPTS)
 
             if not self._password or not secrets.compare_digest(x_admin_key.encode(), self._password.encode()):
                 for stale in [k for k, (_, ts) in self._fails.items() if now - ts > AUTH_WINDOW_S]:
                     del self._fails[stale]
                 self._fails[key] = (attempts + 1, since)
-                log.warning("auth fallida ip=%s intentos=%d", ip, attempts + 1)
-                raise HTTPException(status_code=401, detail="Clave incorrecta")
+                log.warning("auth fallida ip=%r intentos=%d", ip, attempts + 1)
+                raise HTTPException(status_code=401, detail=http_messages.WRONG_KEY)

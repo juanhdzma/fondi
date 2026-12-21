@@ -1,29 +1,28 @@
+import { S } from '../state/state';
+
 export function todayLocal(d = new Date()) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+// The backend rejects future dates by Colombia's clock, so the prefill uses its "now" (always in the past by then).
 export function localNow() {
+  if (S.ahora) {
+    const [day, time] = S.ahora.split('T');
+    return { day, time };
+  }
   const date = new Date();
-  const day = todayLocal(date);
   const time = `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
-  return { day, time };
-}
-
-function normDate(s: unknown) {
-  if (!s) return '';
-  const text = String(s).trim();
-  const withTime = text.match(/^(\d{4}-\d{2}-\d{2})[T ](\d{1,2}):(\d{2})/);
-  return withTime ? `${withTime[1]}T${withTime[2].padStart(2, '0')}:${withTime[3]}` : text;
+  return { day: todayLocal(date), time };
 }
 
 const SHORT_MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
+export function fmtDay(d: Date) {
+  return isNaN(d.getTime()) ? '—' : `${d.getDate()} ${SHORT_MONTHS[d.getMonth()]}`;
+}
+
 export function fmtDateShort(s: string | null | undefined) {
-  if (!s) return '—';
-  const iso = normDate(s).split('T')[0];
-  const d = new Date(iso + 'T12:00:00');
-  if (isNaN(d.getTime())) return '—';
-  return `${d.getDate()} ${SHORT_MONTHS[d.getMonth()]}`;
+  return s ? fmtDay(new Date(`${s.slice(0, 10)}T12:00:00`)) : '—';
 }
 
 const LONG_DATE = new Intl.DateTimeFormat('es-CO', { weekday: 'long', day: 'numeric', month: 'long' });

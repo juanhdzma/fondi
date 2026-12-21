@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import type { MovementGroup, MovementRow } from '../../state/state';
+import { EMPTY_META, S, type MovementGroup, type MovementRow } from '../../state/state';
 import { MovementTimeline } from './MovementTimeline';
 
 const row = (over: Partial<MovementRow>): MovementRow => ({
@@ -15,6 +15,10 @@ const groups: MovementGroup[] = [
 ];
 
 describe('MovementTimeline', () => {
+  S.meta = { ...EMPTY_META, tipos: [
+    { valor: 'aporte', etiqueta: 'Aporte', etiqueta_filtro: 'Aportes', requiere_conversion: true, permite_retiro_total: false, tono: 'pos' },
+    { valor: 'retiro', etiqueta: 'Retiro', etiqueta_filtro: 'Retiros', requiere_conversion: false, permite_retiro_total: true, tono: 'neg' },
+  ] };
   const html = renderToStaticMarkup(<MovementTimeline groups={groups} />);
 
   it('titles each month group with the label, year and count the backend sends', () => {
@@ -34,7 +38,7 @@ describe('MovementTimeline', () => {
     expect(html).toContain('Retiró 10,00% de su saldo');
   });
 
-  it('keeps one list item per movement tagged with its type', () => {
-    expect(html.match(/<li class="timeline-item (aporte|retiro)">/g)).toEqual(['<li class="timeline-item aporte">', '<li class="timeline-item retiro">']);
+  it('keeps one list item per movement tagged with the tone of its type', () => {
+    expect(html.match(/<li class="timeline-item (pos|neg)">/g)).toEqual(['<li class="timeline-item pos">', '<li class="timeline-item neg">']);
   });
 });

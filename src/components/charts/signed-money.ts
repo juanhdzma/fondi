@@ -1,3 +1,3 @@
-import { compact, fmtSigned } from '../../utils/format';
+import { compactCop, compactUsd, fmtSigned } from '../../utils/format';
 
-export const signedMoney = (value: number, unit: string) => fmtSigned(value, (abs: number) => `${unit} ${compact(abs)}`);
+export const signedMoney = (value: number, currency: 'usd' | 'cop') => fmtSigned(value, currency === 'usd' ? compactUsd : compactCop);

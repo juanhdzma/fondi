@@ -68,8 +68,8 @@ def test_check_enum_lists_the_options_in_spanish():
 def test_shared_figures_have_one_definition():
     from app.domain import PRECIO_BASE, current_price, period_gain_pct, resolve_write_trm, share_pct
 
-    assert current_price([]) == PRECIO_BASE
-    assert current_price([{"precio_cuota": 1.5}, {"precio_cuota": 2.5}]) == 2.5
+    assert current_price(None) == PRECIO_BASE
+    assert current_price({"precio_cuota": 2.5}) == 2.5
     assert share_pct(25, 100) == 25 and share_pct(-5, 100) == 0 and share_pct(5, 0) == 0
     assert period_gain_pct(0, 10, 110) == pytest.approx(10.0)
     assert period_gain_pct(0, 10, 10) is None
@@ -94,3 +94,17 @@ def test_names_are_stored_in_nfc_form():
 
     decomposed = unicodedata.normalize("NFD", "José")
     assert clean_name(decomposed) == "José" and len(clean_name(decomposed)) == 4
+
+
+def test_every_type_and_action_has_its_flags_and_labels():
+    from app.domain import ACCIONES, TIPO_FLAGS, TIPOS
+    from app.messages import TIPO_LABELS, _PARTICIPANTE
+
+    assert set(TIPO_FLAGS) == set(TIPOS) == set(TIPO_LABELS)
+    assert set(_PARTICIPANTE) == set(ACCIONES)
+
+
+def test_has_shares_uses_the_tolerance_edge():
+    from app.domain import TOLERANCIA_CUOTAS, has_shares
+
+    assert has_shares(TOLERANCIA_CUOTAS * 2) and not has_shares(TOLERANCIA_CUOTAS) and not has_shares(0)

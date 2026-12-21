@@ -9,7 +9,7 @@
 .timeline-item { position: relative; padding: 3px 0 14px; }
 .timeline-item:last-child { padding-bottom: 2px; }
 .timeline-item::before { position: absolute; top: 8px; left: -23px; width: 12px; height: 12px; border: 2.5px solid var(--pos); border-radius: 50%; background: var(--surface); content: ''; }
-.timeline-item.retiro::before { border-color: var(--neg); }
+.timeline-item.neg::before { border-color: var(--neg); }
 .timeline-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .timeline-who { min-width: 0; font-size: 14px; }
 .timeline-who span { color: var(--muted); font-size: 12px; }

@@ -8,7 +8,7 @@ pytestmark = pytest.mark.team
 
 
 def preview(client, **over):
-    body = {"persona": "Ana", "tipo": "aporte", "monto": 100, "valor_total": 100, "retiro_total": False, **over}
+    body = {"persona": "Ana", "tipo": "aporte", "monto": 100, "valor_total": 100, "retiro_total": False, "trm": 3300, **over}
     return client.post("/api/movimiento/preview", json=body)
 
 
@@ -93,8 +93,8 @@ def test_all_carries_the_last_valuation_the_meta_and_no_raw_tables(client):
     client.post("/api/fondo", headers=ADMIN, json={"fecha": "2026-01-09T10:00", "valor_total": 90, "trm": 3300})
     assert [h["fecha"][:10] for h in db_all()["historial"]] == ["2026-01-09", "2026-01-10"]
     body = client.get("/api/all").json()
-    assert set(body) == {"fondo", "meta", "avisos", "participantes_resumen"}
-    assert body["fondo"]["ultima"]["valor_total"] == 130 and body["fondo"]["ultima"]["fecha"] == "2026-01-10T18:00"
+    assert set(body) == {"ahora", "fondo", "meta", "avisos", "participantes_resumen"}
+    assert body["fondo"]["ultima"] == {"valor_total": 130}
     assert [r["valor"] for r in body["meta"]["rangos_hero"]] == ["1W", "2W", "1M", "3M", "6M", "1A", "todo"]
 
 
@@ -118,3 +118,43 @@ def test_a_negative_balance_counts_as_no_share_of_the_fund(client):
     insert_raw_movement(100, persona="Beto")
     r = preview(client, persona="Ana", monto=10, valor_total=200)
     assert (r.status_code, r.json().get("participacion_antes_pct")) == (200, 0), r.text
+
+
+def test_preview_rejects_what_the_post_rejects_without_a_rate(client):
+    body = preview(client, trm=None)
+    posted = client.post("/api/movimiento", headers=ADMIN, json=aporte(monto=100, fondo={"valor_total": 100}))
+    assert (body.status_code, body.json()) == (posted.status_code, posted.json()) == (400, {"detail": "No hay una TRM disponible; ingresa una"})
+
+
+def test_preview_and_post_agree_on_every_rejected_withdrawal(client):
+    seed(client)
+    cases = [
+        dict(persona="Ana", tipo="retiro", monto=500, valor_total=100),
+        dict(persona="Ana", tipo="retiro", monto=10, valor_total=1e13),
+        dict(persona="Zoe", tipo="aporte", monto=10, valor_total=300),
+    ]
+    for case in cases:
+        previewed = preview(client, **case)
+        posted = client.post("/api/movimiento", headers=ADMIN, json={
+            **aporte(), **{k: v for k, v in case.items() if k != "valor_total"}, "fondo": {"valor_total": case["valor_total"], "trm": 3300},
+        })
+        assert previewed.status_code == posted.status_code != 201
+        assert previewed.json() == posted.json()
+
+
+def test_the_retiro_total_note_prices_shares_at_the_current_price(client):
+    client.post("/api/movimiento", headers=ADMIN, json=aporte(monto=100, fondo={"valor_total": 100, "trm": 3300}))
+    client.post("/api/fondo", headers=ADMIN, json={"fecha": "2026-01-11T00:00", "valor_total": 125, "trm": 3300})
+    body = preview(client, tipo="retiro", monto=100, valor_total=0, retiro_total=True).json()
+    assert body["nota"] == "Se retiran sus 100,0000 cuotas. Saldo estimado: US$ 125,00; pon lo que recibió de verdad."
+
+
+@pytest.mark.parametrize("rate,text", [(4800, "20%"), (3200, "20%")])
+def test_the_rate_warning_names_the_deviation_and_its_direction(client, rate, text):
+    body = client.post("/api/movimiento/conversion", json={"monto": 100, "trm_dia": rate, "trm": 4000}).json()
+    assert text in body["aviso"] and ("por encima" in body["aviso"]) == (rate > 4000)
+
+
+def test_a_cop_amount_below_one_still_counts_as_a_conversion(client):
+    body = client.post("/api/movimiento/conversion", json={"monto": 0.0001, "monto_cop": 0.5, "trm": 4000}).json()
+    assert body["monto_cop"] == 0.5 and body["trm_aplicada"] > 0

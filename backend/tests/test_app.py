@@ -18,11 +18,16 @@ def test_health_fails_when_the_database_is_unreachable(client, monkeypatch):
         client.get("/api/health")
 
 
+def test_all_carries_the_colombian_clock_for_prefilling_dates(client, today):
+    today("2026-06-15")
+    assert client.get("/api/all").json()["ahora"] == "2026-06-15T12:00"
+
+
 def test_get_all_empty(client):
     r = client.get("/api/all")
     assert r.status_code == 200
     body = r.json()
-    assert set(body) == {"fondo", "meta", "avisos", "participantes_resumen"}
+    assert set(body) == {"ahora", "fondo", "meta", "avisos", "participantes_resumen"}
     assert body["fondo"] == {"ultima": None, "frescura": None}
     assert body["participantes_resumen"] == "0 activos"
     assert body["avisos"] == []

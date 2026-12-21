@@ -1,10 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import { EMPTY_HERO_RANGE, S } from '../../state/state';
 import { staggered, reveal } from '../../theme/motion';
-import { compact, COP, fmt0, fmtN, fmtN0, fmtQuotaUsd, fmtSigned, fmtSignedPct } from '../../utils/format';
+import { compactCop, COP, fmt0, fmtQuotaUsd, fmtRate, fmtRate0, fmtSigned, fmtSignedPct } from '../../utils/format';
 import { fmtDateShort } from '../../utils/dates';
-import { gainPhrase } from '../../utils/gain-phrase';
+import { gainPhrase, wholeGain } from '../../utils/gain-phrase';
 import { tone, toneColor } from '../../utils/tone';
 import { cssVar, useTheme } from '../../theme/theme';
 import { HeroChart } from '../charts/HeroChart';
@@ -29,9 +29,10 @@ export function Summary({ loading, trmCached, onGoAdmin }: { loading: boolean; t
 
   const hero = S.hero[range] ?? EMPTY_HERO_RANGE;
   const points = useMemo(() => withTimestamps(hero.puntos), [hero]);
+  useEffect(() => setHover(null), [range, hero]);
 
   const shownPoint = hover ?? points.at(-1);
-  const periodGain = Math.round(shownPoint?.ganancia_periodo ?? 0);
+  const periodGain = wholeGain(shownPoint?.ganancia_periodo ?? 0);
   const periodPct = shownPoint?.cambio_pct ?? null;
   const gainTone = tone(periodGain);
 
@@ -43,7 +44,7 @@ export function Summary({ loading, trmCached, onGoAdmin }: { loading: boolean; t
     return (
       <>
         <PageHeading title="Resumen" />
-        <SetupSteps steps={resumen.pasos} onAction={onGoAdmin} />
+        <SetupSteps title={resumen.titulo_pasos} steps={resumen.pasos} onAction={onGoAdmin} />
       </>
     );
   }
@@ -51,16 +52,16 @@ export function Summary({ loading, trmCached, onGoAdmin }: { loading: boolean; t
   const trmSource = { cached: trmCached, real: S.trmReal };
   const values = [
     { label: 'Valor en dólares', value: <CountUp value={resumen.valor_total} format={fmt0} />, change: hero.cambio_pct, neutral: false, spot: hero.spots.usd, format: fmt0 },
-    { label: 'Valor en pesos', value: <CountUp value={resumen.valor_cop} format={COP} />, change: hero.cambio_cop_pct, neutral: false, spot: hero.spots.cop, format: (value: number) => `$ ${compact(value)}` },
+    { label: 'Valor en pesos', value: <CountUp value={resumen.valor_cop} format={COP} />, change: hero.cambio_cop_pct, neutral: false, spot: hero.spots.cop, format: compactCop },
     {
       label: trmTileLabel(trmSource),
-      value: S.trm ? `$ ${fmtN(S.trm)}` : '—',
-      valueAriaLabel: S.trm ? trmTileAriaLabel(trmSource, `$ ${fmtN(S.trm)}`) : undefined,
+      value: S.trm ? fmtRate(S.trm) : '—',
+      valueAriaLabel: S.trm ? trmTileAriaLabel(trmSource, fmtRate(S.trm)) : undefined,
       estimated: !S.trmReal,
       change: hero.cambio_trm_pct,
       neutral: true,
       spot: hero.spots.trm,
-      format: (value: number) => `$ ${fmtN0(value)}`,
+      format: fmtRate0,
     },
   ];
 

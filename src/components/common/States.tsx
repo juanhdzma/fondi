@@ -17,7 +17,7 @@ export function LoadError({ message, hasData, onRetry }: { message: string; hasD
         <Icon name="warning" className="ic" />
       </span>
       <h2>No pudimos cargar los datos</h2>
-      <p>El servidor no respondió ({message}). Revisa la conexión e intenta de nuevo.</p>
+      <p>{message}</p>
       <button type="button" className="btn btn-dim" onClick={onRetry}>Reintentar</button>
     </motion.section>
   );
@@ -32,11 +32,11 @@ export function InlineError({ message, onRetry }: { message: string; onRetry: ()
   );
 }
 
-export function SetupSteps({ steps, onAction }: { steps: Array<{ etiqueta: string; hecho: boolean }>; onAction: () => void }) {
+export function SetupSteps({ title, steps, onAction }: { title: string; steps: Array<{ etiqueta: string; hecho: boolean }>; onAction: () => void }) {
   const next = steps.findIndex(step => !step.hecho);
   return (
     <motion.section className="card state-card" {...reveal(springTransition)}>
-      <h2>Configura el fondo en {steps.length} pasos</h2>
+      <h2>{title}</h2>
       <ol className="setup-steps">
         {steps.map((step, index) => (
           <li key={step.etiqueta} className={step.hecho ? 'done' : index === next ? 'next' : ''}>

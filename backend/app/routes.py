@@ -2,25 +2,25 @@ import asyncio
 import logging
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response
 
 from .auth import AdminGuard
-from .dates import freshness, today_local
+from .dates import freshness, now_local, today_local
 from .meta import build_meta
 from . import messages
 from .config import MAX_IMPORT_BYTES
 from .db import (
-    begin_read, begin_write, fetch_all, get_conn, has_historial, insert_row, last_snapshot, last_trm,
-    movement_names, participant_log, replace_all, sum_cuotas,
+    begin_read, begin_write, fetch_all, get_conn, insert_row, last_snapshot, last_trm, movement_names,
+    participant_log, replace_all, total_cuotas,
 )
 from .domain import (
-    MAX_TRM, MAX_USD, MOVEMENT_PERIOD_CUTOFFS, MOVEMENT_PERIOD_DEFAULT, MOVEMENT_TYPE_ALL, NAME_MAX_LENGTH, DomainError, build_avisos,
-    calcular_movimiento, calcular_valuacion, check_enum, cop_del_movimiento, current_price, resolve_write_trm,
-    validate_saldo,
+    MOVEMENT_PERIOD_CUTOFFS, MOVEMENT_PERIOD_DEFAULT, MOVEMENT_TYPE_ALL, NAME_MAX_LENGTH, TRM_BOUND, USD_BOUND,
+    DomainError, build_avisos, calcular_valuacion, check_enum, cop_del_movimiento, current_price, resolve_write_trm,
 )
+from .movement_flow import prepare_movement
 from .movements_view import build_vista
 from .participants import build_panel, build_participantes
-from .people import active_names, hidden_names, known_names, resolve_action, resolve_active
+from .people import active_names, hidden_names, known_names, resolve_action
 from .hero import build_hero
 from .preview import preview_conversion, preview_fondo, preview_movimiento
 from .schemas import ConversionPreview, Fondo, Movimiento, MovimientoPreview, Participante, Resumen
@@ -30,7 +30,7 @@ from .xlsx import build_workbook, parse_workbook
 
 log = logging.getLogger("fondi")
 
-_TRM_QUERY = Query(default=None, allow_inf_nan=False, le=MAX_TRM)
+_TRM_QUERY = Query(default=None, allow_inf_nan=False, **TRM_BOUND)
 XLSX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
@@ -62,12 +62,16 @@ def build_router(guard: AdminGuard, trm_provider: TrmProvider | None = None) -> 
         with get_conn() as conn:
             begin_read(conn)
             ultima = last_snapshot(conn)
-            total = sum_cuotas(conn)[0]
+            total = total_cuotas(conn)
             events = participant_log(conn)
         active = set(active_names(events))
         return {
             "participantes_resumen": messages.participantes_resumen(len(active), len(active & hidden_names(events))),
-            "fondo": {"ultima": ultima, "frescura": freshness(ultima["fecha"], today_local()) if ultima else None},
+            "ahora": now_local(),
+            "fondo": {
+                "ultima": {"valor_total": ultima["valor_total"]} if ultima else None,
+                "frescura": freshness(ultima["fecha"], today_local()) if ultima else None,
+            },
             "meta": build_meta(),
             "avisos": build_avisos(total, ultima["cuotas_circ"] if ultima else None),
         }
@@ -88,10 +92,9 @@ def build_router(guard: AdminGuard, trm_provider: TrmProvider | None = None) -> 
     def post_movimiento_preview(m: MovimientoPreview):
         with get_conn() as conn:
             begin_read(conn)
-            persona = resolve_active(m.persona, participant_log(conn))
-            total_cuotas, persona_cuotas = sum_cuotas(conn, persona)
+            prepared = prepare_movement(conn, m.persona, m.tipo, m.monto, m.valor_total, m.retiro_total, m.trm)
             current = last_snapshot(conn)
-        return preview_movimiento(m, persona, total_cuotas, persona_cuotas, current_price([current] if current else []))
+        return preview_movimiento(m, prepared, current_price(current))
 
     @router.post("/movimiento/conversion")
     def post_movimiento_conversion(c: ConversionPreview):
@@ -100,12 +103,12 @@ def build_router(guard: AdminGuard, trm_provider: TrmProvider | None = None) -> 
         return preview_conversion(c.monto, c.monto_cop, c.trm_dia, reference)
 
     @router.get("/fondo/preview")
-    def get_fondo_preview(valor_total: float = Query(gt=0, le=MAX_USD, allow_inf_nan=False)):
+    def get_fondo_preview(valor_total: float = Query(allow_inf_nan=False, **USD_BOUND)):
         with get_conn() as conn:
             begin_read(conn)
-            total = sum_cuotas(conn)[0]
+            total = total_cuotas(conn)
             current = last_snapshot(conn)
-        return preview_fondo(valor_total, total, current is not None, current_price([current] if current else []))
+        return preview_fondo(valor_total, total, current is not None, current_price(current))
 
     @router.get("/resumen", response_model=Resumen)
     def get_resumen(trm: float | None = _TRM_QUERY):
@@ -145,15 +148,8 @@ def build_router(guard: AdminGuard, trm_provider: TrmProvider | None = None) -> 
     def post_movimiento(m: Movimiento):
         with get_conn() as conn:
             begin_write(conn)
-            persona = resolve_active(m.persona, participant_log(conn))
-            trm = _write_trm(conn, m.fondo.trm)
-            total_cuotas, persona_cuotas = sum_cuotas(conn, persona)
-            calculado = calcular_movimiento(
-                m.tipo, m.monto, m.fondo.valor_total, total_cuotas,
-                persona_cuotas if m.retiro_total else None,
-            )
-            validate_saldo(persona, persona_cuotas, calculado.cuotas)
-
+            prepared = prepare_movement(conn, m.persona, m.tipo, m.monto, m.fondo.valor_total, m.retiro_total, m.fondo.trm)
+            persona, trm, calculado = prepared.persona, prepared.trm, prepared.calculated
             monto_cop, trm_dia = cop_del_movimiento(m.tipo, m.monto, m.monto_cop, m.trm_dia, trm)
             insert_row(conn, "movimientos", {
                 "fecha": m.fecha, "persona": persona, "tipo": m.tipo, "monto": m.monto,
@@ -177,7 +173,7 @@ def build_router(guard: AdminGuard, trm_provider: TrmProvider | None = None) -> 
         with get_conn() as conn:
             begin_write(conn)
             trm = _write_trm(conn, f.trm)
-            valuacion = calcular_valuacion(f.valor_total, sum_cuotas(conn)[0], has_historial(conn))
+            valuacion = calcular_valuacion(f.valor_total, total_cuotas(conn), last_snapshot(conn) is not None)
             insert_row(conn, "historial_fondo", {
                 "fecha": f.fecha, "valor_total": f.valor_total,
                 "precio_cuota": valuacion.precio_cuota, "cuotas_circ": valuacion.cuotas_circ, "trm": trm,
@@ -203,8 +199,8 @@ def build_router(guard: AdminGuard, trm_provider: TrmProvider | None = None) -> 
     def export_xlsx():
         data = fetch_all()
         buf = build_workbook(data["historial_fondo"], data["movimientos"], data["participantes_config"])
-        return StreamingResponse(
-            buf,
+        return Response(
+            buf.getvalue(),
             media_type=XLSX_MEDIA_TYPE,
             headers={"Content-Disposition": "attachment; filename=fondi-export.xlsx"},
         )

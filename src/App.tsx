@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { motion } from 'motion/react';
 import { fetchAll } from './api/backend';
 import { Admin } from './components/admin/Admin';
@@ -9,7 +9,7 @@ import { LoadError } from './components/common/States';
 import { useRovingTabs } from './components/common/useRovingTabs';
 import { S } from './state/state';
 import { quickTransition, springTransition, revealWhen } from './theme/motion';
-import { applyTheme, currentTheme, type Theme } from './theme/theme';
+import { applyTheme, useTheme } from './theme/theme';
 
 type Tab = 'resumen' | 'movimientos' | 'admin';
 
@@ -26,7 +26,7 @@ export function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [trmCached, setTrmCached] = useState(false);
-  const [theme, setTheme] = useState<Theme>(currentTheme);
+  const theme = useTheme();
 
   const refresh = useCallback(async (options?: { trm?: boolean }) => {
     const result = await fetchAll(options);
@@ -57,14 +57,16 @@ export function App() {
 
   const { tabProps } = useRovingTabs(TAB_IDS, setTab, id => `nav-${id}`);
 
+  const blocked = Boolean(error) && S.fondo.ultima === null;
   const loadError = error && !loading && (
-    <LoadError message={error} hasData={S.fondo.ultima !== null} onRetry={retry} />
+    <LoadError message={error} hasData={!blocked} onRetry={retry} />
   );
-
-  const chooseTheme = (next: Theme) => {
-    applyTheme(next);
-    setTheme(next);
-  };
+  const panel = (id: Tab, content: ReactNode) => (
+    <motion.section id={`tab-${id}`} className={`tab-content${tab === id ? ' active' : ''}`} role="tabpanel" aria-labelledby={`nav-${id}`} hidden={tab !== id} {...revealWhen(tab === id, quickTransition)}>
+      {loadError}
+      {!blocked && content}
+    </motion.section>
+  );
 
   return (
     <>
@@ -92,10 +94,10 @@ export function App() {
         </nav>
         <div className="header-right">
           <div className="theme-toggle" role="group" aria-label="Tema">
-            <button type="button" aria-pressed={theme === 'light'} aria-label="Tema claro" onClick={() => chooseTheme('light')}>
+            <button type="button" aria-pressed={theme === 'light'} aria-label="Tema claro" onClick={() => applyTheme('light')}>
               <Icon name="sun" />
             </button>
-            <button type="button" aria-pressed={theme === 'dark'} aria-label="Tema oscuro" onClick={() => chooseTheme('dark')}>
+            <button type="button" aria-pressed={theme === 'dark'} aria-label="Tema oscuro" onClick={() => applyTheme('dark')}>
               <Icon name="moon" />
             </button>
           </div>
@@ -103,18 +105,9 @@ export function App() {
       </header>
 
       <main className="main">
-        <motion.section id="tab-resumen" className={`tab-content${tab === 'resumen' ? ' active' : ''}`} role="tabpanel" aria-labelledby="nav-resumen" hidden={tab !== 'resumen'} {...revealWhen(tab === 'resumen', quickTransition)}>
-          {loadError}
-          {!(error && !S.fondo.ultima) && <Summary loading={loading} trmCached={trmCached} onGoAdmin={() => setTab('admin')} />}
-        </motion.section>
-        <motion.section id="tab-movimientos" className={`tab-content${tab === 'movimientos' ? ' active' : ''}`} role="tabpanel" aria-labelledby="nav-movimientos" hidden={tab !== 'movimientos'} {...revealWhen(tab === 'movimientos', quickTransition)}>
-          {loadError}
-          {!(error && !S.fondo.ultima) && <Movements loading={loading} revision={revision} active={tab === 'movimientos'} />}
-        </motion.section>
-        <motion.section id="tab-admin" className={`tab-content${tab === 'admin' ? ' active' : ''}`} role="tabpanel" aria-labelledby="nav-admin" hidden={tab !== 'admin'} {...revealWhen(tab === 'admin', quickTransition)}>
-          {loadError}
-          {!(error && !S.fondo.ultima) && <Admin loading={loading} onRefresh={reloadAfterSave} />}
-        </motion.section>
+        {panel('resumen', <Summary loading={loading} trmCached={trmCached} onGoAdmin={() => setTab('admin')} />)}
+        {panel('movimientos', <Movements loading={loading} revision={revision} active={tab === 'movimientos'} />)}
+        {panel('admin', <Admin loading={loading} onRefresh={reloadAfterSave} />)}
       </main>
 
     </>

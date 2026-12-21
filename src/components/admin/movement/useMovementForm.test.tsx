@@ -14,8 +14,8 @@ const api = vi.hoisted(() => ({
 
 vi.mock('../../../api/backend', () => ({ ...api, currentTrm: () => 4000 }));
 
-const APORTE = { valor: 'aporte', etiqueta: 'Aporte', etiqueta_filtro: 'Aportes', requiere_conversion: true, permite_retiro_total: false };
-const RETIRO = { valor: 'retiro', etiqueta: 'Retiro', etiqueta_filtro: 'Retiros', requiere_conversion: false, permite_retiro_total: true };
+const APORTE = { valor: 'aporte', etiqueta: 'Aporte', etiqueta_filtro: 'Aportes', requiere_conversion: true, permite_retiro_total: false, tono: 'pos' as const };
+const RETIRO = { valor: 'retiro', etiqueta: 'Retiro', etiqueta_filtro: 'Retiros', requiere_conversion: false, permite_retiro_total: true, tono: 'neg' as const };
 
 const person = (nombre: string, monto: number): Participant => ({
   nombre, activo: true, oculto: false, elegible: true, cuotas: monto, valor_actual: monto, posicion: 0,
@@ -139,5 +139,72 @@ describe('useMovementForm', () => {
     await act(() => result.current.form.submit());
     expect(api.postMovimiento).not.toHaveBeenCalled();
     expect(result.current.actions.statuses.movement?.message).toBe('Ingresa el monto en USD');
+  });
+
+  it('does not start as a total withdrawal even for a type that allows it', () => {
+    const { result } = mount();
+    act(() => result.current.form.selectType('retiro'));
+    expect(result.current.form.withdrawAll).toBe(false);
+    expect(result.current.form.totalWithdrawal).toBe(false);
+  });
+
+  describe('steps', () => {
+    const fill = (result: ReturnType<typeof mount>['result']) => act(() => {
+      result.current.form.setUsd('100');
+      result.current.form.setCop('400000');
+      result.current.form.setFundAfter('1.100');
+    });
+
+    it('step 2 needs an eligible person', async () => {
+      S.participantes = [];
+      const { result } = mount();
+      await act(() => result.current.form.goToStep(2));
+      expect(result.current.form.step).toBe(1);
+      expect(result.current.actions.statuses.movement).toEqual({ message: 'Elige un participante', tone: 'err' });
+    });
+
+    it('step 3 does not advance without an amount, and never asks the backend', async () => {
+      const { result } = mount();
+      await act(() => result.current.form.goToStep(3));
+      expect(result.current.form.step).toBe(1);
+      expect(result.current.actions.statuses.movement?.tone).toBe('err');
+      expect(api.fetchMovementPreview).not.toHaveBeenCalled();
+    });
+
+    it('step 3 does not advance with an amount but no fund value after the movement', async () => {
+      const { result } = mount();
+      act(() => { result.current.form.setUsd('100'); result.current.form.setCop('400000'); });
+      await act(() => result.current.form.goToStep(3));
+      expect(result.current.form.step).toBe(1);
+      expect(result.current.actions.statuses.movement?.tone).toBe('err');
+    });
+
+    it('step 3 asks the backend with the rate of the day and shows its answer', async () => {
+      api.fetchMovementPreview.mockResolvedValueOnce({ cuotas: 100 });
+      api.fetchConversionPreview.mockResolvedValueOnce({ monto_cop: 400000, trm_aplicada: 4000, aviso: null });
+      const { result } = mount();
+      fill(result);
+      await act(() => result.current.form.goToStep(3));
+      expect(api.fetchMovementPreview).toHaveBeenCalledWith({ persona: 'Ana', tipo: 'aporte', monto: 100, valor_total: 1100, retiro_total: false, trm: 4000 });
+      expect(result.current.form.step).toBe(3);
+      expect(result.current.form.sharePreview).toEqual({ cuotas: 100 });
+    });
+
+    it('a rejection from the backend keeps the step and shows its message', async () => {
+      api.fetchMovementPreview.mockRejectedValueOnce(new Error('Beto tiene 10 cuotas y el retiro pide 20'));
+      api.fetchConversionPreview.mockResolvedValue({ monto_cop: 400000, trm_aplicada: 4000, aviso: null });
+      const { result } = mount();
+      fill(result);
+      await act(() => result.current.form.goToStep(3));
+      expect(result.current.form.step).toBe(1);
+      expect(result.current.actions.statuses.movement).toEqual({ message: 'Beto tiene 10 cuotas y el retiro pide 20', tone: 'err' });
+    });
+
+    it('an amount below one dollar still asks for the conversion preview', async () => {
+      api.fetchConversionPreview.mockResolvedValue({ monto_cop: 2000, trm_aplicada: 4000, aviso: null });
+      const { result } = mount();
+      act(() => { result.current.form.setUsd('0,5'); result.current.form.setCop('2000'); });
+      await vi.waitFor(() => expect(api.fetchConversionPreview).toHaveBeenCalledWith(expect.objectContaining({ monto: 0.5, monto_cop: 2000 }), expect.anything()));
+    });
   });
 });

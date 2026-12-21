@@ -13,16 +13,16 @@ from .domain import ENUM_COLUMNS, DomainError, check_bound, check_enum, clean_na
 
 NAME_COLUMNS = {"persona", "nombre"}
 
-# Sin estas columnas (ni sus celdas) el import destructivo cargaría ceros; monto_cop se exige por fila en los aportes.
-# El saldo negativo o un retiro mayor al saldo sí entran: un restore carga el historial tal cual.
+# Without these columns (or their cells) the destructive import would load zeros; monto_cop is required per row on contributions.
+# A negative balance or a withdrawal above the balance do get in: a restore loads the history as is.
 REQUIRED_COLUMNS = {
     "historial_fondo": ["fecha", "valor_total", "precio_cuota", "cuotas_circ"],
     "movimientos": ["fecha", "persona", "tipo", "monto", "cuotas"],
     "participantes_config": ["fecha", "nombre", "accion"],
 }
 
-# Además del nombre de la tabla, el import acepta los nombres del Google Sheet original
-# (p. ej. "valor_total_usd", "valor_pesos") para migrar el histórico real.
+# Besides the table name, the import accepts the original Google Sheet names
+# (e.g. "valor_total_usd", "valor_pesos") to migrate the real history.
 COLUMN_ALIASES = {
     "historial_fondo": {
         "valor_total": ["valor_total_usd"],
@@ -53,7 +53,7 @@ def build_workbook(historial, movimientos, participantes_config):
             for c, col in enumerate(cols, start=1):
                 cell = ws.cell(row=r, column=c, value=row[col])
                 if isinstance(cell.value, str):
-                    # Sin esto, "=..." / "+..." / "@..." se guardan como fórmula y Excel las ejecuta.
+                    # Without this, "=..." / "+..." / "@..." are stored as formulas and Excel runs them.
                     cell.data_type = "s"
     buf = BytesIO()
     wb.save(buf)
@@ -81,7 +81,7 @@ def _to_enum(value, col):
     return check_enum(str(value).strip().lower() if value is not None else "", col)
 
 
-# float() acepta "inf"/"nan": una celda así dejaba /api/all en 500 permanente.
+# float() accepts "inf"/"nan": such a cell left reads answering 500 permanently.
 def _to_float(value):
     if value is None:
         return 0.0
@@ -127,8 +127,8 @@ def _source_columns(sheet_name, header_set):
     }
 
 
-# Con read_only las dimensiones declaradas se leen sin materializar nada; una celda en XFD1048576
-# con el modo normal reservaba >3 GB. El conteo en streaming cubre un <dimension> ausente o mentiroso.
+# With read_only the declared dimensions are read without materializing anything; a cell at XFD1048576
+# in normal mode reserved >3 GB. The streaming count covers a missing or lying <dimension>.
 def _read_rows(ws, sheet_name):
     subject = messages.hoja(sheet_name)
     if (ws.max_row or 0) > MAX_XLSX_ROWS:

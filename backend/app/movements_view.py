@@ -2,9 +2,9 @@ import math
 import unicodedata
 from datetime import date
 
-from . import messages
-from .dates import SHORT_MONTHS, range_cutoff, short_date
-from .domain import MOVEMENT_PERIOD_CUTOFFS, MOVEMENT_TYPE_ALL
+from . import labels, messages
+from .dates import SHORT_MONTHS, range_cutoff, short_datetime
+from .domain import MOVEMENT_PERIOD_CUTOFFS, MOVEMENT_PERIOD_DEFAULT, MOVEMENT_TYPE_ALL
 from .messages import TIPO_LABELS
 from .people import visible_names
 
@@ -29,12 +29,11 @@ ROW_FIELDS = ("id", "fecha", "persona", "tipo", "monto")
 
 
 def _row(m, saldo_pct):
-    time = m["fecha"][11:16]
     return {
         **{field: m[field] for field in ROW_FIELDS},
         "monto_firmado": m["monto"] if m["tipo"] == "aporte" else -m["monto"],
         "etiqueta_tipo": TIPO_LABELS[m["tipo"]][0],
-        "cuando": f"{short_date(m['fecha'])}{', ' + time if time else ''}",
+        "cuando": short_datetime(m["fecha"]),
         "detalle": messages.movimiento_detalle(m["tipo"], saldo_pct, m["monto_cop"], m["trm_dia"]),
     }
 
@@ -46,10 +45,12 @@ def _group(month):
 
 def _matcher(query: str):
     text = _plain(query.strip())
-    digits = "".join(c for c in query if c.isdigit())
     if not text:
         return lambda m: True
-    return lambda m: text in _plain(m["persona"]) or bool(digits and digits in str(math.floor(m["monto"] + 0.5)))
+    amount = text.replace(".", "").replace(",", "")
+    if not amount.isdigit():
+        return lambda m: text in _plain(m["persona"])
+    return lambda m: text in _plain(m["persona"]) or amount in str(math.floor(m["monto"] + 0.5))
 
 
 def build_vista(movimientos, log, participantes, today: date, *, persona="", tipo=MOVEMENT_TYPE_ALL, q="", periodo="todo"):
@@ -80,5 +81,10 @@ def build_vista(movimientos, log, participantes, today: date, *, persona="", tip
     for group in groups:
         group["conteo"] = messages.conteo_movimientos(len(group["items"]))
 
+    filtered = bool(persona or q.strip() or tipo != MOVEMENT_TYPE_ALL or periodo != MOVEMENT_PERIOD_DEFAULT)
     chips = sorted((p for p in participantes if p["posicion"] is not None), key=lambda p: p["posicion"])
-    return {"participantes": [{"nombre": p["nombre"], "activo": p["activo"]} for p in chips], "grupos": groups}
+    return {
+        "participantes": [{"nombre": p["nombre"], "activo": p["activo"]} for p in chips],
+        "grupos": groups,
+        "vacio": None if groups else labels.sin_movimientos(filtered),
+    }

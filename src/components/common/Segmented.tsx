@@ -8,7 +8,7 @@ const VARIANTS = {
   pills: { container: 'range-pills', button: 'range-pill', active: 'active' },
 } as const;
 
-export type SegmentedOption<T extends string> = {
+type SegmentedOption<T extends string> = {
   value: T;
   label: ReactNode;
   ariaLabel?: string;

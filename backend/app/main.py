@@ -17,15 +17,15 @@ from .config import (
 )
 from .db import db_path, init_db
 from .domain import DomainError
-from .errors import domain_error_handler, http_error_handler, validation_error_handler
+from .errors import domain_error_handler, http_error_handler, unexpected_error_handler, validation_error_handler
 from .limits import BodySizeLimit
 from .routes import build_router
 
 log = logging.getLogger("fondi")
 
 
-# La gracia inicial evita que pytest o un arranque corto escriban un backup; después duerme solo lo que falta
-# desde el último automático, para que reinicios frecuentes no lo posterguen indefinidamente.
+# The initial grace keeps pytest or a short run from writing a backup; afterwards it sleeps only what remains
+# since the last automatic one, so frequent restarts do not postpone it forever.
 async def _periodic_backup(interval_h: float, grace_s: float = BACKUP_STARTUP_GRACE_S, sleep=asyncio.sleep):
     interval_s = interval_h * 3600
     delay = max(grace_s, seconds_until_next_auto_backup(db_path(), interval_s))
@@ -33,7 +33,7 @@ async def _periodic_backup(interval_h: float, grace_s: float = BACKUP_STARTUP_GR
         await sleep(delay)
         try:
             path = await asyncio.to_thread(backup_db, db_path(), AUTO)
-            log.info("backup automático %s", path)
+            log.info("backup automatico path=%s", path)
         except Exception:
             log.exception("backup automático falló")
         delay = interval_s
@@ -66,7 +66,7 @@ def _make_lifespan(settings: Settings):
     return lifespan
 
 
-# La CSP va como header y no como <meta>: el mismo HTML lo sirve Vite en dev contra otro puerto.
+# The CSP is a header, not a <meta>: the same HTML is served by Vite in dev against another port.
 async def security_headers(request: Request, call_next):
     response = await call_next(request)
     response.headers["Content-Security-Policy"] = CSP
@@ -81,13 +81,13 @@ async def security_headers(request: Request, call_next):
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or load_settings()
-    # uvicorn solo configura sus propios loggers: sin esto los INFO de cada escritura se pierden.
+    # uvicorn configures only its own loggers: without this the INFO line of every write is lost.
     logging.basicConfig(level=settings.log_level, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 
     docs = {} if settings.enable_docs else {"docs_url": None, "redoc_url": None, "openapi_url": None}
     app = FastAPI(title="fondi-backend", lifespan=_make_lifespan(settings), **docs)
     app.add_middleware(BodySizeLimit, max_bytes=MAX_IMPORT_BYTES + REQUEST_BODY_MARGIN_BYTES)
-    # Solo se usa en dev (front en :8080, back en :8000); X-Admin-Key fuerza preflight en cada POST.
+    # Only used in dev (frontend on :8080, backend on :8000); X-Admin-Key forces a preflight on every POST.
     app.add_middleware(
         CORSMiddleware, allow_origins=settings.allowed_origins, allow_methods=["*"], allow_headers=["*"],
     )
@@ -95,9 +95,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_exception_handler(RequestValidationError, validation_error_handler)
     app.add_exception_handler(DomainError, domain_error_handler)
     app.add_exception_handler(HTTPException, http_error_handler)
+    app.add_exception_handler(Exception, unexpected_error_handler)
     app.include_router(build_router(AdminGuard(settings)))
 
-    # Al final: el mount "/" captura todo; si el directorio no existe StaticFiles daría 500 en cada request.
+    # Last: the "/" mount captures everything; if the directory is missing StaticFiles would answer 500 on every request.
     if settings.serve_static and os.path.isdir(settings.static_dir):
         app.mount("/", StaticFiles(directory=settings.static_dir, html=True), name="static")
     return app

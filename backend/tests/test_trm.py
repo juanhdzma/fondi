@@ -154,3 +154,20 @@ def test_the_cache_expires_exactly_at_the_ttl(remote):
     clock.now += 3600
     assert provider.get() == {"trm": 4200.0, "fresca": True}
     assert len(calls) == 2
+
+
+@pytest.mark.parametrize("payload", [1e12, 0, -3, float("inf"), float("nan")])
+def test_an_absurd_remote_rate_counts_as_a_failure(monkeypatch, payload):
+    import io, json as json_module
+    body = json_module.dumps([{"valor": str(payload)}]).encode()
+    monkeypatch.setattr(trm_module.urllib.request, "urlopen", lambda *a, **k: io.BytesIO(body))
+    with pytest.raises(ValueError):
+        trm_module.fetch_remote()
+
+
+def test_the_cap_itself_is_accepted(monkeypatch):
+    import io, json as json_module
+    from app.domain import MAX_TRM
+    body = json_module.dumps([{"valor": str(MAX_TRM)}]).encode()
+    monkeypatch.setattr(trm_module.urllib.request, "urlopen", lambda *a, **k: io.BytesIO(body))
+    assert trm_module.fetch_remote() == MAX_TRM

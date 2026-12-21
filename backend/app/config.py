@@ -12,6 +12,7 @@ AUTH_MAX_FAILS = 10
 AUTH_WINDOW_S = 300
 STALE_AFTER_DAYS = 7
 TRM_DESVIACION_AVISO = 0.15
+SPARKLINE_MAX_POINTS = 80
 TRM_URL = "https://www.datos.gov.co/resource/32sa-8pi3.json?$limit=1&$order=vigenciadesde+DESC"
 TRM_TIMEOUT_S = 4
 TRM_TTL_S = 3600
@@ -46,11 +47,11 @@ class Settings:
 def load_settings() -> Settings:
     env = os.environ.get
     return Settings(
-        # El default "admin" es a propósito: la app no debe quedar inutilizable si se olvida la variable.
+        # The "admin" default is deliberate: the app must not become unusable if the variable is forgotten.
         admin_password=env("ADMIN_PASSWORD", "").strip() or DEFAULT_ADMIN_PASSWORD,
         static_dir=env("STATIC_DIR", os.path.join(os.path.dirname(__file__), "..", "static")),
         serve_static=env("SERVE_STATIC", "1").strip().lower() not in ("0", "false", "no"),
-        # Vacío = ningún origen cruzado; sin el filtro, "" dejaba [""] por accidente.
+        # Empty means no cross-origin; without the filter "" produced [""] by accident.
         allowed_origins=[o.strip() for o in env("ALLOWED_ORIGINS", "").split(",") if o.strip()],
         backup_interval_h=float(env("BACKUP_INTERVAL_H", "24")),
         trust_proxy=env("TRUST_PROXY", "").strip().lower() in ("1", "true", "yes"),

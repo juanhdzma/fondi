@@ -13,14 +13,15 @@ const VIEW: MovementsView = {
     mes: '2026-04', titulo: 'Abr', anio: '2026', conteo: '1 mov.',
     items: [{ id: 1, fecha: '2026-04-02', persona: 'Ana', tipo: 'aporte', monto: 100, monto_firmado: 100, etiqueta_tipo: 'Aporte', cuando: '2 abr', detalle: 'detalle' }],
   }],
+  vacio: null,
 };
 
 beforeEach(() => {
   S.meta = {
     ...EMPTY_META,
-    tipos: [{ valor: 'aporte', etiqueta: 'Aporte', etiqueta_filtro: 'Aportes', requiere_conversion: true, permite_retiro_total: false }],
+    tipos: [{ valor: 'aporte', etiqueta: 'Aporte', etiqueta_filtro: 'Aportes', requiere_conversion: true, permite_retiro_total: false, tono: 'pos' as const }],
     filtro_tipos_todos: { valor: 'all', etiqueta: 'Todos' },
-    periodos_movimientos: [['todo', 'Todo el historial'], ['30d', 'Últimos 30 días']],
+    periodos_movimientos: [{ valor: 'todo', etiqueta: 'Todo el historial' }, { valor: '30d', etiqueta: 'Últimos 30 días' }],
     periodo_movimientos_defecto: 'todo',
     busqueda_max: 80,
   };
@@ -73,5 +74,23 @@ describe('Movements', () => {
     render(<Movements loading={false} revision={0} active />);
     fireEvent.click(await screen.findByRole('button', { name: /Ana/ }));
     expect((await screen.findByRole('alert')).textContent).toContain('Ana no es un participante conocido');
+  });
+
+  it('shows the empty sentence the backend chose for the filters in use', async () => {
+    api.fetchMovementsView.mockResolvedValue({ ...VIEW, grupos: [], vacio: { titulo: 'Sin movimientos', texto: 'Ningún movimiento coincide con los filtros.' } });
+    render(<Movements loading={false} revision={0} active />);
+    expect(await screen.findByText('Ningún movimiento coincide con los filtros.')).toBeTruthy();
+  });
+
+  it('labels the all-people chip with the backend label and marks the list busy while refetching', async () => {
+    let finish: (view: MovementsView) => void = () => {};
+    api.fetchMovementsView.mockResolvedValueOnce(VIEW).mockReturnValueOnce(new Promise<MovementsView>(resolve => { finish = resolve; }));
+    render(<Movements loading={false} revision={0} active />);
+    await screen.findByText('Abr');
+    expect(document.querySelector('.person-chip')?.textContent).toBe('Todos');
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'ana' } });
+    await waitFor(() => expect(document.querySelector('.mov-timeline')?.getAttribute('aria-busy')).toBe('true'));
+    finish(VIEW);
+    await waitFor(() => expect(document.querySelector('.mov-timeline')?.getAttribute('aria-busy')).toBe('false'));
   });
 });

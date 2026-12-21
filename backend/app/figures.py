@@ -1,6 +1,29 @@
 from .domain import TRM_FALLBACK, latest_positive_trm
 
 
+def lttb_indices(ts, values, budget):
+    count = len(values)
+    if budget < 3 or count <= budget:
+        return list(range(count))
+    kept = [0]
+    size = (count - 2) / (budget - 2)
+    previous = 0
+    for bucket in range(budget - 2):
+        start, end = int(bucket * size) + 1, int((bucket + 1) * size) + 1
+        target = list(range(end, min(int((bucket + 2) * size) + 1, count - 1))) or [count - 1]
+        avg_ts = sum(ts[i] for i in target) / len(target)
+        avg_value = sum(values[i] for i in target) / len(target)
+        best, best_area = start, -1
+        for i in range(start, end):
+            area = abs((ts[previous] - avg_ts) * (values[i] - values[previous]) - (ts[previous] - ts[i]) * (avg_value - values[previous]))
+            if area > best_area:
+                best, best_area = i, area
+        kept.append(best)
+        previous = best
+    kept.append(count - 1)
+    return kept
+
+
 def by_fecha(rows):
     return sorted(rows, key=lambda row: row["fecha"])
 

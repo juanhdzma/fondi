@@ -14,7 +14,7 @@ def _pattern(path: str, kind: str) -> str:
     return f"{path}.*.{kind}.bak"
 
 
-# Los .bak anteriores a la separación (sin tipo) cuentan como pre-import: son los que protegen un restore.
+# Untyped .bak files predate the split and count as pre-import: they are the ones protecting a restore.
 def _backups_of(path: str, kind: str) -> list[str]:
     typed = set(glob.glob(_pattern(path, kind)))
     if kind == AUTO:

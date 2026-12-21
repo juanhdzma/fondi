@@ -10,15 +10,15 @@ from .domain import (
 Fecha = Annotated[str, AfterValidator(normalize_fecha), AfterValidator(reject_future)]
 
 
-# Pydantic pasa los datos validados a un default_factory con un parámetro: now_local(now=None) los recibiría.
+# Pydantic passes the validated data to a one-parameter default_factory: now_local(now=None) would receive it.
 def _now() -> str:
     return now_local()
 
 
 Name = Annotated[str, AfterValidator(clean_name)]
 
-# `inf` pasa cualquier gt/ge y `nan` no tiene constraint: un monto infinito se guardaba con 201
-# y /api/all respondía 500 para siempre (json no serializa inf) sobre un log append-only.
+# `inf` passes any gt/ge and `nan` has no constraint: an infinite amount was stored with a 201
+# and reads answered 500 forever (json cannot serialize inf) on an append-only log.
 STRICT_FINITE = ConfigDict(allow_inf_nan=False, extra="forbid")
 
 TRM_DESCRIPTION = "TRM del fondo. Si falta, se usa la de la última valuación guardada."
@@ -27,7 +27,7 @@ TRM_DESCRIPTION = "TRM del fondo. Si falta, se usa la de la última valuación g
 class FondoMovimiento(BaseModel):
     model_config = STRICT_FINITE
 
-    # ge=0 y no gt=0: un retiro total deja el fondo en 0 con 0 cuotas, y eso es válido.
+    # ge=0, not gt=0: a total withdrawal leaves the fund at 0 with 0 shares, which is valid.
     valor_total: float = Field(**COLUMN_BOUNDS["valor_total"])
     trm: float | None = Field(default=None, **TRM_BOUND, description=TRM_DESCRIPTION)
 
@@ -73,6 +73,7 @@ class MovimientoPreview(BaseModel):
     monto: float = Field(**COLUMN_BOUNDS["monto"])
     valor_total: float = Field(**COLUMN_BOUNDS["valor_total"], description="Valor del fondo después del movimiento.")
     retiro_total: bool = False
+    trm: float | None = Field(default=None, **TRM_BOUND, description=TRM_DESCRIPTION)
 
     @model_validator(mode="after")
     def retiro_total_valido(self):
@@ -99,7 +100,6 @@ class Participante(BaseModel):
 
 class ResumenParticipante(BaseModel):
     nombre: str
-    cuotas: float
     participacion_pct: float
     valor_actual: float
     valor_cop: float
@@ -135,4 +135,5 @@ class Resumen(BaseModel):
     series: ResumenSeries
     participantes: list[ResumenParticipante]
     oculto_pct: float
+    titulo_pasos: str
     pasos: list[ResumenPaso]

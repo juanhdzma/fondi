@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from app.db import get_conn, insert_row
-from app.dates import _months_back
+from app.dates import add_months
 from app.hero import build_hero, downsample, period_gain_pct, range_spot
 
 CASES = json.loads((Path(__file__).parent / "fixtures" / "hero-cases.json").read_text())
@@ -61,7 +61,7 @@ def test_downsample_leaves_short_series_alone():
     (date(2026, 1, 15), 3, date(2025, 10, 15)),
 ])
 def test_months_back_clamps_the_day_to_the_target_month(today, months, expected):
-    assert _months_back(today, months) == expected
+    assert add_months(today, -months) == expected
 
 
 def test_period_gain_pct_is_gain_over_the_capital_at_stake():

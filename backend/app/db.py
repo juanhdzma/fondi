@@ -3,7 +3,6 @@ import sqlite3
 from contextlib import contextmanager
 
 from .backups import PREIMPORT, backup_db, remove_orphan_tmp
-from .domain import latest_positive_trm
 
 TABLES = {
     "historial_fondo": ("fecha", "valor_total", "precio_cuota", "cuotas_circ", "trm"),
@@ -47,6 +46,7 @@ CREATE TABLE IF NOT EXISTS participantes_config (
 
 CREATE INDEX IF NOT EXISTS idx_historial_fondo_fecha ON historial_fondo (fecha, id);
 CREATE INDEX IF NOT EXISTS idx_movimientos_fecha ON movimientos (fecha, id);
+CREATE INDEX IF NOT EXISTS idx_movimientos_persona ON movimientos (persona);
 CREATE INDEX IF NOT EXISTS idx_participantes_config_fecha ON participantes_config (fecha, id);
 """
 
@@ -66,7 +66,7 @@ def init_db():
     with get_conn() as conn:
         conn.execute("PRAGMA journal_mode = WAL")
         conn.executescript(SCHEMA)
-        # Prueba de escritura: sin ella un volumen read-only deja el container "healthy" y solo fallan los saves.
+        # Write probe: without it a read-only volume leaves the container "healthy" and only the saves fail.
         conn.execute("PRAGMA user_version = 1")
     remove_orphan_tmp(db_path())
     _restrict_permissions(db_path())
@@ -91,13 +91,13 @@ def insert_row(conn, table, row):
     _insert_rows(conn, table, [row])
 
 
-# ORDER BY explícito: sin él el orden es el de inserción (el del xlsx tras un import) y el
-# front resuelve "última acción/valuación" por posición.
+# Explicit ORDER BY: without it rows come back in insertion order (the xlsx order after an import) and
+# "latest action/valuation" is resolved by position.
 def _select(conn, table, order="fecha, id", limit=""):
     return conn.execute(f"SELECT id, {', '.join(TABLES[table])} FROM {table} ORDER BY {order} {limit}")
 
 
-# Sin BEGIN cada SELECT ve el último commit: un POST entre dos lecturas mezclaría estados.
+# Without BEGIN each SELECT sees the latest commit: a POST between two reads would mix states.
 def begin_read(conn):
     conn.execute("BEGIN")
 
@@ -116,7 +116,11 @@ def movement_names(conn):
     return [r["persona"] for r in conn.execute("SELECT DISTINCT persona FROM movimientos")]
 
 
-def sum_cuotas(conn, persona=None):
+def total_cuotas(conn):
+    return conn.execute("SELECT COALESCE(SUM(cuotas), 0) FROM movimientos").fetchone()[0]
+
+
+def sum_cuotas(conn, persona):
     row = conn.execute(
         "SELECT COALESCE(SUM(cuotas), 0) AS total, "
         "COALESCE(SUM(CASE WHEN persona = ? THEN cuotas END), 0) AS persona FROM movimientos",
@@ -125,14 +129,15 @@ def sum_cuotas(conn, persona=None):
     return row["total"], row["persona"]
 
 
-# BEGIN IMMEDIATE antes de leer las cuotas: sin él dos retiros concurrentes leen el mismo saldo
-# y ambos pasan la validación (el log es append-only, no hay cómo deshacerlo).
+# BEGIN IMMEDIATE before reading shares: without it two concurrent withdrawals read the same balance
+# and both pass validation (the log is append-only, there is no undo).
 def begin_write(conn):
     conn.execute("BEGIN IMMEDIATE")
 
 
 def last_trm(conn):
-    return latest_positive_trm([dict(r) for r in _select(conn, "historial_fondo")])
+    row = conn.execute("SELECT trm FROM historial_fondo WHERE trm > 0 ORDER BY fecha DESC, id DESC LIMIT 1").fetchone()
+    return row["trm"] if row else None
 
 
 def last_snapshot(conn):
@@ -140,11 +145,7 @@ def last_snapshot(conn):
     return dict(row) if row else None
 
 
-def has_historial(conn):
-    return conn.execute("SELECT 1 FROM historial_fondo LIMIT 1").fetchone() is not None
-
-
-# El backup va dentro del lock de escritura: si no, un movimiento entre el backup y el DELETE se pierde sin quedar en el respaldo.
+# The backup runs inside the write lock: otherwise a movement between the backup and the DELETE is lost without being in the backup.
 def replace_all(historial, movimientos, participantes_config):
     with get_conn() as conn:
         begin_write(conn)

@@ -72,7 +72,7 @@ def test_eligibility_and_the_total_withdrawal_suggestion():
 
 def test_panel_texts_for_an_active_person():
     panel = build_panel("Ana", HIST, MOVS, LOG, None, date(2026, 3, 5))
-    assert panel["etiqueta_estado"] == "Activo"
+    assert panel["etiqueta_estado"] == "Con saldo"
     assert panel["resumen"] == "100% del fondo · 1 aporte · desde 2 mar 2026"
     assert panel["aviso"] is None
     usd, cop = panel["lados"]
@@ -83,12 +83,13 @@ def test_panel_texts_for_an_active_person():
 def test_panel_texts_for_a_closed_and_a_new_person():
     closed_movs = MOVS + [{**MOVS[0], "fecha": "2026-03-04", "tipo": "retiro", "monto": 90, "cuotas": -100, "monto_cop": 360000}]
     closed = build_panel("Ana", HIST, closed_movs, LOG, None, date(2026, 3, 5))
-    assert closed["etiqueta_estado"] == "Inactivo"
+    assert closed["etiqueta_estado"] == "Sin saldo"
     assert closed["aviso"] == {"titulo": "Retiró todo su dinero el 4 mar.", "detalle": "Esto es su historial en el fondo."}
     assert [(s["titulo"], s["etiqueta_puesto"], s["etiqueta_ganancia"]) for s in closed["lados"]][0] == ("Retiró, en dólares", "Puso en total", "Perdió")
     new = build_panel("Beto", HIST, MOVS, LOG, None, date(2026, 3, 5))
     assert new["aviso"]["titulo"] == "Todavía no ha aportado."
     assert new["resumen"] == "0 aportes"
+    assert new["etiqueta_estado"] == "Sin aportes"
 
 
 @pytest.mark.parametrize("gain,closed,text", [(1, False, "Va ganando"), (-1, False, "Va perdiendo"), (0, False, "Va ganando"), (0, True, "Ganó"), (1, True, "Ganó"), (-1, True, "Perdió")])

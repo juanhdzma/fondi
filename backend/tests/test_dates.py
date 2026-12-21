@@ -1,3 +1,5 @@
+from datetime import date
+
 import pytest
 
 from app.dates import normalize_fecha, reject_future
@@ -71,3 +73,37 @@ def test_the_clock_cannot_be_moved_by_the_client(client, today):
     client.post("/api/fondo", headers=ADMIN, json={"fecha": "2026-06-10", "valor_total": 100, "trm": 4000})
     texts = {client.get(f"/api/all{query}").json()["fondo"]["frescura"]["texto"] for query in ("", "?hoy=2000-01-01")}
     assert texts == {"Actualizado hace 5 días · última valuación 10 jun"}
+
+
+@pytest.mark.parametrize("day,months,expected", [
+    (date(2026, 1, 31), 1, date(2026, 2, 28)),
+    (date(2028, 1, 31), 1, date(2028, 2, 29)),
+    (date(2026, 3, 31), -1, date(2026, 2, 28)),
+    (date(2026, 12, 15), 1, date(2027, 1, 15)),
+    (date(2026, 1, 15), -1, date(2025, 12, 15)),
+    (date(2026, 5, 31), -3, date(2026, 2, 28)),
+])
+def test_add_months_clamps_the_day_and_crosses_years(day, months, expected):
+    from app.dates import add_months
+    assert add_months(day, months) == expected
+
+
+def test_short_datetime_shows_the_time_only_when_there_is_one():
+    from app.dates import short_datetime
+    assert short_datetime("2026-03-05") == "5 mar"
+    assert short_datetime("2026-03-05T08:09") == "5 mar, 08:09"
+
+
+def test_a_timestamp_with_seconds_in_the_current_minute_is_not_future(today):
+    today("2026-06-15")
+    assert reject_future("2026-06-15T12:00:30") == "2026-06-15T12:00:30"
+    assert reject_future("2026-06-15T12:00") == "2026-06-15T12:00"
+    with pytest.raises(DomainError):
+        reject_future("2026-06-15T12:01:00")
+
+
+def test_a_date_only_value_is_future_only_after_today(today):
+    today("2026-06-15")
+    assert reject_future("2026-06-15") == "2026-06-15"
+    with pytest.raises(DomainError):
+        reject_future("2026-06-16")

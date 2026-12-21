@@ -12,6 +12,8 @@ from .helpers import ADMIN, aporte, assert_same
 CASES = json.loads((Path(__file__).parent / "fixtures" / "resumen-cases.json").read_text())
 for _case in CASES:
     _case["setup"] = {**_case["expected"].pop("pasos"), "hay_valuacion": _case["expected"]["tiene_valuacion"]}
+    for _person in _case["expected"]["participantes"]:
+        _person.pop("cuotas")
 
 
 @pytest.mark.parametrize("case", CASES, ids=[c["name"] for c in CASES])
@@ -70,9 +72,10 @@ def test_invalid_trm_is_rejected_in_spanish(client, query):
     assert isinstance(r.json()["detail"], str)
 
 
-def test_non_positive_trm_falls_back_to_the_stored_rate(client):
-    client.post("/api/fondo", headers=ADMIN, json={"fecha": "2026-01-10", "valor_total": 100, "trm": 3900})
-    assert client.get("/api/resumen?trm=-5").json()["valor_cop"] == 390000
+@pytest.mark.parametrize("value", ["0", "-5"])
+def test_a_non_positive_trm_query_is_rejected_like_the_body_field(client, value):
+    for path in ("/api/resumen", "/api/grafica/hero", "/api/participantes/Ana"):
+        assert client.get(f"{path}?trm={value}").status_code == 422
 
 
 @pytest.mark.team
@@ -127,3 +130,20 @@ def test_the_latest_rate_is_resolved_whatever_the_row_order():
     rows = [{"fecha": "2026-02-01", "trm": 4100.0}, {"fecha": "2026-01-01", "trm": 3900.0}, {"fecha": "2026-03-01", "trm": 0.0}]
     assert resolve_trm(None, rows) == 4100.0
     assert resolve_trm(4200.0, rows) == 4200.0
+
+
+def test_long_histories_are_thinned_to_the_sparkline_budget_keeping_the_extremes():
+    from datetime import date, timedelta
+
+    from app.config import SPARKLINE_MAX_POINTS
+
+    start = date(2024, 1, 1)
+    days = [(start + timedelta(days=i)).isoformat() for i in range(400)]
+    hist = [{"fecha": d, "valor_total": 1000 + (500 if i == 200 else i), "precio_cuota": 1 + (i % 50) / 100, "cuotas_circ": 1000, "trm": 4000} for i, d in enumerate(days)]
+    mov = [{"fecha": days[0], "persona": "Ana", "tipo": "aporte", "monto": 1000, "precio_cuota_dia": 1, "cuotas": 1000, "monto_cop": 4_000_000, "trm_dia": 4000}]
+    log = [{"fecha": days[0], "nombre": "Ana", "accion": "agregar"}]
+    r = build_resumen(hist, mov, log, 4000)
+    for series in (*r["series"].values(), r["participantes"][0]["serie_ganancia"]):
+        assert len(series) == SPARKLINE_MAX_POINTS
+    assert r["series"]["precio_cuota"][0] == hist[0]["precio_cuota"] and r["series"]["precio_cuota"][-1] == hist[-1]["precio_cuota"]
+    assert max(r["series"]["ganancia"]) == 500

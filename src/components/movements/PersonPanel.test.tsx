@@ -9,7 +9,7 @@ const point = (over: Partial<PeriodPointData>): PeriodPointData => ({
 });
 
 const panel = (over: Partial<ParticipantPanel> = {}): ParticipantPanel => ({
-  nombre: 'Ana', estado: 'activo', etiqueta_estado: 'Activo', resumen: '60% del fondo · 2 aportes · desde 2 mar 2026', aviso: null, participacion_pct: 60,
+  nombre: 'Ana', estado: 'activo', etiqueta_estado: 'Con saldo', resumen: '60% del fondo · 2 aportes · desde 2 mar 2026', aviso: null, participacion_pct: 60,
   lados: [
     { moneda: 'usd', arriba: 1100, puesto: 1000, ganancia: 100, ganancia_pct: 10, titulo: 'Hoy tiene, en dólares', etiqueta_puesto: 'Tiene puesto', etiqueta_ganancia: 'Va ganando' },
     { moneda: 'cop', arriba: 4400000, puesto: 4000000, ganancia: 400000, ganancia_pct: 10, titulo: 'Hoy tiene, en pesos', etiqueta_puesto: 'Tiene puesto', etiqueta_ganancia: 'Va ganando' },
@@ -19,7 +19,7 @@ const panel = (over: Partial<ParticipantPanel> = {}): ParticipantPanel => ({
 });
 
 beforeEach(() => {
-  S.meta = { ...EMPTY_META, periodos_grafica: [['week', 'Semana'], ['month', 'Mes'], ['year', 'Año']] };
+  S.meta = { ...EMPTY_META, periodos_grafica: [{ valor: 'week', etiqueta: 'Semana', en_curso: 'Semana en curso' }, { valor: 'month', etiqueta: 'Mes', en_curso: 'Mes en curso' }, { valor: 'year', etiqueta: 'Año', en_curso: 'Año en curso' }] };
 });
 
 const render = (data: ParticipantPanel, period: 'week' | 'month' | 'year' = 'month') =>
@@ -28,7 +28,7 @@ const render = (data: ParticipantPanel, period: 'week' | 'month' | 'year' = 'mon
 describe('PersonPanel', () => {
   it('shows the status label and the summary line exactly as the backend wrote them', () => {
     const html = render(panel());
-    expect(html).toContain('person-status on">Activo</span>');
+    expect(html).toContain('person-status on">Con saldo</span>');
     expect(html).toContain('<span>60% del fondo · 2 aportes · desde 2 mar 2026</span>');
   });
 

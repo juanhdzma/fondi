@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { fmtDateShort, greeting, localNow, todayLocal } from './dates';
+import { afterEach, describe, expect, it } from 'vitest';
+import { S } from '../state/state';
+import { fmtDateShort, fmtDay, greeting, localNow, todayLocal } from './dates';
 
 describe('greeting', () => {
   it('depends on the local hour', () => {
@@ -48,5 +49,21 @@ describe('fmtDateShort', () => {
 describe('localNow', () => {
   it('returns the local day and the HH:MM time', () => {
     expect(localNow()).toEqual({ day: todayLocal(), time: expect.stringMatching(/^\d{2}:\d{2}$/) });
+  });
+});
+
+describe('localNow with the backend clock', () => {
+  afterEach(() => { S.ahora = ''; });
+
+  it('prefills with the backend "now" so a browser ahead of Colombia never sends a future date', () => {
+    S.ahora = '2026-06-10T09:30';
+    expect(localNow()).toEqual({ day: '2026-06-10', time: '09:30' });
+  });
+});
+
+describe('fmtDay', () => {
+  it('prints day and month, and a dash for an invalid date', () => {
+    expect(fmtDay(new Date(2026, 0, 5))).toBe('5 ene');
+    expect(fmtDay(new Date(NaN))).toBe('—');
   });
 });

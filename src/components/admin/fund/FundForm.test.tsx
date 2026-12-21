@@ -13,7 +13,7 @@ beforeEach(() => { S.fondo = EMPTY_FUND; });
 
 describe('FundForm', () => {
   it('shows the last known value as context', () => {
-    S.fondo = { ultima: { fecha: '2026-03-02', valor_total: 1100 }, frescura: null };
+    S.fondo = { ultima: { valor_total: 1100 }, frescura: null };
     expect(renderToStaticMarkup(<FundForm form={form()} busy={false} />)).toContain('Último valor: US$ 1.100,00');
   });
 

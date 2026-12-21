@@ -1,4 +1,4 @@
-export type TrmSource = { cached: boolean; real: boolean };
+type TrmSource = { cached: boolean; real: boolean };
 
 export function trmTileLabel({ cached, real }: TrmSource) {
   if (!real) return 'TRM estimada';

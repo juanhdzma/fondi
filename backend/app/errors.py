@@ -1,3 +1,5 @@
+import logging
+import sqlite3
 from http import HTTPStatus
 
 from fastapi import Request
@@ -7,8 +9,10 @@ from fastapi.utils import is_body_allowed_for_status_code
 from starlette.exceptions import HTTPException
 from starlette.status import HTTP_404_NOT_FOUND, HTTP_405_METHOD_NOT_ALLOWED
 
-from . import messages
+from . import http_messages, messages
 from .domain import ENUM_COLUMNS, DomainError
+
+log = logging.getLogger("fondi")
 
 FIELD_LABELS = {
     "fecha": "Fecha",
@@ -25,6 +29,7 @@ FIELD_LABELS = {
     "retiro_total": "Retiro total",
     "q": "Búsqueda",
     "periodo": "Período",
+    "file": "Archivo",
 }
 
 STATUS_MESSAGES = {
@@ -67,8 +72,8 @@ def _describe(error: dict) -> str:
     return f"{FIELD_LABELS.get(field, field)}: {message}"
 
 
-# El handler default devuelve el valor recibido (un inf rompe la serialización: 422 -> 500) y
-# una lista de objetos que el front mostraba como "[object Object]".
+# The default handler echoes the received value (an inf breaks serialization: 422 -> 500) and
+# a list of objects that the frontend rendered as "[object Object]".
 async def validation_error_handler(request: Request, exc: RequestValidationError):
     return JSONResponse(status_code=422, content={"detail": "; ".join(_describe(e) for e in exc.errors())})
 
@@ -77,7 +82,7 @@ async def domain_error_handler(request: Request, exc: DomainError):
     return JSONResponse(status_code=400, content={"detail": str(exc)})
 
 
-# Solo se traduce el detail genérico de Starlette ("Not Found"); los que ya traen texto propio (401, 413, 429) pasan igual.
+# Only the generic Starlette detail ("Not Found") is translated; those with their own text (401, 413, 429) pass through.
 async def http_error_handler(request: Request, exc: HTTPException):
     if is_body_allowed_for_status_code(exc.status_code):
         detail = exc.detail
@@ -85,3 +90,11 @@ async def http_error_handler(request: Request, exc: HTTPException):
             detail = STATUS_MESSAGES.get(exc.status_code, detail)
         return JSONResponse({"detail": detail}, status_code=exc.status_code, headers=exc.headers)
     return Response(status_code=exc.status_code, headers=exc.headers)
+
+
+async def unexpected_error_handler(request: Request, exc: Exception):
+    if isinstance(exc, sqlite3.OperationalError) and "locked" in str(exc).lower():
+        log.warning("base de datos ocupada path=%s", request.url.path)
+        return JSONResponse({"detail": http_messages.FUND_BUSY}, status_code=503)
+    log.error("error no controlado path=%s", request.url.path, exc_info=exc)
+    return JSONResponse({"detail": http_messages.UNEXPECTED_ERROR}, status_code=500)

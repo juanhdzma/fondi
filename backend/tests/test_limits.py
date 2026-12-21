@@ -94,3 +94,28 @@ def test_import_file_of_exactly_the_limit_is_read_and_one_byte_more_is_413(clien
     r = post(config.MAX_IMPORT_BYTES + 1)
     assert r.status_code == 413
     assert r.json()["detail"] == "El archivo supera el máximo de 5 MB"
+
+
+def test_a_rejected_body_stops_the_app_from_reading_and_answers_once():
+    received, sent, handled = [], [], []
+
+    async def app(scope, receive, send):
+        handled.append(1)
+        while (await receive())["type"] == "http.request":
+            pass
+
+    async def run():
+        chunks = iter([{"type": "http.request", "body": b"x" * 6, "more_body": True}] * 3)
+
+        async def receive():
+            received.append(1)
+            return next(chunks, {"type": "http.disconnect"})
+
+        async def send(message):
+            sent.append(message["type"])
+
+        await BodySizeLimit(app, max_bytes=10)({"type": "http", "headers": [], "method": "POST", "path": "/"}, receive, send)
+
+    asyncio.run(run())
+    assert sent.count("http.response.start") == 1
+    assert len(received) <= 3

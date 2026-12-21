@@ -1,5 +1,7 @@
 from datetime import date
 
+import pytest
+
 from app.movements_view import build_vista
 
 from .helpers import with_ids
@@ -49,3 +51,23 @@ def test_a_months_period_counts_calendar_months_and_clamps_the_day():
     rows = with_ids([{**ROWS[1], "fecha": day, "persona": "Ana"} for day in ("2026-02-27", "2026-02-28", "2026-05-31")])
     result = build_vista(rows, LOG, [], date(2026, 5, 31), periodo="3m")
     assert [item["fecha"] for group in result["grupos"] for item in group["items"]] == ["2026-05-31", "2026-02-28"]
+
+
+def test_a_query_with_letters_searches_names_only_even_if_it_contains_digits():
+    assert vista(q="zz1") == []
+    assert vista(q="ana2") == []
+
+
+def test_a_purely_numeric_query_matches_rounded_amounts_with_separators():
+    assert vista(q="1500") == [("Sofía", "2026-09-14")]
+    assert vista(q="1,500") == [("Sofía", "2026-09-14")]
+
+
+@pytest.mark.parametrize("month,title", [
+    ("2026-01", "Ene"), ("2026-02", "Feb"), ("2026-03", "Mar"), ("2026-04", "Abr"), ("2026-05", "May"), ("2026-06", "Jun"),
+    ("2026-07", "Jul"), ("2026-08", "Ago"), ("2026-09", "Sep"), ("2026-10", "Oct"), ("2026-11", "Nov"), ("2026-12", "Dic"),
+])
+def test_every_month_gets_its_own_title(month, title):
+    rows = with_ids([{**ROWS[1], "fecha": f"{month}-10"}])
+    group = build_vista(rows, LOG, [], date(2027, 1, 20))["grupos"][0]
+    assert (group["mes"], group["titulo"], group["anio"]) == (month, title, "2026")

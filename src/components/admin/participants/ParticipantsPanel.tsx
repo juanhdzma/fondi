@@ -25,10 +25,10 @@ export function ParticipantsPanel({ state, status, busy }: { state: Participants
             ) : <div className="form-hint">Sin participantes — agrega el primero abajo.</div>}
             <div className="form-group add-participant">
               <label className="form-label" htmlFor="f-nuevo-participante">Nuevo participante</label>
-              <div className="input-row">
-                <input className="form-input input-flex" id="f-nuevo-participante" placeholder="Nombre" value={newName} onChange={event => setNewName(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') void add(); }} />
-                <button className="btn btn-green" disabled={busy} onClick={() => void add()}>Agregar</button>
-              </div>
+              <form className="input-row" onSubmit={event => { event.preventDefault(); void add(); }}>
+                <input className="form-input input-flex" id="f-nuevo-participante" placeholder="Nombre" value={newName} onChange={event => setNewName(event.target.value)} />
+                <button className="btn btn-green" type="submit" disabled={busy}>Agregar</button>
+              </form>
             </div>
             <StatusText status={status} />
           </motion.div>

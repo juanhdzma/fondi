@@ -2,7 +2,7 @@ from datetime import date
 
 from .dates import range_cutoff
 from .domain import HERO_RANGES, period_gain_pct
-from .figures import cop_resolver, cumulative, daily_snapshots, resolve_trm
+from .figures import cop_resolver, cumulative, daily_snapshots, lttb_indices, resolve_trm
 
 MAX_LINE_POINTS = 150
 POINT_FIELDS = ("fecha", "eje", "ganancia_periodo", "cambio_pct")
@@ -52,26 +52,9 @@ def _timestamp(point):
 
 
 def downsample(points, budget=MAX_LINE_POINTS):
-    if budget < 3 or len(points) <= budget:
+    if len(points) <= budget:
         return points
-    ts = [_timestamp(p) for p in points]
-    value = [p["ganancia"] for p in points]
-    kept = [0]
-    size = (len(points) - 2) / (budget - 2)
-    previous = 0
-    for bucket in range(budget - 2):
-        start, end = int(bucket * size) + 1, int((bucket + 1) * size) + 1
-        target = list(range(end, min(int((bucket + 2) * size) + 1, len(points) - 1))) or [len(points) - 1]
-        avg_ts = sum(ts[i] for i in target) / len(target)
-        avg_value = sum(value[i] for i in target) / len(target)
-        best, best_area = start, -1
-        for i in range(start, end):
-            area = abs((ts[previous] - avg_ts) * (value[i] - value[previous]) - (ts[previous] - ts[i]) * (avg_value - value[previous]))
-            if area > best_area:
-                best, best_area = i, area
-        kept.append(best)
-        previous = best
-    kept.append(len(points) - 1)
+    kept = lttb_indices([_timestamp(p) for p in points], [p["ganancia"] for p in points], budget)
     return [points[i] for i in kept]
 
 

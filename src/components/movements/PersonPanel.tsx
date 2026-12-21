@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { S, type PanelSide, type ParticipantPanel } from '../../state/state';
 import { quickTransition, springTransition, revealWithExit, reveal } from '../../theme/motion';
-import { COP, fmt, fmt0, fmtSigned, fmtSignedPct, signStr } from '../../utils/format';
+import { COP, fmt, fmt0, fmtSigned, fmtSignedPct } from '../../utils/format';
 import { tone } from '../../utils/tone';
 import { ParticipantBars } from '../charts/ParticipantBars';
 import { currentPeriodPoint, toPoints, type Period, type PeriodPoint } from '../charts/period-points';
@@ -11,11 +11,11 @@ import { ShareRing } from './ShareRing';
 
 function PeriodStats({ period, points }: { period: Period; points: PeriodPoint[] }) {
   const point = currentPeriodPoint(points);
-  const periodName = S.meta.periodos_grafica.find(([value]) => value === period)?.[1] ?? '';
+  const inProgress = S.meta.periodos_grafica.find(info => info.valor === period)?.en_curso ?? '';
   return (
     <section className="period-stats" aria-label="Cifras del período en curso">
       <div className="period-stats-head">
-        <b>{point ? point.etiqueta_actual : `${periodName} en curso`}</b>
+        <b>{point ? point.etiqueta_actual : inProgress}</b>
       </div>
       {point ? (
         <dl className="period-stats-grid">
@@ -38,7 +38,7 @@ function Side({ side }: { side: PanelSide }) {
       <b>{money(side.arriba)}</b>
       <dl>
         <div><dt>{side.etiqueta_puesto}</dt><dd>{money(side.puesto)}</dd></div>
-        <div><dt>{side.etiqueta_ganancia}</dt><dd className={tone(side.ganancia)}>{signStr(side.ganancia)}{money(Math.abs(side.ganancia))} · {fmtSignedPct(side.ganancia_pct)}</dd></div>
+        <div><dt>{side.etiqueta_ganancia}</dt><dd className={tone(side.ganancia)}>{fmtSigned(side.ganancia, money)} · {fmtSignedPct(side.ganancia_pct)}</dd></div>
       </dl>
     </section>
   );
@@ -48,10 +48,10 @@ export function PersonPanel({ panel, period, setPeriod }: { panel: ParticipantPa
   const { nombre: name, estado, participacion_pct: share, aviso } = panel;
   const periods = S.meta.periodos_grafica;
   const summaries = useMemo(
-    () => Object.fromEntries(periods.map(([value]) => [value, toPoints(panel.periodos[value])])) as Record<Period, PeriodPoint[]>,
+    () => Object.fromEntries(periods.map(({ valor }) => [valor, toPoints(panel.periodos[valor])])) as Record<Period, PeriodPoint[]>,
     [panel, periods],
   );
-  const { tabProps } = useRovingTabs(periods.map(([value]) => value), setPeriod, id => `period-tab-${id}`);
+  const { tabProps } = useRovingTabs(periods.map(({ valor }) => valor), setPeriod, id => `period-tab-${id}`);
 
   return (
     <motion.section className={`card person-panel ${estado}`} {...reveal(springTransition)}>
@@ -71,7 +71,7 @@ export function PersonPanel({ panel, period, setPeriod }: { panel: ParticipantPa
           <div className="period-head">
             <div className="chart-title">Resumen por período</div>
             <div className="period-tabs" role="tablist" aria-label="Agrupar por">
-              {periods.map(([value, label], index) => {
+              {periods.map(({ valor: value, etiqueta: label }, index) => {
                 const pct = currentPeriodPoint(summaries[value])?.periodo_pct ?? null;
                 const active = period === value;
                 return (

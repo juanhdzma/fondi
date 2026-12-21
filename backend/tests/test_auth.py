@@ -111,6 +111,8 @@ def test_rate_limit_key_groups_ipv6_by_64_and_leaves_ipv4():
     assert rate_limit_key("2001:db8:1:2:aaaa::1") == rate_limit_key("2001:db8:1:2:bbbb:cccc:dddd:eeee")
     assert rate_limit_key("2001:db8:1:2::1") != rate_limit_key("2001:db8:1:3::1")
     assert rate_limit_key("10.0.0.1") == "10.0.0.1"
+    assert rate_limit_key("::ffff:10.0.0.5") == "10.0.0.5"
+    assert rate_limit_key("::ffff:10.0.0.5") != rate_limit_key("::ffff:10.0.0.6")
     assert rate_limit_key("desconocida") == "desconocida"
 
 
@@ -256,3 +258,19 @@ def test_no_warning_with_a_custom_password(client, caplog):
     with caplog.at_level(logging.WARNING, logger="fondi"), TestClient(create_app()):
         pass
     assert not [r for r in caplog.records if "ADMIN_PASSWORD" in r.getMessage()]
+
+
+def test_two_mapped_ipv4_clients_do_not_share_a_counter(proxied):
+    for _ in range(10):
+        assert verify(proxied, "::ffff:10.0.0.5") == 401
+    assert verify(proxied, "::ffff:10.0.0.5") == 429
+    assert verify(proxied, "::ffff:10.0.0.6") == 401
+
+
+def test_the_lockout_is_logged_once_and_a_forged_address_stays_on_one_line(proxied, caplog):
+    caplog.set_level(logging.WARNING, logger="fondi")
+    for _ in range(12):
+        verify(proxied, "10.0.0.7\nfake line")
+    messages = [r.getMessage() for r in caplog.records if "auth" in r.getMessage()]
+    assert sum("auth bloqueada" in m for m in messages) == 1
+    assert all("\n" not in m for m in messages)

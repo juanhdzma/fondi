@@ -1,5 +1,6 @@
 import { API_BASE_URL } from '../state/config';
-import { EMPTY_FUND, EMPTY_META, S } from '../state/state';
+import { S } from '../state/state';
+import { errorMessage } from '../utils/error-message';
 import type { ConversionPreview, Fund, FundPreview, FundSummary, HeroRange, Meta, MovementPreview, MovementsView, Notice, Participant, ParticipantPanel } from '../state/state';
 
 export type WriteResult = { ok: boolean; message: string };
@@ -125,7 +126,7 @@ export function fetchParticipantPanel(name: string, signal?: AbortSignal) {
   return getJSON<ParticipantPanel>(`/api/participantes/${encodeURIComponent(name)}`, trmParam(), signal);
 }
 
-type AllResponse = { fondo?: Fund; meta?: Partial<Meta>; avisos?: Notice[]; participantes_resumen?: string };
+type AllResponse = { ahora: string; fondo: Fund; meta: Meta; avisos: Notice[]; participantes_resumen: string };
 
 export async function fetchAll({ trm = true } = {}) {
   const trmReady = trm ? fetchTRM() : Promise.resolve(null);
@@ -139,15 +140,16 @@ export async function fetchAll({ trm = true } = {}) {
       afterTrm<{ rangos: Record<string, HeroRange> }>('/api/grafica/hero'),
     ]);
 
-    S.fondo = data.fondo ?? EMPTY_FUND;
-    S.participantesResumen = data.participantes_resumen ?? '';
+    S.ahora = data.ahora;
+    S.fondo = data.fondo;
+    S.participantesResumen = data.participantes_resumen;
     S.participantes = participantes;
-    S.meta = { ...EMPTY_META, ...data.meta };
-    S.avisos = data.avisos ?? [];
+    S.meta = data.meta;
+    S.avisos = data.avisos;
     S.resumen = resumen;
     S.hero = heroData.rangos;
   } catch (err) {
-    error = err instanceof Error ? err.message : String(err);
+    error = errorMessage(err);
   }
   return { error, trm: await trmReady };
 }

@@ -22,9 +22,11 @@ function dismissTooltip(chart: Chart<'line'>) {
   chart.update('none');
 }
 
-export function dismissTooltipOutside(chart: Chart<'line'>, canvas: HTMLCanvasElement) {
+export function dismissTooltipOutside(chart: Chart<'line'>, canvas: HTMLCanvasElement, onLeave: () => void) {
   const dismiss = (event: PointerEvent) => {
-    if (event.target !== canvas) dismissTooltip(chart);
+    if (event.target === canvas) return;
+    dismissTooltip(chart);
+    onLeave();
   };
   document.addEventListener('pointerdown', dismiss);
   return () => document.removeEventListener('pointerdown', dismiss);

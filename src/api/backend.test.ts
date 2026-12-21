@@ -40,7 +40,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 const trmBody = (trm = 4000, fresca = true) => json({ trm, fresca });
 const HERO = { rangos: { '1M': { puntos: [], cambio_pct: null, cambio_cop_pct: null, cambio_trm_pct: null, spots: { usd: null, cop: null, trm: null } } } };
-const FONDO = { ultima: { fecha: '2026-01-01', valor_total: 1 }, frescura: { texto: 'Actualizado hoy', obsoleta: false } };
+const FONDO = { ultima: { valor_total: 1 }, frescura: { texto: 'Actualizado hoy', obsoleta: false } };
 
 type Reply = Response | Promise<Response>;
 
@@ -50,7 +50,7 @@ function serve({ all = {}, trm = trmBody(), resumen = EMPTY_SUMMARY, hero = HERO
     if (url.includes('/api/resumen')) return json(resumen);
     if (url.includes('/api/grafica/hero')) return json(hero);
     if (url.includes('/api/participantes')) return json([]);
-    return json({ fondo: FONDO, ...all });
+    return json({ ahora: '2026-06-10T09:30', fondo: FONDO, meta: EMPTY_META, avisos: [], participantes_resumen: '', ...all });
   });
 }
 
@@ -132,18 +132,10 @@ describe('fetchAll', () => {
     expect(calls.some(url => url.includes(TRM_URL))).toBe(true);
   });
 
-  it('a partial meta is merged with the empty one', async () => {
-    serve({ all: { meta: { auth_aviso: 'x' } } });
+  it('keeps the backend clock to prefill custom dates', async () => {
+    serve();
     await fetchAll({ trm: false });
-    expect(S.meta).toEqual({ ...EMPTY_META, auth_aviso: 'x' });
-  });
-
-  it('an answer without meta keeps the empty defaults', async () => {
-    serve({ all: { meta: undefined, avisos: undefined, fondo: undefined } });
-    await fetchAll({ trm: false });
-    expect(S.meta).toEqual(EMPTY_META);
-    expect(S.avisos).toEqual([]);
-    expect(S.fondo).toEqual(EMPTY_FUND);
+    expect(S.ahora).toBe('2026-06-10T09:30');
   });
 });
 
@@ -194,7 +186,7 @@ describe('fetchAll with errors', () => {
 
   it('a network failure returns its message', async () => {
     stubNetwork(url => { if (url.includes(TRM_URL)) return trmBody(); throw new TypeError('Failed to fetch'); });
-    expect((await fetchAll({ trm: false })).error).toBe('Failed to fetch');
+    expect((await fetchAll({ trm: false })).error).toBe('No pude conectar con el servidor; revisa tu conexión.');
   });
 });
 

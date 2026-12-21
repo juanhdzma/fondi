@@ -1,8 +1,10 @@
 import { motion } from 'motion/react';
-import type { MovementGroup, MovementRow } from '../../state/state';
+import { S, type MovementGroup, type MovementRow } from '../../state/state';
 import { staggered, reveal } from '../../theme/motion';
 import { fmt, fmtSigned } from '../../utils/format';
 import { tone } from '../../utils/tone';
+
+const typeTone = (type: string) => S.meta.tipos.find(info => info.valor === type)?.tono ?? 'pos';
 
 function Entry({ movement }: { movement: MovementRow }) {
   return (
@@ -26,7 +28,7 @@ export function MovementTimeline({ groups }: { groups: MovementGroup[] }) {
       </div>
       <ol className="timeline">
         {group.items.map(movement => (
-          <li key={movement.id} className={`timeline-item ${movement.tipo}`}>
+          <li key={movement.id} className={`timeline-item ${typeTone(movement.tipo)}`}>
             <Entry movement={movement} />
           </li>
         ))}

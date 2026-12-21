@@ -102,3 +102,42 @@ def test_the_domain_error_inside_a_pydantic_validator_stays_a_422(client):
 
     assert r.status_code == 422
     assert r.json()["detail"] == "Nombre: no puede estar vacío"
+
+
+def test_an_unexpected_error_answers_json_in_spanish_and_is_logged(tmp_path, monkeypatch, caplog):
+    from fastapi.testclient import TestClient
+
+    from app import routes
+    from app.main import create_app
+
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "e.db"))
+    monkeypatch.setattr(routes, "fetch_all", lambda: 1 / 0)
+    with TestClient(create_app(), raise_server_exceptions=False) as c:
+        r = c.get("/api/participantes")
+    assert r.status_code == 500
+    assert r.headers["content-type"].startswith("application/json")
+    assert r.json() == {"detail": "Algo salió mal en el servidor; intenta de nuevo"}
+    assert any("error no controlado" in rec.getMessage() for rec in caplog.records)
+
+
+def test_a_locked_database_answers_503_with_a_retry_hint(tmp_path, monkeypatch):
+    import sqlite3
+
+    from fastapi.testclient import TestClient
+
+    from app import routes
+    from app.main import create_app
+
+    def locked():
+        raise sqlite3.OperationalError("database is locked")
+
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "e.db"))
+    monkeypatch.setattr(routes, "fetch_all", locked)
+    with TestClient(create_app(), raise_server_exceptions=False) as c:
+        r = c.get("/api/participantes")
+    assert (r.status_code, r.json()) == (503, {"detail": "El fondo está ocupado; intenta de nuevo en unos segundos"})
+
+
+def test_an_import_without_a_file_names_the_field_in_spanish(client):
+    r = client.post("/api/import", headers=ADMIN)
+    assert (r.status_code, r.json()["detail"]) == (422, "Archivo: es obligatorio")

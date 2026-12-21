@@ -1,7 +1,7 @@
 export type MovementType = string;
 export type ParticipantAction = 'agregar' | 'quitar' | 'ocultar' | 'mostrar';
 
-type FundSnapshot = { fecha: string; valor_total: number };
+type FundSnapshot = { valor_total: number };
 
 export type MovementTypeInfo = {
   valor: MovementType;
@@ -9,7 +9,10 @@ export type MovementTypeInfo = {
   etiqueta_filtro: string;
   requiere_conversion: boolean;
   permite_retiro_total: boolean;
+  tono: 'pos' | 'neg';
 };
+
+type LabeledOption<T extends string = string> = { valor: T; etiqueta: string };
 
 export type Meta = {
   tipos: MovementTypeInfo[];
@@ -17,10 +20,12 @@ export type Meta = {
   filtro_tipos_todos: { valor: string; etiqueta: string };
   auth_aviso: string;
   busqueda_max: number;
+  retiro_total: { recibo: string; monto: string; cuotas: string };
+  etiqueta_monto: string;
   rango_hero_defecto: string;
-  periodos_movimientos: Array<[string, string]>;
+  periodos_movimientos: LabeledOption[];
   periodo_movimientos_defecto: string;
-  periodos_grafica: Array<[Period, string]>;
+  periodos_grafica: Array<LabeledOption<Period> & { en_curso: string }>;
   periodo_grafica_defecto: Period;
   rangos_hero: HeroRangeInfo[];
 };
@@ -93,6 +98,7 @@ export type MovementGroup = { mes: string; titulo: string; anio: string; conteo:
 export type MovementsView = {
   participantes: Array<{ nombre: string; activo: boolean }>;
   grupos: MovementGroup[];
+  vacio: { titulo: string; texto: string } | null;
 };
 
 export type PeriodPointData = {
@@ -138,7 +144,6 @@ export type Notice = { codigo: string; mensaje: string };
 
 export type SummaryParticipant = {
   nombre: string;
-  cuotas: number;
   participacion_pct: number;
   valor_actual: number;
   valor_cop: number;
@@ -162,6 +167,7 @@ export type FundSummary = {
   series: { aportado: number[]; ganancia: number[]; ganancia_cop: number[]; precio_cuota: number[] };
   participantes: SummaryParticipant[];
   oculto_pct: number;
+  titulo_pasos: string;
   pasos: Array<{ etiqueta: string; hecho: boolean }>;
 };
 
@@ -188,6 +194,7 @@ export const EMPTY_SUMMARY: FundSummary = {
   series: { aportado: [], ganancia: [], ganancia_cop: [], precio_cuota: [] },
   participantes: [],
   oculto_pct: 0,
+  titulo_pasos: '',
   pasos: [],
 };
 
@@ -197,6 +204,8 @@ export const EMPTY_META: Meta = {
   filtro_tipos_todos: { valor: '', etiqueta: '' },
   auth_aviso: '',
   busqueda_max: 0,
+  retiro_total: { recibo: '', monto: '', cuotas: '' },
+  etiqueta_monto: '',
   rango_hero_defecto: '',
   periodos_movimientos: [],
   periodo_movimientos_defecto: '',
@@ -208,6 +217,7 @@ export const EMPTY_META: Meta = {
 export const S: {
   trm: number | null;
   trmReal: boolean;
+  ahora: string;
   fondo: Fund;
   hero: Record<string, HeroRange>;
   participantes: Participant[];
@@ -218,6 +228,7 @@ export const S: {
 } = {
   trm: null,
   trmReal: false,
+  ahora: '',
   fondo: EMPTY_FUND,
   hero: {},
   participantes: [],

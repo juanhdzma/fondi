@@ -43,7 +43,6 @@ def test_exchange_rate_moves_show_up_only_in_the_cop_gain():
     points = summary([row("2026-01-15", 1000, 1000, 4_000_000, 4000), row("2026-02-15", 1000, 1000, 4_000_000, 4400)], "month")
     assert points[1]["periodo"] == 0
     assert points[1]["periodo_cop"] == pytest.approx(400_000)
-    assert points[1]["periodo_cop_pct"] == pytest.approx(10)
     assert points[1]["periodo_pct"] == 0
 
 

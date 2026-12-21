@@ -67,9 +67,9 @@ docker build -t fondi .
 ## Conventions
 
 - Business logic lives in the backend; the frontend renders resolved data. If you need a figure the screens don't have, add it to the backend response instead of computing it in the browser; the exceptions that remain are formatting of given values, input masks, UI state and the TRM fallback (see `CLAUDE.md`). If you touch the share math, change `backend/app/domain.py` and add the case to `backend/tests/fixtures/cuotas-cases.json`.
-- Constants and labels shared with the backend (movement types, lock warning, search length, periods, hero ranges) come from `GET /api/all` as `meta` into `S.meta`; don't hardcode them in the frontend. Warnings come from the backend as `S.avisos`.
+- Constants and labels shared with the backend (movement types and their tone, lock warning, search length, periods, hero ranges, total-withdrawal labels) come from `GET /api/all` as `meta` into `S.meta`; don't hardcode them in the frontend. Warnings come from the backend as `S.avisos`.
 - A write answers `{ok, message}`. Show `message` as is and refresh with `fetchAll({ trm: false })` so the exchange rate isn't fetched again.
-- The browser sends no date for "now": the backend stamps it. When you need a local date in the UI (the custom date picker), use `todayLocal()` (`src/utils/dates.ts`), never `toISOString()`: it returns UTC, which in Colombia is already tomorrow after 19:00.
+- The browser sends no date for "now": the backend stamps it. When you need a local date in the UI (the custom date picker), use `todayLocal()` (`src/utils/dates.ts`; `localNow()` prefills the picker from the backend's `ahora`), never `toISOString()`: it returns UTC, which in Colombia is already tomorrow after 19:00.
 - Format money through `src/utils/format.ts` (`US$ 12.450`, `$ 48.230.000`; `fmtSigned` and `fmtQuotaUsd` for signed and share-price figures); don't append currency suffixes.
 - Colors are CSS tokens in `src/styles/tokens.css` for both themes; the rest of `src/styles/` is split by responsibility and joined by `index.css` with `@import`. Charts read them with `cssVar()` and rebuild on theme change.
 - New external assets are blocked by the Content-Security-Policy until they are added there (`CSP` in `backend/app/config.py`).
@@ -77,4 +77,4 @@ docker build -t fondi .
 - Shared UI pieces live in `src/components/common/` (`Icon`, `Segmented`, `Skeleton`, `PopoverMenu`); reuse them before writing a new one. Menus and segmented controls are keyboard operable (`radiogroup`, roving focus), keep that when adding options.
 - Motion goes through the `reveal`, `revealWithExit` and `revealWhen` presets in `src/theme/motion.ts`.
 - No emojis in the UI.
-- Docs are in English. UI copy, code comments and domain names (`cuota`, `aporte`, `retiro`, `calcular_movimiento`) are in Spanish; the glossary in [ARCHITECTURE.md](ARCHITECTURE.md#glossary) maps them.
+- Docs are in English. UI copy and domain names (`cuota`, `aporte`, `retiro`, `calcular_movimiento`) are in Spanish; code comments are in English; the glossary in [ARCHITECTURE.md](ARCHITECTURE.md#glossary) maps them.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COP, compact, fmt, fmt0, fmtN, fmtN0, fmtQuota, fmtShare, fmtSigned, fmtSignedPct, fmtQuotaUsd, signStr } from './format';
+import { COP, compact, compactCop, compactUsd, fmt, fmt0, fmtN, fmtN0, fmtQuota, fmtRate, fmtRate0, fmtShare, fmtSigned, fmtSignedPct, fmtQuotaUsd, signStr } from './format';
 
 describe('money formatting', () => {
   it('prefixes USD amounts with US$', () => {
@@ -72,5 +72,15 @@ describe('plain numbers', () => {
     expect(signStr(0)).toBe('+');
     expect(signStr(0.0001)).toBe('+');
     expect(signStr(-0.0001)).toBe('−');
+  });
+});
+
+describe('compact money and rates', () => {
+  it('prefixes the currency once', () => {
+    expect(compactUsd(12500)).toBe('US$ 12,5k');
+    expect(compactCop(2_500_000)).toBe('$ 2,5M');
+    expect(fmtRate(3987.5)).toBe('$ 3.987,50');
+    expect(fmtRate0(3987.5)).toBe('$ 3.988');
+    expect(fmtRate(null)).toBe('$ 0,00');
   });
 });

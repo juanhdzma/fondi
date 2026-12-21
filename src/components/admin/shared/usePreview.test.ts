@@ -66,4 +66,17 @@ describe('usePreview', () => {
     await flush();
     expect(result.current).toMatchObject({ data: null, error: '' });
   });
+
+  it('drops the previous answer as soon as the input changes, so the hint never describes an older amount', async () => {
+    let release: (value: number) => void = () => {};
+    const load = vi.fn((input: { monto: number }) => (input.monto === 1 ? Promise.resolve(10) : new Promise<number>(resolve => { release = resolve; })));
+    const { result, rerender } = renderHook(({ monto }) => usePreview({ monto }, load), { initialProps: { monto: 1 } });
+    await flush();
+    expect(result.current.data).toBe(10);
+    rerender({ monto: 2 });
+    await flush();
+    expect(result.current.data).toBeNull();
+    await act(async () => release(20));
+    expect(result.current.data).toBe(20);
+  });
 });

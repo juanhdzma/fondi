@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, type KeyboardEvent } from 'react';
 import { Chart, type ChartDataset, type ChartOptions, type Plugin } from 'chart.js/auto';
 import { compact, fmt0, fmtSigned } from '../../utils/format';
-import { gainPhrase } from '../../utils/gain-phrase';
+import { gainPhrase, wholeGain } from '../../utils/gain-phrase';
 import { cssVar, useTheme, withAlpha } from '../../theme/theme';
 import { dismissTooltipOutside, crosshairHooks, xAxis } from './chart-options';
 import { EmptyState } from '../common/States';
@@ -15,7 +15,7 @@ type HeroChartProps = { range: string; points: HeroPoint[]; onHover: (point: Her
 export function HeroChart({ range, points, onHover }: HeroChartProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const theme = useTheme();
-  const chartRef = useRef<Chart | null>(null);
+  const chartRef = useRef<Chart<'line'> | null>(null);
   const cursor = useRef(-1);
   const hoverRef = useRef(onHover);
   useLayoutEffect(() => { hoverRef.current = onHover; });
@@ -107,7 +107,7 @@ export function HeroChart({ range, points, onHover }: HeroChartProps) {
     });
     chartRef.current = chart;
     cursor.current = -1;
-    const stopOutsideDismiss = dismissTooltipOutside(chart, canvas.current);
+    const stopOutsideDismiss = dismissTooltipOutside(chart, canvas.current, () => hoverRef.current(null));
     return () => {
       stopOutsideDismiss();
       chart.destroy();
@@ -143,7 +143,7 @@ export function HeroChart({ range, points, onHover }: HeroChartProps) {
         <canvas ref={canvas} role="img" aria-label="Ganancia del fondo en el período" aria-describedby="chart-hero-summary" />
       </div>
       <p className="sr-only" id="chart-hero-summary">
-        En {rangeLabel(range)} el fondo {gainPhrase(Math.round(gain), fmt0)}.
+        En {rangeLabel(range)} el fondo {gainPhrase(wholeGain(gain), fmt0)}.
       </p>
     </>
   );

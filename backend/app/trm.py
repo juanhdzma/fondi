@@ -6,6 +6,7 @@ import time
 import urllib.request
 
 from .config import TRM_RETRY_S, TRM_TIMEOUT_S, TRM_TTL_S, TRM_URL
+from .domain import MAX_TRM
 
 log = logging.getLogger("fondi")
 
@@ -13,7 +14,7 @@ log = logging.getLogger("fondi")
 def fetch_remote() -> float:
     with urllib.request.urlopen(TRM_URL, timeout=TRM_TIMEOUT_S) as response:
         trm = float(json.load(response)[0]["valor"])
-    if not math.isfinite(trm) or trm <= 0:
+    if not math.isfinite(trm) or not 0 < trm <= MAX_TRM:
         raise ValueError(f"TRM inválida: {trm}")
     return trm
 
@@ -31,8 +32,8 @@ class TrmProvider:
         answered, value = self._answer_without_fetching()
         if answered:
             return value
-        # Un solo fetch a la vez y fuera de _state_lock: los demás esperan a lo sumo un timeout y
-        # releen el resultado (o el fallo reciente) sin repetir la llamada.
+        # One fetch at a time and outside _state_lock: the others wait at most one timeout and
+        # reread the result (or the recent failure) without repeating the call.
         with self._fetch_lock:
             answered, value = self._answer_without_fetching()
             if answered:
@@ -40,7 +41,7 @@ class TrmProvider:
             try:
                 trm = fetch_remote()
             except Exception as error:
-                log.warning("TRM no disponible: %s", error)
+                log.warning("trm no disponible error=%s", error)
                 with self._state_lock:
                     self._failed_at = self._clock()
                     return self._stale()

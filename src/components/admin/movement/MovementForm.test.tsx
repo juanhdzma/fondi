@@ -8,8 +8,8 @@ const preview: MovementPreview = {
   precio_antes: 1, cuotas: 50, precio_despues: 1.1, cambio_precio_pct: 10, participacion_antes_pct: 0, participacion_despues_pct: 33.3, aviso: null, nota: null,
 };
 
-const APORTE = { valor: 'aporte', etiqueta: 'Aporte', etiqueta_filtro: 'Aportes', requiere_conversion: true, permite_retiro_total: false };
-const RETIRO = { valor: 'retiro', etiqueta: 'Retiro', etiqueta_filtro: 'Retiros', requiere_conversion: false, permite_retiro_total: true };
+const APORTE = { valor: 'aporte', etiqueta: 'Aporte', etiqueta_filtro: 'Aportes', requiere_conversion: true, permite_retiro_total: false, tono: 'pos' as const };
+const RETIRO = { valor: 'retiro', etiqueta: 'Retiro', etiqueta_filtro: 'Retiros', requiere_conversion: false, permite_retiro_total: true, tono: 'neg' as const };
 
 const pick = { mode: 'now', setMode: () => {}, date: '2026-03-02', setDate: () => {}, time: '09:00', setTime: () => {}, fecha: undefined, error: '', reset: () => {} } as const;
 
@@ -25,7 +25,10 @@ function form(over: Partial<MovementFormState> = {}): MovementFormState {
 }
 
 beforeEach(() => {
-  S.meta = { ...EMPTY_META, tipos: [APORTE, RETIRO] };
+  S.meta = {
+    ...EMPTY_META, tipos: [APORTE, RETIRO], etiqueta_monto: 'Monto',
+    retiro_total: { recibo: 'RETIRO TOTAL', monto: 'Monto recibido', cuotas: '(todas)' },
+  };
 });
 
 const render = (state: MovementFormState, busy = false) => renderToStaticMarkup(<MovementForm form={state} busy={busy} />);
@@ -35,8 +38,8 @@ describe('MovementForm', () => {
     const html = render(form());
     expect(html).toContain('Participante');
     expect(html).toContain('Saldo actual: US$ 660,00');
-    expect(html).toContain('tipo-btn aporte sel" aria-pressed="true"><span class="control-selection"></span><span class="control-label">Aporte</span>');
-    expect(html).toContain('tipo-btn retiro" aria-pressed="false"><span class="control-label">Retiro</span>');
+    expect(html).toContain('tipo-btn pos sel" aria-pressed="true"><span class="control-selection"></span><span class="control-label">Aporte</span>');
+    expect(html).toContain('tipo-btn neg" aria-pressed="false"><span class="control-label">Retiro</span>');
     expect(html).toMatch(/<li class="current"><button[^>]*aria-current="step"[^>]*>.*Quién/);
   });
 

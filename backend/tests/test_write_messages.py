@@ -5,6 +5,7 @@ import threading
 import pytest
 from fastapi.testclient import TestClient
 
+import app.movement_flow as movement_flow
 import app.routes as routes
 from app.main import create_app
 
@@ -55,20 +56,27 @@ def test_all_exposes_meta_from_the_real_constants(client):
     meta = client.get("/api/all").json()["meta"]
     assert meta == {
         "tipos": [
-            {"valor": "aporte", "etiqueta": "Aporte", "etiqueta_filtro": "Aportes", "requiere_conversion": True, "permite_retiro_total": False},
-            {"valor": "retiro", "etiqueta": "Retiro", "etiqueta_filtro": "Retiros", "requiere_conversion": False, "permite_retiro_total": True},
+            {"valor": "aporte", "etiqueta": "Aporte", "etiqueta_filtro": "Aportes", "requiere_conversion": True, "permite_retiro_total": False, "tono": "pos"},
+            {"valor": "retiro", "etiqueta": "Retiro", "etiqueta_filtro": "Retiros", "requiere_conversion": False, "permite_retiro_total": True, "tono": "neg"},
         ],
         "tipo_defecto": "aporte",
         "filtro_tipos_todos": {"valor": "all", "etiqueta": "Todos"},
         "auth_aviso": "Tras 10 intentos fallidos en 5 minutos, el acceso se bloquea unos minutos.",
         "busqueda_max": 80,
+        "retiro_total": {"recibo": "RETIRO TOTAL", "monto": "Monto recibido", "cuotas": "(todas)"},
+        "etiqueta_monto": "Monto",
         "rango_hero_defecto": "1M",
         "periodos_movimientos": [
-            ["todo", "Todo el historial"], ["30d", "Últimos 30 días"], ["3m", "Últimos 3 meses"],
-            ["6m", "Últimos 6 meses"], ["1a", "Último año"],
+            {"valor": "todo", "etiqueta": "Todo el historial"}, {"valor": "30d", "etiqueta": "Últimos 30 días"},
+            {"valor": "3m", "etiqueta": "Últimos 3 meses"}, {"valor": "6m", "etiqueta": "Últimos 6 meses"},
+            {"valor": "1a", "etiqueta": "Último año"},
         ],
         "periodo_movimientos_defecto": "todo",
-        "periodos_grafica": [["week", "Semana"], ["month", "Mes"], ["year", "Año"]],
+        "periodos_grafica": [
+            {"valor": "week", "etiqueta": "Semana", "en_curso": "Semana en curso"},
+            {"valor": "month", "etiqueta": "Mes", "en_curso": "Mes en curso"},
+            {"valor": "year", "etiqueta": "Año", "en_curso": "Año en curso"},
+        ],
         "periodo_grafica_defecto": "month",
         "rangos_hero": [
             {"valor": "1W", "nombre": "1 semana", "corto": "1S", "etiqueta": "1 semana", "frase": "En la última semana"},
@@ -206,7 +214,7 @@ def test_concurrent_full_balance_withdrawals_let_only_one_through(client, monkey
     post(client, "/api/movimiento", aporte())
     second_request_started = threading.Event()
     begin_write_calls = []
-    original_begin, original_sum = routes.begin_write, routes.sum_cuotas
+    original_begin, original_sum = routes.begin_write, movement_flow.sum_cuotas
 
     def counting_begin_write(conn):
         begin_write_calls.append(1)
@@ -220,7 +228,7 @@ def test_concurrent_full_balance_withdrawals_let_only_one_through(client, monkey
         return result
 
     monkeypatch.setattr(routes, "begin_write", counting_begin_write)
-    monkeypatch.setattr(routes, "sum_cuotas", sum_cuotas_after_the_other_request_arrived)
+    monkeypatch.setattr(movement_flow, "sum_cuotas", sum_cuotas_after_the_other_request_arrived)
 
     with concurrent.futures.ThreadPoolExecutor(2) as pool:
         futures = [pool.submit(post, client, "/api/movimiento", retiro(retiro_total=True)) for _ in range(2)]

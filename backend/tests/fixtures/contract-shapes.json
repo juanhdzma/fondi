@@ -1,5 +1,6 @@
 {
   "all": [
+    "ahora",
     "avisos",
     "fondo",
     "meta",
@@ -12,6 +13,7 @@
   "meta": [
     "auth_aviso",
     "busqueda_max",
+    "etiqueta_monto",
     "filtro_tipos_todos",
     "periodo_grafica_defecto",
     "periodo_movimientos_defecto",
@@ -19,6 +21,7 @@
     "periodos_movimientos",
     "rango_hero_defecto",
     "rangos_hero",
+    "retiro_total",
     "tipo_defecto",
     "tipos"
   ],
@@ -27,7 +30,72 @@
     "etiqueta_filtro",
     "permite_retiro_total",
     "requiere_conversion",
+    "tono",
     "valor"
+  ],
+  "meta_periodo_movimientos": [
+    "etiqueta",
+    "valor"
+  ],
+  "meta_periodo_grafica": [
+    "en_curso",
+    "etiqueta",
+    "valor"
+  ],
+  "meta_retiro_total": [
+    "cuotas",
+    "monto",
+    "recibo"
+  ],
+  "meta_rango_hero": [
+    "corto",
+    "etiqueta",
+    "frase",
+    "nombre",
+    "valor"
+  ],
+  "meta_filtro_tipos_todos": [
+    "etiqueta",
+    "valor"
+  ],
+  "fondo_ultima": [
+    "valor_total"
+  ],
+  "fondo_frescura": [
+    "obsoleta",
+    "texto"
+  ],
+  "resumen_paso": [
+    "etiqueta",
+    "hecho"
+  ],
+  "preview_movimiento": [
+    "aviso",
+    "cambio_precio_pct",
+    "cuotas",
+    "nota",
+    "participacion_antes_pct",
+    "participacion_despues_pct",
+    "precio_antes",
+    "precio_despues"
+  ],
+  "preview_fondo": [
+    "cambio_pct",
+    "precio_cuota",
+    "primer_registro"
+  ],
+  "preview_conversion": [
+    "aviso",
+    "monto_cop",
+    "trm_aplicada"
+  ],
+  "vista_vacio": [
+    "texto",
+    "titulo"
+  ],
+  "vista_chip": [
+    "activo",
+    "nombre"
   ],
   "resumen": [
     "aportado",
@@ -41,12 +109,12 @@
     "precio_cuota",
     "series",
     "tiene_valuacion",
+    "titulo_pasos",
     "valor_cop",
     "valor_total"
   ],
   "resumen_participante": [
     "activo",
-    "cuotas",
     "ganancia_cop_pct",
     "ganancia_monto",
     "ganancia_pct",
@@ -120,7 +188,8 @@
   ],
   "vista": [
     "grupos",
-    "participantes"
+    "participantes",
+    "vacio"
   ],
   "vista_grupo": [
     "anio",

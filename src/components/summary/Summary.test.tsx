@@ -6,7 +6,7 @@ import { Summary } from './Summary';
 const summary: FundSummary = {
   ...EMPTY_SUMMARY, tiene_valuacion: true, valor_total: 1100, valor_cop: 4400000, precio_cuota: 1.1, aportado: 1000, ganancia: 100, ganancia_pct: 10,
   ganancia_cop: 400000, ganancia_cop_pct: 10, series: { aportado: [1000], ganancia: [0, 100], ganancia_cop: [0, 400000], precio_cuota: [1, 1.1] },
-  participantes: [{ nombre: 'Ana', cuotas: 600, participacion_pct: 60, valor_actual: 660, valor_cop: 2640000, ganancia_pct: 10, ganancia_cop_pct: 10, ganancia_monto: 60, serie_ganancia: [0, 60], activo: true }],
+  participantes: [{ nombre: 'Ana', participacion_pct: 60, valor_actual: 660, valor_cop: 2640000, ganancia_pct: 10, ganancia_cop_pct: 10, ganancia_monto: 60, serie_ganancia: [0, 60], activo: true }],
   oculto_pct: 40, pasos: [],
 };
 
@@ -39,7 +39,7 @@ describe('Summary', () => {
   });
 
   it('guides the setup when there is no valuation yet, marking the steps the backend reports as done', () => {
-    S.resumen = { ...EMPTY_SUMMARY, pasos: [
+    S.resumen = { ...EMPTY_SUMMARY, titulo_pasos: 'Configura el fondo en 3 pasos', pasos: [
       { etiqueta: 'Agregar participantes', hecho: true },
       { etiqueta: 'Registrar los primeros aportes', hecho: false },
       { etiqueta: 'Registrar el valor del fondo', hecho: false },

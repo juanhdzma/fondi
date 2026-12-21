@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { COP, compact, fmt } from '../../utils/format';
+import { COP, compactUsd, fmt } from '../../utils/format';
 import { EmptyState } from '../common/States';
 import { useTheme } from '../../theme/theme';
 import { gainPhrase } from '../../utils/gain-phrase';
@@ -64,8 +64,8 @@ export function ParticipantBars({ name, period, points }: { name: string; period
         </div>
         <AxisRow points={points} pad={pads[0]} render={point => point.gap ? null : (
           <>
-            <b>US$ {compact(point.valor)}</b>
-            <small className={`flow ${tone(point.aporte)}`}>{point.aporte ? signedMoney(point.aporte, 'US$') : '·'}</small>
+            <b>{compactUsd(point.valor)}</b>
+            <small className={`flow ${tone(point.aporte)}`}>{point.aporte ? signedMoney(point.aporte, 'usd') : '·'}</small>
           </>
         )} />
       </>)}
@@ -81,8 +81,8 @@ export function ParticipantBars({ name, period, points }: { name: string; period
         </div>
         <AxisRow points={points} pad={pads[1]} render={point => point.first || point.gap ? null : (
           <>
-            <b className={tone(point.periodo)}>{signedMoney(point.periodo, 'US$')}</b>
-            <small className={`cop ${tone(point.periodo_cop)}`}>{signedMoney(point.periodo_cop, '$')}</small>
+            <b className={tone(point.periodo)}>{signedMoney(point.periodo, 'usd')}</b>
+            <small className={`cop ${tone(point.periodo_cop)}`}>{signedMoney(point.periodo_cop, 'cop')}</small>
             {point.span_texto && <small className="span">{point.span_texto}</small>}
           </>
         )} />

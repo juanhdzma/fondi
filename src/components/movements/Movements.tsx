@@ -43,7 +43,6 @@ export function Movements({ loading, revision, active }: { loading: boolean; rev
     active,
   );
   const groups = view.data?.grupos ?? [];
-  const filtered = Boolean(query || typeChoice || periodChoice);
   const waiting = loading || (view.loading && !view.data);
 
   return (
@@ -54,7 +53,7 @@ export function Movements({ loading, revision, active }: { loading: boolean; rev
         {[{ nombre: '', activo: true }, ...chips].map(({ nombre, activo }) => (
           <button key={nombre || 'all'} type="button" className={`person-chip${selectedName === nombre ? ' active' : ''}${nombre && !activo ? ' inactive' : ''}`} aria-pressed={selectedName === nombre} onClick={() => setSelected(nombre)}>
             {nombre ? <span className="chip-dot" style={participantColorStyle(nombre)} /> : null}
-            {nombre || 'Todos'}
+            {nombre || allTypes.etiqueta}
             {nombre && !activo && <small>inactivo</small>}
           </button>
         ))}
@@ -95,19 +94,19 @@ export function Movements({ loading, revision, active }: { loading: boolean; rev
           onChange={value => setTypeChoice(value === allTypes.valor ? '' : value)}
           options={typeFilterOptions(S.meta.tipos, allTypes)}
         />
-        <SelectMenu ariaLabel="Período" value={period} onChange={value => setPeriodChoice(value === defaultPeriod ? '' : value)} options={S.meta.periodos_movimientos.map(([value, label]) => ({ value, label }))} />
+        <SelectMenu ariaLabel="Período" value={period} onChange={value => setPeriodChoice(value === defaultPeriod ? '' : value)} options={S.meta.periodos_movimientos.map(({ valor, etiqueta }) => ({ value: valor, label: etiqueta }))} />
       </div>
 
       {view.error && view.data && <InlineError message={view.error} onRetry={view.reload} />}
 
       <AnimatePresence mode="wait" initial={false}>
-        <motion.section key={`${selectedName}-${type}-${period}-${waiting ? 'loading' : 'ready'}`} className="card mov-timeline" aria-label="Movimientos" {...revealWithExit(quickTransition)}>
+        <motion.section key={`${selectedName}-${type}-${period}-${waiting ? 'loading' : 'ready'}`} className="card mov-timeline" aria-label="Movimientos" aria-busy={view.loading} {...revealWithExit(quickTransition)}>
           {waiting ? (
             <TimelineSkeleton />
           ) : view.error && !view.data ? (
             <EmptyState title="No se pudieron cargar los movimientos" text={view.error} />
           ) : !groups.length ? (
-            <EmptyState title="Sin movimientos" text={filtered ? 'Ningún movimiento coincide con los filtros.' : 'Los aportes y retiros aparecerán aquí.'} />
+            <EmptyState title={view.data?.vacio?.titulo ?? ''} text={view.data?.vacio?.texto} />
           ) : (
             <MovementTimeline groups={groups} />
           )}

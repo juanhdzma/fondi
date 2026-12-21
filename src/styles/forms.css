@@ -24,5 +24,5 @@
 .tipo-btn { flex: 1; min-height: 44px; padding: 8px; border-radius: 9px; font-size: 13px; }
 .segmented { width: 100%; }
 .segmented-btn { flex: 1; min-height: 44px; padding: 8px 10px; border-radius: 9px; font-size: 13px; }
-.tipo-btn.aporte.sel { color: var(--pos); }
-.tipo-btn.retiro.sel { color: var(--neg); }
+.tipo-btn.pos.sel { color: var(--pos); }
+.tipo-btn.neg.sel { color: var(--neg); }

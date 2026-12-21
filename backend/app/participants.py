@@ -2,7 +2,7 @@ from datetime import date
 
 from . import messages
 from .dates import short_date, short_date_year
-from .domain import TOLERANCIA_CUOTAS, current_price, share_pct
+from .domain import current_price, has_shares, share_pct
 from .figures import by_fecha, cop_resolver, cumulative, daily_snapshots, net, person_totals, resolve_trm, returns, shares_by_person
 from .people import active_names, hidden_names, known_names, visible_names
 from .periods import GRAINS, PUBLIC_POINT_FIELDS, period_summary
@@ -10,8 +10,9 @@ from .periods import GRAINS, PUBLIC_POINT_FIELDS, period_summary
 
 def build_participantes(historial, movimientos, log):
     snapshots = daily_snapshots(historial)
-    price = current_price(snapshots)
-    fund_value = snapshots[-1]["valor_total"] if snapshots else 0
+    current = snapshots[-1] if snapshots else None
+    price = current_price(current)
+    fund_value = current["valor_total"] if current else 0
     active, hidden = set(active_names(log)), hidden_names(log)
     shares = shares_by_person(movimientos)
     ranked = sorted(visible_names(log, movimientos), key=lambda name: -shares.get(name, 0))
@@ -20,7 +21,7 @@ def build_participantes(historial, movimientos, log):
     for name in known_names(log, movimientos):
         cuotas = shares.get(name, 0)
         value = cuotas * price
-        can_withdraw_all = cuotas > TOLERANCIA_CUOTAS
+        can_withdraw_all = has_shares(cuotas)
         rows.append({
             "nombre": name,
             "activo": name in active,
@@ -38,7 +39,7 @@ def participant_state(movs):
     ordered = by_fecha(movs)
     cuotas = sum(m["cuotas"] for m in ordered)
     retiros = [m for m in ordered if m["tipo"] == "retiro"]
-    estado = "nuevo" if not ordered else "cerrado" if cuotas <= TOLERANCIA_CUOTAS else "activo"
+    estado = "nuevo" if not ordered else "cerrado" if not has_shares(cuotas) else "activo"
     return {
         "estado": estado,
         "aportes": sum(1 for m in ordered if m["tipo"] == "aporte"),
@@ -78,7 +79,7 @@ def build_panel(name, historial, movimientos, log, trm_sent, today: date):
     trm = resolve_trm(trm_sent, historial)
     snapshots = daily_snapshots(historial)
     cop_of = cop_resolver({h["fecha"][:10]: h for h in snapshots}, trm)
-    price = current_price(snapshots)
+    price = current_price(snapshots[-1] if snapshots else None)
     movs = [m for m in movimientos if m["persona"] == name]
     total = sum(m["cuotas"] for m in movimientos)
 

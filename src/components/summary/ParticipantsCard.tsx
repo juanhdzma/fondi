@@ -72,7 +72,7 @@ export function ParticipantsCard({ participants, hiddenPercentage, colors }: { p
                   onClick={event => { if (event.detail === 0) toggle(nombre); }}
                 >
                   <span className="p-share" style={participantColorStyle(nombre)}>{fmtShare(participant.participacion_pct)}</span>
-                  <span className="p-name">{nombre}{!participant.activo && <span className="p-hist">histórico</span>}</span>
+                  <span className="p-name">{nombre}{!participant.activo && <span className="p-hist">inactivo</span>}</span>
                   <span className="p-spark"><Sparkline values={participant.serie_ganancia} color={toneColor(participant.ganancia_monto, colors)} /></span>
                   <span className="p-monto">{fmt0(participant.valor_actual)}</span>
                   <Delta value={participant.ganancia_pct} lead />

@@ -3,15 +3,15 @@ from dataclasses import dataclass
 
 from . import messages
 
-# Convertir USD a cuotas con punto flotante deja residuos de ~1e-13: por debajo de esto el
-# fondo (o la persona) cuenta como sin cuotas. Sin ella, un fondo vaciado quedaba con 2e-13
-# cuotas y el siguiente aporte calculaba precio 0 / 2e-13 = 0 y respondía 400 para siempre.
+# Converting USD to shares with floats leaves ~1e-13 residue: below this the fund (or person) counts
+# as having no shares. Without it an emptied fund kept 2e-13 shares and the next contribution priced
+# 0 / 2e-13 = 0 and answered 400 forever.
 TOLERANCIA_CUOTAS = 1e-6
 
 PRECIO_BASE = 1.0
 
-# Topes absurdos, no naturales: un valor finito pero enorme desborda a inf al calcular cuotas y deja
-# la lectura en 500 sobre un log append-only.
+# Absurd caps, not natural ones: a finite but huge value overflows to inf when computing shares and
+# leaves reads answering 500 on an append-only log.
 MAX_USD = 1e12
 MAX_COP = 1e16
 MAX_TRM = 1e9
@@ -23,8 +23,8 @@ COP_COHERENCE_MIN = 1.0
 TIPOS = ("aporte", "retiro")
 TIPO_DEFAULT = "aporte"
 TIPO_FLAGS = {
-    "aporte": {"requiere_conversion": True, "permite_retiro_total": False},
-    "retiro": {"requiere_conversion": False, "permite_retiro_total": True},
+    "aporte": {"requiere_conversion": True, "permite_retiro_total": False, "tono": "pos"},
+    "retiro": {"requiere_conversion": False, "permite_retiro_total": True, "tono": "neg"},
 }
 ACCIONES = ("agregar", "quitar", "ocultar", "mostrar")
 ENUM_COLUMNS = {"tipo": TIPOS, "accion": ACCIONES}
@@ -33,8 +33,8 @@ POSITIVE = {"gt": 0}
 NON_NEGATIVE = {"ge": 0}
 USD_BOUND = {**POSITIVE, "le": MAX_USD}
 TRM_BOUND = {**POSITIVE, "le": MAX_TRM}
-# Misma tabla para la API (Field) y el import xlsx. `trm` aquí es la del import: la API la exige
-# > 0 cuando viene, pero un xlsx viejo puede traer filas con 0.
+# Same table for the API (Field) and the xlsx import. `trm` here is the import's: the API requires
+# > 0 when present, but an old xlsx can carry rows with 0.
 COLUMN_BOUNDS = {
     "monto": USD_BOUND,
     "valor_total": {**NON_NEGATIVE, "le": MAX_USD},
@@ -62,7 +62,7 @@ CHART_PERIOD_DEFAULT = "month"
 
 HERO_DEFAULT_RANGE = "1M"
 
-# (clave, nombre, corto, etiqueta, frase, corte): el corte es (unidad, cantidad) hacia atrás desde hoy.
+# (key, name, short, label, phrase, cutoff): the cutoff is (unit, amount) going back from today.
 HERO_RANGES = (
     ("1W", "1 semana", "1S", "1 semana", "En la última semana", ("days", 7)),
     ("2W", "2 semanas", "2S", "2 semanas", "En las últimas 2 semanas", ("days", 14)),
@@ -81,12 +81,12 @@ class DomainError(ValueError):
     pass
 
 
-def _has_cuotas(cuotas: float) -> bool:
+def has_shares(cuotas: float) -> bool:
     return cuotas > TOLERANCIA_CUOTAS
 
 
 def _precio(valor: float, cuotas: float) -> float:
-    return valor / cuotas if _has_cuotas(cuotas) else PRECIO_BASE
+    return valor / cuotas if has_shares(cuotas) else PRECIO_BASE
 
 
 def check_bound(value: float, column: str) -> None:
@@ -142,13 +142,13 @@ def _validate_cuotas(*cuotas: float) -> None:
         raise DomainError(messages.cuotas_fuera_de_rango(MAX_CUOTAS))
 
 
-# Quema exactamente las cuotas de la persona y el monto es lo que recibió de verdad: el precio
-# del retiro sale de monto / cuotas y los que se quedan toman valor_fondo / cuotas restantes.
+# Burns exactly the person's shares and the amount is what they really received: the withdrawal
+# price is amount / shares and those who stay take fund value / remaining shares.
 def _retiro_total(monto, valor_fondo, cuotas_actuales, cuotas_persona):
-    if not _has_cuotas(cuotas_persona):
+    if not has_shares(cuotas_persona):
         raise DomainError(messages.sin_cuotas_para_retirar())
     cuotas_nuevas = cuotas_actuales - cuotas_persona
-    if not _has_cuotas(cuotas_nuevas):
+    if not has_shares(cuotas_nuevas):
         cuotas_nuevas = 0
     return MovimientoCalculado(
         monto / cuotas_persona, -cuotas_persona, cuotas_nuevas, _precio(valor_fondo, cuotas_nuevas),
@@ -160,8 +160,8 @@ def validate_retiro_total(tipo: str, retiro_total: bool) -> None:
         raise DomainError(messages.retiro_total_solo_retiro())
 
 
-# Un retiro por más cuotas de las que la persona tiene la deja en negativo y, al ser el log
-# append-only, solo se corrige exportando y reimportando el xlsx.
+# A withdrawal for more shares than the person holds leaves them negative and, the log being
+# append-only, it can only be fixed by exporting and re-importing the xlsx.
 def validate_saldo(persona: str, cuotas_persona: float, cuotas_movimiento: float) -> None:
     if cuotas_movimiento < 0 and cuotas_persona + cuotas_movimiento < -TOLERANCIA_CUOTAS:
         raise DomainError(messages.saldo_insuficiente(persona, cuotas_persona, -cuotas_movimiento))
@@ -173,9 +173,9 @@ class ValuacionCalculada:
     cuotas_circ: float
 
 
-# Sin cuotas pero con historial, el "primer registro = $1/cuota" inventaría cuotas sin respaldo.
+# With no shares but existing history, "first record = $1/share" would invent unbacked shares.
 def calcular_valuacion(valor_total: float, cuotas_circ: float, tiene_historial: bool) -> ValuacionCalculada:
-    if not _has_cuotas(cuotas_circ):
+    if not has_shares(cuotas_circ):
         if tiene_historial:
             raise DomainError(messages.sin_cuotas_en_circulacion())
         cuotas_circ = valor_total
@@ -194,7 +194,7 @@ def clean_name(value: str) -> str:
     return unicodedata.normalize("NFC", name)
 
 
-# El COP de un aporte es su costo: sin él la ganancia en pesos no se puede calcular.
+# A contribution's COP is its cost: without it the peso gain cannot be computed.
 def validate_aporte_cop(tipo: str, monto_cop: float) -> None:
     if tipo == "aporte" and monto_cop <= 0:
         raise DomainError(messages.aporte_sin_cop())
@@ -205,8 +205,8 @@ def validate_aporte_conversion(tipo: str, monto_cop: float, trm_dia: float) -> N
         raise DomainError(messages.aporte_sin_conversion())
 
 
-# Los retiros no guardan COP propio: usan la TRM de la valuación que se registra con ellos.
-# En un aporte alcanza con uno de los dos datos: el otro se deriva de monto.
+# Withdrawals store no COP of their own: they use the rate of the valuation recorded with them.
+# A contribution needs only one of the two values: the other is derived from the amount.
 def cop_del_movimiento(tipo: str, monto: float, monto_cop: float, trm_dia: float, trm: float) -> tuple[float, float]:
     if tipo == "retiro":
         return monto * trm, trm
@@ -231,8 +231,8 @@ def share_pct(part: float, total: float) -> float:
     return max(0, part) / total * 100 if total > 0 else 0.0
 
 
-def current_price(snapshots: list[dict]) -> float:
-    return snapshots[-1]["precio_cuota"] if snapshots else PRECIO_BASE
+def current_price(snapshot: dict | None) -> float:
+    return snapshot["precio_cuota"] if snapshot else PRECIO_BASE
 
 
 def period_gain_pct(start_gain: float, end_gain: float, end_value: float):

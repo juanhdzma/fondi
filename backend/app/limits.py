@@ -2,10 +2,12 @@ import logging
 
 from fastapi.responses import JSONResponse
 
+from . import http_messages
+
 log = logging.getLogger("fondi")
 
 
-# Sin esto FastAPI lee y parsea el body completo (50 MB de JSON = ~200 MB de RSS) antes de correr require_admin.
+# Without this FastAPI reads and parses the whole body (50 MB of JSON = ~200 MB of RSS) before require_admin runs.
 class BodySizeLimit:
     def __init__(self, app, max_bytes: int):
         self.app = app
@@ -22,8 +24,8 @@ class BodySizeLimit:
         received = 0
         rejected = False
 
-        # FastAPI convierte cualquier excepción al leer el body en 400, así que se responde 413 desde aquí
-        # y se simula la desconexión para que la app no siga leyendo.
+        # FastAPI turns any exception while reading the body into a 400, so the 413 is answered here
+        # and a disconnect is simulated so the app stops reading.
         async def counting_receive():
             nonlocal received, rejected
             message = await receive()
@@ -42,5 +44,5 @@ class BodySizeLimit:
 
     async def _reject(self, scope, receive, send):
         log.warning("body rechazado por tamaño max_bytes=%d", self.max_bytes)
-        response = JSONResponse({"detail": "La solicitud es demasiado grande"}, status_code=413)
+        response = JSONResponse({"detail": http_messages.REQUEST_TOO_LARGE}, status_code=413)
         await response(scope, receive, send)

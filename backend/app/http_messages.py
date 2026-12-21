@@ -1,0 +1,5 @@
+TOO_MANY_ATTEMPTS = "Demasiados intentos fallidos, espera unos minutos"
+WRONG_KEY = "Clave incorrecta"
+REQUEST_TOO_LARGE = "La solicitud es demasiado grande"
+UNEXPECTED_ERROR = "Algo salió mal en el servidor; intenta de nuevo"
+FUND_BUSY = "El fondo está ocupado; intenta de nuevo en unos segundos"

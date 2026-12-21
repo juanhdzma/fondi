@@ -18,6 +18,7 @@ const WITHDRAW_OPTIONS = [{ value: 'partial', label: 'Parcial' }, { value: 'all'
 const CONVERSION_OPTIONS = [{ value: 'cop', label: 'Monto COP' }, { value: 'trm', label: 'TRM aplicada' }] as const;
 const STEPS = ['Quién', 'Montos', 'Confirmar'];
 
+const amountLabel = (totalWithdrawal: boolean) => (totalWithdrawal ? S.meta.retiro_total.monto : S.meta.etiqueta_monto);
 const typeLabel = (type: string) => S.meta.tipos.find(info => info.valor === type)?.etiqueta ?? type;
 
 function contributionRateHint({ conversionMode, amountUsd, conversion, conversionError, todayTrm }: {
@@ -88,7 +89,7 @@ function AmountsStep({ form }: { form: MovementFormState }) {
         </div>
       )}
       <div className="form-group">
-        <label className="form-label" htmlFor="f-monto">{totalWithdrawal ? 'Monto recibido (USD)' : 'Monto (USD)'}</label>
+        <label className="form-label" htmlFor="f-monto">{amountLabel(totalWithdrawal)} (USD)</label>
         <MoneyInput id="f-monto" value={usd} onChange={setUsd} />
         {totalWithdrawal && sharePreview?.nota && <div className="form-hint">{sharePreview.nota}</div>}
       </div>
@@ -124,16 +125,16 @@ function ConfirmStep({ form }: { form: MovementFormState }) {
   return (
     <>
       <div className="receipt" role="group" aria-label="Resumen del movimiento">
-        <div className="receipt-row"><b>{totalWithdrawal ? 'RETIRO TOTAL' : typeLabel(type).toUpperCase()}</b><span>{whenLabel}</span></div>
+        <div className="receipt-row"><b>{totalWithdrawal ? S.meta.retiro_total.recibo : typeLabel(type).toUpperCase()}</b><span>{whenLabel}</span></div>
         <hr />
         <div className="receipt-row"><span>Participante</span><span>{selectedPerson}</span></div>
-        <div className="receipt-row"><span>{totalWithdrawal ? 'Monto recibido' : 'Monto'}</span><span>{fmt(amountUsd)}</span></div>
+        <div className="receipt-row"><span>{amountLabel(totalWithdrawal)}</span><span>{fmt(amountUsd)}</span></div>
         {conversion && <div className="receipt-row"><span>Pagado</span><span>{COP(conversion.monto_cop)}</span></div>}
         {conversion && <div className="receipt-row"><span>TRM aplicada</span><span>{fmtN(conversion.trm_aplicada)}</span></div>}
         <div className="receipt-row"><span>Fondo después</span><span>{fmt(totalAfter)}</span></div>
         <hr />
         <div className="receipt-row"><span>Precio de cuota</span><span>{fmtQuota(sharePreview.precio_antes)}</span></div>
-        <div className="receipt-row"><span>Cuotas</span><b>{fmtSigned(sharePreview.cuotas, fmtN)}{totalWithdrawal ? ' (todas)' : ''}</b></div>
+        <div className="receipt-row"><span>Cuotas</span><b>{fmtSigned(sharePreview.cuotas, fmtN)}{totalWithdrawal ? ` ${S.meta.retiro_total.cuotas}` : ''}</b></div>
         {shareChange && <div className="receipt-row"><span>Participación</span><b>{fmtPct(shareChange.antes)}% → {fmtPct(shareChange.despues)}%</b></div>}
         <div className="receipt-row"><span>Nueva cuota</span><span>{fmtQuota(sharePreview.precio_despues)}</span></div>
       </div>

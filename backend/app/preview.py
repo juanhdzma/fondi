@@ -1,17 +1,14 @@
 from . import messages
 from .config import TRM_DESVIACION_AVISO
-from .domain import calcular_movimiento, calcular_valuacion, cop_del_movimiento, share_pct, validate_saldo
+from .domain import calcular_valuacion, cop_del_movimiento, share_pct
 
 
 def change_pct(new, current):
     return (new - current) / current * 100 if current > 0 else 0.0
 
 
-def preview_movimiento(m, persona, total_cuotas, persona_cuotas, current_price):
-    calculated = calcular_movimiento(
-        m.tipo, m.monto, m.valor_total, total_cuotas, persona_cuotas if m.retiro_total else None,
-    )
-    validate_saldo(persona, persona_cuotas, calculated.cuotas)
+def preview_movimiento(m, prepared, current_price):
+    calculated, persona_cuotas, total_cuotas = prepared.calculated, prepared.persona_cuotas, prepared.total_cuotas
     return {
         "precio_antes": calculated.precio_antes,
         "cuotas": calculated.cuotas,

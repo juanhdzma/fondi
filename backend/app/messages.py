@@ -261,8 +261,11 @@ def conteo_movimientos(n: int) -> str:
     return f"{n} mov."
 
 
+ESTADO_ETIQUETAS = {"activo": "Con saldo", "cerrado": "Sin saldo", "nuevo": "Sin aportes"}
+
+
 def estado_etiqueta(estado: str) -> str:
-    return "Activo" if estado == "activo" else "Inactivo"
+    return ESTADO_ETIQUETAS[estado]
 
 
 def pasos_configuracion(hay_participantes: bool, hay_movimientos: bool, hay_valuacion: bool) -> list[dict]:

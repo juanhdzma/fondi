@@ -6,7 +6,7 @@ from . import messages
 from .config import STALE_AFTER_DAYS
 from .domain import DomainError
 
-# Colombia no tiene horario de verano: un offset fijo evita depender de tzdata en la imagen slim.
+# Colombia has no daylight saving: a fixed offset avoids depending on tzdata in the slim image.
 BOGOTA = dt.timezone(dt.timedelta(hours=-5))
 
 _FECHA = re.compile(r"(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2}(?::\d{2})?))?", re.ASCII)
@@ -44,8 +44,8 @@ def reject_future(fecha: str) -> str:
     return fecha
 
 
-def _months_back(day: dt.date, months: int) -> dt.date:
-    year, month = divmod(day.year * 12 + day.month - 1 - months, 12)
+def add_months(day: dt.date, months: int) -> dt.date:
+    year, month = divmod(day.year * 12 + day.month - 1 + months, 12)
     month += 1
     return dt.date(year, month, min(day.day, calendar.monthrange(year, month)[1]))
 
@@ -54,7 +54,7 @@ def range_cutoff(cutoff: tuple[str, int] | None, today: dt.date) -> dt.date | No
     if cutoff is None:
         return None
     unit, amount = cutoff
-    return today - dt.timedelta(days=amount) if unit == "days" else _months_back(today, amount)
+    return today - dt.timedelta(days=amount) if unit == "days" else add_months(today, -amount)
 
 
 SHORT_MONTHS = ("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic")
@@ -73,10 +73,14 @@ def short_date_year(fecha: str) -> str:
     return f"{short_date(fecha)} {fecha[:4]}"
 
 
+def short_datetime(fecha: str) -> str:
+    time = fecha[11:16]
+    return f"{short_date(fecha)}{', ' + time if time else ''}"
+
+
 def freshness(fecha: str, today: dt.date) -> dict:
     days = (today - dt.date.fromisoformat(fecha[:10])).days
-    time = fecha[11:16]
     return {
-        "texto": messages.frescura(days, f"{short_date(fecha)}{', ' + time if time else ''}"),
+        "texto": messages.frescura(days, short_datetime(fecha)),
         "obsoleta": days > STALE_AFTER_DAYS,
     }

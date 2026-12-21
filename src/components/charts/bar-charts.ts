@@ -80,9 +80,9 @@ export function totalsChart(canvas: HTMLCanvasElement, points: PeriodPoint[], on
     data: {
       labels: points.map(point => point.ts),
       datasets: [
-        { label: 'Aportado', data: points.map(point => point.gap ? null : [0, Math.max(0, Math.min(point.invertido, point.valor))]), backgroundColor: withAlpha(cssVar('--muted'), 0.45), ...segment },
-        { label: 'Ganancia', data: points.map(point => !point.gap && point.valor > point.invertido ? [Math.max(0, point.invertido), point.valor] : null), backgroundColor: withAlpha(cssVar('--pos'), 0.7), borderRadius: 4, ...segment },
-        { label: 'Pérdida', data: points.map(point => !point.gap && point.valor < point.invertido ? [Math.max(0, point.valor), point.invertido] : null), backgroundColor: withAlpha(cssVar('--neg'), 0.7), borderRadius: 4, ...segment },
+        { data: points.map(point => point.gap ? null : [0, Math.max(0, Math.min(point.invertido, point.valor))]), backgroundColor: withAlpha(cssVar('--muted'), 0.45), ...segment },
+        { data: points.map(point => !point.gap && point.valor > point.invertido ? [Math.max(0, point.invertido), point.valor] : null), backgroundColor: withAlpha(cssVar('--pos'), 0.7), borderRadius: 4, ...segment },
+        { data: points.map(point => !point.gap && point.valor < point.invertido ? [Math.max(0, point.valor), point.invertido] : null), backgroundColor: withAlpha(cssVar('--neg'), 0.7), borderRadius: 4, ...segment },
       ],
     },
     plugins: [areaSync, periodChips(points, false)],
@@ -115,8 +115,8 @@ export function gainChart(canvas: HTMLCanvasElement, points: PeriodPoint[], onAr
     data: {
       labels: points.map(point => point.ts),
       datasets: [
-        { label: 'USD', data: usd, yAxisID: 'y', backgroundColor: colors(usd, 1), ...bars },
-        { label: 'COP', data: cop, yAxisID: 'y1', backgroundColor: colors(cop, COP_ALPHA), ...bars },
+        { data: usd, yAxisID: 'y', backgroundColor: colors(usd, 1), ...bars },
+        { data: cop, yAxisID: 'y1', backgroundColor: colors(cop, COP_ALPHA), ...bars },
       ],
     },
     plugins: [areaSync, periodChips(points, true)],
