@@ -21,6 +21,7 @@
 .money-wrap .currency-pfx { position: absolute; left: 12px; z-index: 1; color: var(--muted); font-size: 14px; pointer-events: none; user-select: none; transition: color 160ms ease, transform 160ms var(--ease-out); }
 .money-wrap:focus-within .currency-pfx { color: var(--accent); transform: scale(1.06); }
 .money-wrap .form-input { padding-left: 27px; }
+.money-wrap-usd .form-input { padding-left: 46px; }
 .money-wrap-suffix .form-input { padding-right: 82px; }
 .currency-sfx { position: absolute; right: 12px; color: var(--muted); font-size: 12px; font-weight: 650; pointer-events: none; }
 .conversion-group { margin: 0 0 17px; }

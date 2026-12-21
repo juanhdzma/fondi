@@ -1,18 +1,20 @@
+import logging
+import math
 import os
 from dataclasses import dataclass
 
 DEFAULT_ADMIN_PASSWORD = "admin"
 MAX_IMPORT_BYTES = 5 * 1024 * 1024
 REQUEST_BODY_MARGIN_BYTES = 64 * 1024
+JSON_BODY_MAX_BYTES = 64 * 1024
+MIN_PASSWORD_LENGTH = 12
+TRM_MAX_RESPONSE_BYTES = 64 * 1024
 MAX_XLSX_UNCOMPRESSED_BYTES = 20 * 1024 * 1024
 MAX_XLSX_ROWS = 60_000
 MAX_XLSX_COLUMNS = 30
 BACKUP_STARTUP_GRACE_S = 60
 AUTH_MAX_FAILS = 10
 AUTH_WINDOW_S = 300
-STALE_AFTER_DAYS = 7
-TRM_DESVIACION_AVISO = 0.15
-SPARKLINE_MAX_POINTS = 80
 TRM_URL = "https://www.datos.gov.co/resource/32sa-8pi3.json?$limit=1&$order=vigenciadesde+DESC"
 TRM_TIMEOUT_S = 4
 TRM_TTL_S = 3600
@@ -44,6 +46,23 @@ class Settings:
     enable_docs: bool
 
 
+def _backup_interval(raw: str) -> float:
+    try:
+        value = float(raw)
+    except ValueError:
+        value = float("nan")
+    if not math.isfinite(value) or value < 0:
+        raise ValueError(f"BACKUP_INTERVAL_H debe ser un número finito >= 0 (0 desactiva los backups); recibí {raw!r}")
+    return value
+
+
+def _log_level(raw: str) -> str:
+    level = raw.strip().upper()
+    if level not in logging.getLevelNamesMapping():
+        raise ValueError(f"LOG_LEVEL debe ser uno de {', '.join(logging.getLevelNamesMapping())}; recibí {raw!r}")
+    return level
+
+
 def load_settings() -> Settings:
     env = os.environ.get
     return Settings(
@@ -53,9 +72,9 @@ def load_settings() -> Settings:
         serve_static=env("SERVE_STATIC", "1").strip().lower() not in ("0", "false", "no"),
         # Empty means no cross-origin; without the filter "" produced [""] by accident.
         allowed_origins=[o.strip() for o in env("ALLOWED_ORIGINS", "").split(",") if o.strip()],
-        backup_interval_h=float(env("BACKUP_INTERVAL_H", "24")),
+        backup_interval_h=_backup_interval(env("BACKUP_INTERVAL_H", "24")),
         trust_proxy=env("TRUST_PROXY", "").strip().lower() in ("1", "true", "yes"),
-        log_level=env("LOG_LEVEL", "INFO").upper(),
+        log_level=_log_level(env("LOG_LEVEL", "INFO")),
         app_version=env("APP_VERSION", "dev"),
         enable_docs=env("ENABLE_DOCS", "").strip().lower() in ("1", "true", "yes"),
     )

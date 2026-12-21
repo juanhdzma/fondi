@@ -29,9 +29,9 @@ export function App() {
   const theme = useTheme();
 
   const refresh = useCallback(async (options?: { trm?: boolean }) => {
-    const result = await fetchAll(options);
+    const result = await fetchAll({ ...options, onTrm: () => setRevision(value => value + 1) });
     setError(result.error || '');
-    if (result.trm) setTrmCached(result.trm.cached);
+    void result.trm.then(info => info && setTrmCached(info.cached));
     setRevision(value => value + 1);
     setLoading(false);
     return result.error || '';

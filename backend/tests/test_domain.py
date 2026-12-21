@@ -68,25 +68,19 @@ def test_validate_saldo_tolerates_residue_and_ignores_aportes():
         validate_saldo("Ana", 10, -(10 + 1e-5))
 
 
-def test_first_valuation_is_one_dollar_per_share():
-    v = calcular_valuacion(400, 0, tiene_historial=False)
-
-    assert (v.precio_cuota, v.cuotas_circ) == (1, 400)
-
-
-def test_first_valuation_of_zero_does_not_divide_by_zero():
-    v = calcular_valuacion(0, 0, tiene_historial=False)
-
-    assert (v.precio_cuota, v.cuotas_circ) == (1, 0)
-
-
-def test_valuation_without_shares_but_with_history_is_an_error():
+@pytest.mark.parametrize("valor", [400, 0])
+def test_valuation_without_shares_is_an_error_whatever_the_value(valor):
     with pytest.raises(DomainError, match="No hay cuotas en circulación"):
-        calcular_valuacion(400, 1e-9, tiene_historial=True)
+        calcular_valuacion(valor, 0)
+
+
+def test_valuation_with_residue_shares_is_an_error():
+    with pytest.raises(DomainError, match="No hay cuotas en circulación"):
+        calcular_valuacion(400, 1e-9)
 
 
 def test_valuation_uses_the_outstanding_shares():
-    v = calcular_valuacion(1200, 1000, tiene_historial=True)
+    v = calcular_valuacion(1200, 1000)
 
     assert (v.precio_cuota, v.cuotas_circ) == (1.2, 1000)
 
@@ -95,9 +89,9 @@ def test_valuation_uses_the_outstanding_shares():
 def test_valuation_tolerance_boundary(cuotas_circ, rejected):
     if rejected:
         with pytest.raises(DomainError, match="No hay cuotas en circulación"):
-            calcular_valuacion(50, cuotas_circ, tiene_historial=True)
+            calcular_valuacion(50, cuotas_circ)
     else:
-        assert calcular_valuacion(50, cuotas_circ, tiene_historial=True).precio_cuota == pytest.approx(50 / cuotas_circ)
+        assert calcular_valuacion(50, cuotas_circ).precio_cuota == pytest.approx(50 / cuotas_circ)
 
 
 def test_clean_name_trims_and_validates():
@@ -226,5 +220,5 @@ class TestExactToleranceBoundary:
 
     def test_valuation_with_exactly_the_tolerance_in_shares_is_rejected(self):
         with pytest.raises(DomainError):
-            calcular_valuacion(50, 1, tiene_historial=True)
-        assert calcular_valuacion(50, 2, tiene_historial=True).precio_cuota == 25
+            calcular_valuacion(50, 1)
+        assert calcular_valuacion(50, 2).precio_cuota == 25

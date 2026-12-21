@@ -33,6 +33,7 @@ def test_the_rate_cap_is_exact(client, field):
 
 
 def test_the_valuation_rate_cap_is_exact(client):
+    client.post("/api/movimiento", json=aporte(fecha="2026-01-09T00:00"), headers=ADMIN)
     body = {"fecha": "2026-01-10T00:00", "valor_total": 100}
     assert client.post("/api/fondo", json={**body, "trm": 1_000_000_000}, headers=ADMIN).status_code == 201
     assert client.post("/api/fondo", json={**body, "trm": 1_000_000_001}, headers=ADMIN).status_code == 422
@@ -59,7 +60,7 @@ def test_domain_rejects_shares_beyond_the_cap():
     with pytest.raises(DomainError, match="fuera del rango"):
         calcular_movimiento("aporte", 1, 1.000000000000001, 100)
     with pytest.raises(DomainError, match="fuera del rango"):
-        calcular_valuacion(MAX_CUOTAS * 10, 0, False)
+        calcular_valuacion(1, MAX_CUOTAS * 10)
 
 
 @pytest.mark.parametrize("sheet,row,column", [
@@ -78,3 +79,23 @@ def test_the_import_applies_the_same_caps(client, sheet, row, column):
 def test_the_import_accepts_negative_shares_within_the_cap(client):
     row = ["2026-01-01", "Ana", "retiro", 1, 1, -1, 0, 0]
     assert import_sheets(client, {"movimientos": [MOV_HEADER, row]}).status_code == 200
+
+
+@pytest.mark.parametrize("literal", ["Infinity", "-Infinity", "NaN"])
+@pytest.mark.parametrize("path,field", [
+    ("/api/fondo", "valor_total"), ("/api/movimiento/preview", "monto"), ("/api/movimiento", "monto"),
+])
+def test_a_non_finite_number_in_the_body_is_rejected_and_stores_nothing(client, path, field, literal):
+    body = '{"persona": "Ana", "tipo": "aporte", "valor_total": 100, "monto": 1, "trm_dia": 4000, "fondo": {"valor_total": 100}}'
+    body = body.replace(f'"{field}": 1' if field == "monto" else '"valor_total": 100', f'"{field}": {literal}', 1)
+
+    r = client.post(path, content=body, headers={**ADMIN, "Content-Type": "application/json"})
+
+    assert r.status_code == 422
+    assert db_rows("movimientos") == [] and db_rows("historial_fondo") == []
+
+
+@pytest.mark.parametrize("path", ["/api/resumen", "/api/grafica/hero", "/api/participantes/Ana"])
+@pytest.mark.parametrize("literal", ["inf", "nan", "0", "-5"])
+def test_a_non_finite_or_non_positive_rate_in_a_read_is_a_422(client, path, literal):
+    assert client.get(f"{path}?trm={literal}").status_code == 422

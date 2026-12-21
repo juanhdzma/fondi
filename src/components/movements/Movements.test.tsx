@@ -11,7 +11,7 @@ const VIEW: MovementsView = {
   participantes: [{ nombre: 'Ana', activo: true }],
   grupos: [{
     mes: '2026-04', titulo: 'Abr', anio: '2026', conteo: '1 mov.',
-    items: [{ id: 1, fecha: '2026-04-02', persona: 'Ana', tipo: 'aporte', monto: 100, monto_firmado: 100, etiqueta_tipo: 'Aporte', cuando: '2 abr', detalle: 'detalle' }],
+    items: [{ id: 1, fecha: '2026-04-02', persona: 'Ana', tipo: 'aporte', monto_firmado: 100, etiqueta_tipo: 'Aporte', cuando: '2 abr', detalle: 'detalle' }],
   }],
   vacio: null,
 };
@@ -21,6 +21,8 @@ beforeEach(() => {
     ...EMPTY_META,
     tipos: [{ valor: 'aporte', etiqueta: 'Aporte', etiqueta_filtro: 'Aportes', requiere_conversion: true, permite_retiro_total: false, tono: 'pos' as const }],
     filtro_tipos_todos: { valor: 'all', etiqueta: 'Todos' },
+    filtro_personas_todos: { valor: '', etiqueta: 'Todas las personas' },
+    etiquetas_participante: { inactivo: 'inactivo', oculto: 'Oculto', activo: 'Activo' },
     periodos_movimientos: [{ valor: 'todo', etiqueta: 'Todo el historial' }, { valor: '30d', etiqueta: 'Últimos 30 días' }],
     periodo_movimientos_defecto: 'todo',
     busqueda_max: 80,
@@ -87,7 +89,7 @@ describe('Movements', () => {
     api.fetchMovementsView.mockResolvedValueOnce(VIEW).mockReturnValueOnce(new Promise<MovementsView>(resolve => { finish = resolve; }));
     render(<Movements loading={false} revision={0} active />);
     await screen.findByText('Abr');
-    expect(document.querySelector('.person-chip')?.textContent).toBe('Todos');
+    expect(document.querySelector('.person-chip')?.textContent).toBe('Todas las personas');
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'ana' } });
     await waitFor(() => expect(document.querySelector('.mov-timeline')?.getAttribute('aria-busy')).toBe('true'));
     finish(VIEW);

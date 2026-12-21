@@ -1,6 +1,6 @@
 import pytest
 
-import app.routes as routes
+import app.writes as writes
 from app.db import fetch_all
 
 from .helpers import ADMIN, aporte, db_all, db_rows, insert_raw_movement, retiro
@@ -20,7 +20,7 @@ def test_movimiento_saves_both_rows(client):
 
 
 def test_movimiento_is_atomic_when_the_valuation_insert_fails(client, monkeypatch):
-    real_insert = routes.insert_row
+    real_insert = writes.insert_row
     attempts = []
 
     def failing_insert(conn, table, row):
@@ -29,9 +29,10 @@ def test_movimiento_is_atomic_when_the_valuation_insert_fails(client, monkeypatc
             raise RuntimeError("disk full")
         real_insert(conn, table, row)
 
-    monkeypatch.setattr(routes, "insert_row", failing_insert)
-    with pytest.raises(RuntimeError):
-        client.post("/api/movimiento", json=aporte(), headers=ADMIN)
+    monkeypatch.setattr(writes, "insert_row", failing_insert)
+    failed = client.post("/api/movimiento", json=aporte(), headers=ADMIN)
+
+    assert failed.status_code == 500
 
     assert attempts == ["historial_fondo"]
     assert fetch_all()["movimientos"] == []

@@ -21,3 +21,11 @@ export function parseMoneyValue(value: string) {
   const raw = value.replace(/\./g, '').replace(',', '.');
   return parseFloat(raw) || 0;
 }
+
+const ENGLISH_DECIMAL = /^\s*(\d{1,3}(,\d{3})+|\d+)\.\d{1,2}\s*$/;
+
+// "1234.56" or "1,234.56" (pasted from a spreadsheet or another tool) would otherwise read as 123.456:
+// a dot followed by one or two digits is a decimal, while a Spanish thousand separator is followed by three.
+export function pastedAsLocalDecimal(text: string) {
+  return ENGLISH_DECIMAL.test(text) ? text.trim().replace(/,/g, '').replace('.', ',') : null;
+}

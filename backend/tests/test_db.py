@@ -1,11 +1,12 @@
 import sqlite3
+from contextlib import contextmanager
 
 import pytest
 
 from app import db as db_module
 from app.db import get_conn, insert_row, last_trm, replace_all
 
-from .helpers import ADMIN
+from .helpers import ADMIN, HIST_HEADER, MOV_HEADER, PART_HEADER, db_all, import_sheets
 
 
 def history_row(fecha, trm):
@@ -149,7 +150,6 @@ def test_init_db_fails_when_the_write_probe_cannot_write(db, monkeypatch):
         def executescript(self, sql):
             return self.conn.executescript(sql)
 
-    from contextlib import contextmanager
 
     @contextmanager
     def failing_probe():
@@ -159,3 +159,46 @@ def test_init_db_fails_when_the_write_probe_cannot_write(db, monkeypatch):
     monkeypatch.setattr(db_module, "get_conn", failing_probe)
     with pytest.raises(sqlite3.OperationalError):
         db_module.init_db()
+
+
+def test_get_all_orders_each_table_by_date_then_insertion_id_and_keeps_one_valuation_per_day(client):
+    r = import_sheets(client, {
+        "historial_fondo": [
+            HIST_HEADER,
+            ["2026-03-01", 300, 1, 300, 4000],
+            ["2026-02-01", 200, 1, 200, 4000],
+            ["2026-01-01", 100, 1, 100, 4000],
+            ["2026-02-01", 210, 1, 210, 4000],
+        ],
+        "movimientos": [
+            MOV_HEADER,
+            ["2026-03-01", "Cata", "aporte", 1, 1, 1, 4000, 4000],
+            ["2026-01-05", "Beto", "aporte", 1, 1, 1, 4000, 4000],
+            ["2026-01-05", "Ana", "aporte", 1, 1, 1, 4000, 4000],
+            ["2026-01-01", "Dani", "aporte", 1, 1, 1, 4000, 4000],
+        ],
+        "participantes_config": [
+            PART_HEADER,
+            ["2026-06-01", "Ana", "agregar"],
+            ["2026-03-01", "Ana", "quitar"],
+            ["2026-03-01", "Ana", "ocultar"],
+            ["2026-01-01", "Ana", "agregar"],
+        ],
+    })
+    assert r.status_code == 200
+
+    data = db_all()
+    assert [h["valor_total"] for h in data["historial"]] == [100, 210, 300]
+    assert [m["persona"] for m in data["movimientos"]] == ["Dani", "Beto", "Ana", "Cata"]
+    assert [(p["fecha"], p["accion"]) for p in data["participantes_config"]] == [
+        ("2026-01-01", "agregar"), ("2026-03-01", "quitar"), ("2026-03-01", "ocultar"), ("2026-06-01", "agregar"),
+    ]
+
+
+def test_the_person_index_serves_the_balance_lookup(db):
+    with get_conn() as conn:
+        plan = " ".join(row[3] for row in conn.execute(
+            "EXPLAIN QUERY PLAN SELECT COALESCE(SUM(cuotas), 0) FROM movimientos WHERE persona = ?", ("Ana",),
+        ))
+
+    assert "idx_movimientos_persona" in plan

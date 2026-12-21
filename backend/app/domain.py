@@ -75,6 +75,14 @@ HERO_RANGES = (
 
 NAME_MAX_LENGTH = 80
 AVISO_CUOTAS_DIFERENCIA = 0.01
+STALE_AFTER_DAYS = 7
+TRM_DESVIACION_AVISO = 0.15
+SPARKLINE_MAX_POINTS = 80
+HERO_MAX_LINE_POINTS = 150
+FUND_CHANGE_NOTICE_PCT = 50.0
+HIDDEN_SHARE_MIN_PCT = 0.5
+RECENT_PERIODS = 12
+PERIOD_LIMIT = {value: (RECENT_PERIODS if value != "year" else None) for value, _ in CHART_PERIODS}
 
 
 class DomainError(ValueError):
@@ -103,6 +111,16 @@ def check_enum(value: str, column: str, label: str | None = None) -> str:
     if value not in ENUM_COLUMNS[column]:
         text = messages.must_be_one_of(ENUM_COLUMNS[column])
         raise DomainError(f"{label}: {text}" if label else text)
+    return value
+
+
+CHOICES = {"periodo": ("Período", MOVEMENT_PERIOD_CUTOFFS)}
+
+
+def check_choice(value: str, name: str) -> str:
+    label, options = CHOICES[name]
+    if value not in options:
+        raise DomainError(f"{label}: {messages.must_be_one_of(options)}")
     return value
 
 
@@ -173,14 +191,23 @@ class ValuacionCalculada:
     cuotas_circ: float
 
 
-# With no shares but existing history, "first record = $1/share" would invent unbacked shares.
-def calcular_valuacion(valor_total: float, cuotas_circ: float, tiene_historial: bool) -> ValuacionCalculada:
+# A valuation prices existing shares: with none, "value = shares" would invent unbacked ones. The first
+# contribution already records the first valuation.
+def calcular_valuacion(valor_total: float, cuotas_circ: float) -> ValuacionCalculada:
     if not has_shares(cuotas_circ):
-        if tiene_historial:
-            raise DomainError(messages.sin_cuotas_en_circulacion())
-        cuotas_circ = valor_total
+        raise DomainError(messages.sin_cuotas_en_circulacion())
     _validate_cuotas(cuotas_circ)
     return ValuacionCalculada(_precio(valor_total, cuotas_circ), cuotas_circ)
+
+
+# "Latest" is resolved by date: a write dated before the newest record would be counted by the shares
+# but ordered before later valuations, leaving the current state inconsistent. An import is exempt.
+def validate_not_before(fecha: str, latest: str | None, subject: str) -> None:
+    if latest is None:
+        return
+    older = fecha < latest[:10] if len(fecha) <= 10 else fecha[:16] < latest[:16]
+    if older:
+        raise DomainError(messages.fecha_anterior(subject, latest))
 
 
 def clean_name(value: str) -> str:
@@ -191,6 +218,8 @@ def clean_name(value: str) -> str:
         raise DomainError(messages.nombre_largo(NAME_MAX_LENGTH))
     if any(unicodedata.category(c) in ("Cc", "Cf") for c in name):
         raise DomainError(messages.nombre_con_control())
+    if not name.strip(". "):
+        raise DomainError(messages.nombre_solo_puntos())
     return unicodedata.normalize("NFC", name)
 
 

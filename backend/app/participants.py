@@ -3,7 +3,7 @@ from datetime import date
 from . import messages
 from .dates import short_date, short_date_year
 from .domain import current_price, has_shares, share_pct
-from .figures import by_fecha, cop_resolver, cumulative, daily_snapshots, net, person_totals, resolve_trm, returns, shares_by_person
+from .figures import by_fecha, cop_resolver, cumulative, daily_snapshots, net, person_figures, resolve_trm, shares_by_person
 from .people import active_names, hidden_names, known_names, visible_names
 from .periods import GRAINS, PUBLIC_POINT_FIELDS, period_summary
 
@@ -83,10 +83,8 @@ def build_panel(name, historial, movimientos, log, trm_sent, today: date):
     movs = [m for m in movimientos if m["persona"] == name]
     total = sum(m["cuotas"] for m in movimientos)
 
-    cuotas = sum(m["cuotas"] for m in movs)
-    aportes, retiros = person_totals(movs)
-    value = cuotas * price
-    pct, cop_pct = returns(movs, price, trm)
+    f = person_figures(movs, price, trm)
+    cuotas, aportes, retiros, value, pct, cop_pct = f["cuotas"], f["aportado"], f["retirado"], f["valor"], f["pct"], f["cop_pct"]
     gain_cop = value * trm - net(movs, cop_of)
     cop_invertido = sum(m["monto_cop"] for m in movs if m["tipo"] == "aporte")
     estado = participant_state(movs)
@@ -106,8 +104,8 @@ def build_panel(name, historial, movimientos, log, trm_sent, today: date):
         "aviso": messages.panel_aviso(estado["estado"], short_date(estado["ultimo_retiro"]) if estado["ultimo_retiro"] else ""),
         "participacion_pct": share,
         "lados": _sides(
-            estado["estado"] == "cerrado", value, value * trm, aportes, retiros, cop_invertido,
-            value + retiros - aportes, gain_cop, pct, cop_pct,
+            estado["estado"] == "cerrado", value, f["valor_cop"], aportes, retiros, cop_invertido,
+            f["ganancia"], gain_cop, pct, cop_pct,
         ),
         "periodos": {
             grain: [{k: point[k] for k in PUBLIC_POINT_FIELDS} for point in period_summary(rows, grain, trm, today)]

@@ -144,3 +144,38 @@ def test_a_sheet_that_declares_xml_entities_is_rejected(client):
 
     assert r.status_code == 400
     assert db_rows("movimientos") == []
+
+
+@pytest.mark.parametrize("limit,rows,fits", [(3, 3, True), (3, 4, False)])
+def test_the_row_limit_is_exact(monkeypatch, limit, rows, fits):
+    monkeypatch.setattr(xlsx, "MAX_XLSX_ROWS", limit)
+    sheet = [HEADER, *[["2026-01-01", "Ana", "retiro", 1, 1]] * (rows - 1)]
+    if fits:
+        assert len(parse_workbook(xlsx_bytes({"movimientos": sheet}))["movimientos"]) == rows - 1
+    else:
+        with pytest.raises(InvalidWorkbook, match=f"{limit} filas"):
+            parse_workbook(xlsx_bytes({"movimientos": sheet}))
+
+
+@pytest.mark.parametrize("extra,fits", [(0, True), (1, False)])
+def test_the_column_limit_is_exact(monkeypatch, extra, fits):
+    monkeypatch.setattr(xlsx, "MAX_XLSX_COLUMNS", len(HEADER))
+    header = [*HEADER, *["extra"] * extra]
+    sheet = [header, ["2026-01-01", "Ana", "retiro", 1, 1, *[1] * extra]]
+    if fits:
+        parse_workbook(xlsx_bytes({"movimientos": sheet}))
+    else:
+        with pytest.raises(InvalidWorkbook, match=f"{len(HEADER)} columnas"):
+            parse_workbook(xlsx_bytes({"movimientos": sheet}))
+
+
+def test_the_uncompressed_limit_is_exact(monkeypatch):
+    content = xlsx_bytes({"movimientos": [HEADER, ["2026-01-01", "Ana", "retiro", 1, 1]]})
+    with zipfile.ZipFile(io.BytesIO(content)) as z:
+        size = sum(info.file_size for info in z.infolist())
+
+    monkeypatch.setattr(xlsx, "MAX_XLSX_UNCOMPRESSED_BYTES", size)
+    parse_workbook(content)
+    monkeypatch.setattr(xlsx, "MAX_XLSX_UNCOMPRESSED_BYTES", size - 1)
+    with pytest.raises(InvalidWorkbook):
+        parse_workbook(content)

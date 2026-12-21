@@ -12,8 +12,8 @@ from starlette.exceptions import HTTPException
 from .auth import AdminGuard
 from .backups import AUTO, backup_db, seconds_until_next_auto_backup
 from .config import (
-    BACKUP_STARTUP_GRACE_S, CSP, DEFAULT_ADMIN_PASSWORD, MAX_IMPORT_BYTES, PERMISSIONS_POLICY, REQUEST_BODY_MARGIN_BYTES,
-    Settings, load_settings,
+    BACKUP_STARTUP_GRACE_S, CSP, DEFAULT_ADMIN_PASSWORD, JSON_BODY_MAX_BYTES, MAX_IMPORT_BYTES, MIN_PASSWORD_LENGTH,
+    PERMISSIONS_POLICY, REQUEST_BODY_MARGIN_BYTES, Settings, load_settings,
 )
 from .db import db_path, init_db
 from .domain import DomainError
@@ -35,7 +35,7 @@ async def _periodic_backup(interval_h: float, grace_s: float = BACKUP_STARTUP_GR
             path = await asyncio.to_thread(backup_db, db_path(), AUTO)
             log.info("backup automatico path=%s", path)
         except Exception:
-            log.exception("backup automático falló")
+            log.exception("backup automatico fallo path=%s", db_path())
         delay = interval_s
 
 
@@ -45,6 +45,8 @@ WEAK_PASSWORDS = {DEFAULT_ADMIN_PASSWORD, "change-me"}
 def _warn_default_password(settings: Settings):
     if settings.admin_password in WEAK_PASSWORDS:
         log.warning("ADMIN_PASSWORD usa un valor por defecto; define una clave propia antes de exponer la app")
+    elif len(settings.admin_password) < MIN_PASSWORD_LENGTH:
+        log.warning("ADMIN_PASSWORD tiene menos de %d caracteres; usa una clave más larga", MIN_PASSWORD_LENGTH)
 
 
 def _make_lifespan(settings: Settings):
@@ -68,7 +70,11 @@ def _make_lifespan(settings: Settings):
 
 # The CSP is a header, not a <meta>: the same HTML is served by Vite in dev against another port.
 async def security_headers(request: Request, call_next):
-    response = await call_next(request)
+    try:
+        response = await call_next(request)
+    except Exception as exc:
+        # ServerErrorMiddleware sits outside every middleware: without this the 500 and 503 skip the headers.
+        response = await unexpected_error_handler(request, exc)
     response.headers["Content-Security-Policy"] = CSP
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "no-referrer"
@@ -86,12 +92,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     docs = {} if settings.enable_docs else {"docs_url": None, "redoc_url": None, "openapi_url": None}
     app = FastAPI(title="fondi-backend", lifespan=_make_lifespan(settings), **docs)
-    app.add_middleware(BodySizeLimit, max_bytes=MAX_IMPORT_BYTES + REQUEST_BODY_MARGIN_BYTES)
+    app.add_middleware(
+        BodySizeLimit, max_bytes=JSON_BODY_MAX_BYTES, per_path={"/api/import": MAX_IMPORT_BYTES + REQUEST_BODY_MARGIN_BYTES},
+    )
+    app.middleware("http")(security_headers)
     # Only used in dev (frontend on :8080, backend on :8000); X-Admin-Key forces a preflight on every POST.
+    # Outside security_headers so the 4xx/5xx it builds also carry the CORS headers.
     app.add_middleware(
         CORSMiddleware, allow_origins=settings.allowed_origins, allow_methods=["*"], allow_headers=["*"],
     )
-    app.middleware("http")(security_headers)
     app.add_exception_handler(RequestValidationError, validation_error_handler)
     app.add_exception_handler(DomainError, domain_error_handler)
     app.add_exception_handler(HTTPException, http_error_handler)

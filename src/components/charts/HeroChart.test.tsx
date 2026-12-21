@@ -59,17 +59,17 @@ describe('HeroChart', () => {
   ])('the keys %j land on point %i', (keys, expected) => {
     const { onHover, area } = show();
     for (const key of keys) fireEvent.keyDown(area, { key });
-    expect(onHover).toHaveBeenLastCalledWith(points[expected]);
+    expect(onHover).toHaveBeenLastCalledWith(points[expected], true);
   });
 
   it('Escape and leaving the group clear the selection', () => {
     const { onHover, area } = show();
     fireEvent.keyDown(area, { key: 'End' });
     fireEvent.keyDown(area, { key: 'Escape' });
-    expect(onHover).toHaveBeenLastCalledWith(null);
+    expect(onHover).toHaveBeenLastCalledWith(null, true);
     fireEvent.keyDown(area, { key: 'Home' });
     fireEvent.blur(area);
-    expect(onHover).toHaveBeenLastCalledWith(null);
+    expect(onHover).toHaveBeenLastCalledWith(null, true);
   });
 
   it('other keys do nothing', () => {

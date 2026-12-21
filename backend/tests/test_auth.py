@@ -10,7 +10,7 @@ from app.auth import UNKNOWN_CLIENT, AdminGuard, rate_limit_key
 from app.config import load_settings
 from app.main import create_app
 
-from .helpers import assert_db_empty
+from .helpers import assert_db_empty, verify
 
 
 def test_auth_verify(client):
@@ -114,19 +114,6 @@ def test_rate_limit_key_groups_ipv6_by_64_and_leaves_ipv4():
     assert rate_limit_key("::ffff:10.0.0.5") == "10.0.0.5"
     assert rate_limit_key("::ffff:10.0.0.5") != rate_limit_key("::ffff:10.0.0.6")
     assert rate_limit_key("desconocida") == "desconocida"
-
-
-@pytest.fixture
-def proxied(tmp_path, monkeypatch):
-    monkeypatch.setenv("DB_PATH", str(tmp_path / "p.db"))
-    monkeypatch.setenv("ADMIN_PASSWORD", "s3cret")
-    monkeypatch.setenv("TRUST_PROXY", "1")
-    with TestClient(create_app()) as c:
-        yield c
-
-
-def verify(c, ip, key="no"):
-    return c.post("/api/auth/verify", headers={"X-Admin-Key": key, "X-Forwarded-For": ip}).status_code
 
 
 def test_two_ipv6_from_the_same_64_share_a_counter(proxied):
@@ -254,7 +241,8 @@ def test_default_password_warning_without_printing_it(tmp_path, monkeypatch, cap
     assert len(warnings) == 1 and password not in warnings[0]
 
 
-def test_no_warning_with_a_custom_password(client, caplog):
+def test_no_warning_with_a_custom_password(client, caplog, monkeypatch):
+    monkeypatch.setenv("ADMIN_PASSWORD", "a-long-custom-password")
     with caplog.at_level(logging.WARNING, logger="fondi"), TestClient(create_app()):
         pass
     assert not [r for r in caplog.records if "ADMIN_PASSWORD" in r.getMessage()]
@@ -274,3 +262,12 @@ def test_the_lockout_is_logged_once_and_a_forged_address_stays_on_one_line(proxi
     messages = [r.getMessage() for r in caplog.records if "auth" in r.getMessage()]
     assert sum("auth bloqueada" in m for m in messages) == 1
     assert all("\n" not in m for m in messages)
+
+
+def test_a_short_custom_password_warns_about_its_length(tmp_path, monkeypatch, caplog):
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "w.db"))
+    monkeypatch.setenv("ADMIN_PASSWORD", "1234")
+    with caplog.at_level(logging.WARNING, logger="fondi"), TestClient(create_app()):
+        pass
+    warnings = [r.getMessage() for r in caplog.records if "ADMIN_PASSWORD" in r.getMessage()]
+    assert len(warnings) == 1 and "1234" not in warnings[0] and "12" in warnings[0]

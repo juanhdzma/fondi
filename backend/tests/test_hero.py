@@ -5,8 +5,9 @@ from pathlib import Path
 import pytest
 
 from app.db import get_conn, insert_row
-from app.dates import add_months
-from app.hero import build_hero, downsample, period_gain_pct, range_spot
+from app.hero import build_hero, downsample, range_spot
+
+from .helpers import ADMIN, aporte, retiro
 
 CASES = json.loads((Path(__file__).parent / "fixtures" / "hero-cases.json").read_text())
 FIELDS = ("fecha", "eje", "ganancia_periodo", "cambio_pct")
@@ -53,20 +54,6 @@ def test_downsampled_series_keeps_the_endpoints_and_the_budget():
 def test_downsample_leaves_short_series_alone():
     points = [{"eje": "2026-01-01", "recortado": False, "ganancia": 1.0}] * 5
     assert downsample(points) is points
-
-
-@pytest.mark.parametrize("today,months,expected", [
-    (date(2026, 3, 31), 1, date(2026, 2, 28)),
-    (date(2028, 2, 29), 12, date(2027, 2, 28)),
-    (date(2026, 1, 15), 3, date(2025, 10, 15)),
-])
-def test_months_back_clamps_the_day_to_the_target_month(today, months, expected):
-    assert add_months(today, -months) == expected
-
-
-def test_period_gain_pct_is_gain_over_the_capital_at_stake():
-    assert period_gain_pct(100, 150, 1650) == pytest.approx(50 / 1600 * 100)
-    assert period_gain_pct(0, 100, 100) is None
 
 
 def test_range_spot_places_today_between_min_and_max():
@@ -131,3 +118,37 @@ def test_points_only_carry_what_the_chart_reads(client, today):
     _seed_three_valuations()
     point = client.get("/api/grafica/hero").json()["rangos"]["todo"]["puntos"][0]
     assert set(point) == {"fecha", "eje", "ganancia_periodo", "cambio_pct"}
+
+
+@pytest.mark.team
+def test_the_hero_ends_on_the_same_gain_as_the_summary_when_the_last_valuation_is_a_withdrawal(client, today):
+    today("2026-05-10")
+    client.post("/api/movimiento", headers=ADMIN, json=aporte(fecha="2026-05-01T10:00", monto=100, fondo={"valor_total": 100, "trm": 4000}))
+    client.post("/api/fondo", headers=ADMIN, json={"fecha": "2026-05-02T10:00", "valor_total": 150, "trm": 4000})
+    withdrawal = client.post("/api/movimiento", headers=ADMIN, json=retiro(
+        fecha="2026-05-03T10:00", monto=60, fondo={"valor_total": 90, "trm": 4000},
+    ))
+    assert withdrawal.status_code == 201, withdrawal.text
+
+    hero = client.get("/api/grafica/hero?trm=4000").json()["rangos"]["todo"]["puntos"]
+    summary = client.get("/api/resumen?trm=4000").json()
+
+    assert hero[-1]["ganancia_periodo"] == pytest.approx(summary["ganancia"]) == pytest.approx(50)
+    assert "2026-05-03T10:00" in [p["fecha"] for p in hero]
+
+
+def test_the_peso_change_discounts_what_was_contributed_inside_the_range():
+    historial = [
+        {"fecha": "2026-05-01", "valor_total": 100, "precio_cuota": 1, "cuotas_circ": 100, "trm": 4000},
+        {"fecha": "2026-05-05", "valor_total": 200, "precio_cuota": 1, "cuotas_circ": 200, "trm": 5000},
+    ]
+    movimientos = [
+        {"fecha": "2026-05-01", "persona": "Ana", "tipo": "aporte", "monto": 100, "precio_cuota_dia": 1, "cuotas": 100, "monto_cop": 400000, "trm_dia": 4000},
+        {"fecha": "2026-05-05", "persona": "Ana", "tipo": "aporte", "monto": 100, "precio_cuota_dia": 1, "cuotas": 100, "monto_cop": 500000, "trm_dia": 5000},
+    ]
+
+    todo = build_hero(historial, movimientos, date(2026, 5, 5), 5000)["rangos"]["todo"]
+
+    assert todo["cambio_cop_pct"] == pytest.approx(100000 / 900000 * 100)
+    assert todo["cambio_pct"] == pytest.approx(0)
+    assert todo["spots"]["cop"]["max"] == 200 * 5000

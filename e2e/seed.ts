@@ -2,6 +2,14 @@ import type { Page } from '@playwright/test';
 
 export const ADMIN_KEY = 'e2e';
 
+export async function openAdmin(page: Page, key = ADMIN_KEY) {
+  await page.route('**/api/trm', route => route.fulfill({ json: { trm: 4000, fresca: true } }));
+  await page.goto('/');
+  await page.locator('#nav-admin').click();
+  await page.getByLabel('Clave de acceso').fill(key);
+  await page.getByRole('button', { name: 'Entrar' }).click();
+}
+
 export async function ensureFund(page: Page): Promise<number> {
   const all = await (await page.request.get('/api/all')).json();
   if (all.fondo.ultima) return all.fondo.ultima.valor_total;

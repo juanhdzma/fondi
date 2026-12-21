@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { motion } from 'motion/react';
 import { S, type ConversionPreview } from '../../../state/state';
-import { typeFormOptions } from '../../../utils/movement-types';
+import { movementTypeInfo, typeFormOptions } from '../../../utils/movement-types';
 import { COP, fmt, fmtN, fmtPct, fmtQuota, fmtSigned } from '../../../utils/format';
 import { staggered, reveal } from '../../../theme/motion';
 import { Icon } from '../../common/Icon';
@@ -19,7 +19,7 @@ const CONVERSION_OPTIONS = [{ value: 'cop', label: 'Monto COP' }, { value: 'trm'
 const STEPS = ['Quién', 'Montos', 'Confirmar'];
 
 const amountLabel = (totalWithdrawal: boolean) => (totalWithdrawal ? S.meta.retiro_total.monto : S.meta.etiqueta_monto);
-const typeLabel = (type: string) => S.meta.tipos.find(info => info.valor === type)?.etiqueta ?? type;
+const typeLabel = (type: string) => movementTypeInfo(type)?.etiqueta ?? type;
 
 function contributionRateHint({ conversionMode, amountUsd, conversion, conversionError, todayTrm }: {
   conversionMode: ConversionMode;
@@ -90,7 +90,7 @@ function AmountsStep({ form }: { form: MovementFormState }) {
       )}
       <div className="form-group">
         <label className="form-label" htmlFor="f-monto">{amountLabel(totalWithdrawal)} (USD)</label>
-        <MoneyInput id="f-monto" value={usd} onChange={setUsd} />
+        <MoneyInput id="f-monto" value={usd} onChange={setUsd} prefix="US$" />
         {totalWithdrawal && sharePreview?.nota && <div className="form-hint">{sharePreview.nota}</div>}
       </div>
       {needsConversion && (
@@ -107,12 +107,12 @@ function AmountsStep({ form }: { form: MovementFormState }) {
                 : <MoneyInput id="f-trm" value={exchangeRate} onChange={setExchangeRate} suffix="COP/USD" placeholder="4.000,00" />}
             </div>
           </div>
-          <div className={`form-hint${conversion?.aviso ? ' notice' : ''}`} role="status" aria-live="polite">{trmHint}</div>
+          <div className={`form-hint${conversion?.aviso ? ' notice' : ''}`} role="status">{trmHint}</div>
         </div>
       )}
       <div className="form-group">
         <label className="form-label" htmlFor="f-valor-mov">Valor del fondo después (USD) <span className="required">*</span></label>
-        <MoneyInput id="f-valor-mov" value={fundAfter} onChange={setFundAfter} />
+        <MoneyInput id="f-valor-mov" value={fundAfter} onChange={setFundAfter} prefix="US$" />
         <div className="form-hint">{hint || (lastValue !== undefined ? `Antes del movimiento: ${fmt(lastValue)}` : '')}</div>
       </div>
     </>
@@ -145,7 +145,7 @@ function ConfirmStep({ form }: { form: MovementFormState }) {
 }
 
 export function MovementForm({ form, status, busy }: { form: MovementFormState; status?: Status; busy: boolean }) {
-  const { step, selectedPerson, backToStep, goToStep, submit } = form;
+  const { step, selectedPerson, sharePreview, backToStep, goToStep, submit } = form;
   const stepArea = useRef<HTMLDivElement>(null);
   const first = useRef(true);
   useEffect(() => {
@@ -167,7 +167,7 @@ export function MovementForm({ form, status, busy }: { form: MovementFormState; 
           {step > 1 && <button className="btn btn-dim" type="button" onClick={() => backToStep(step - 1)}>Atrás</button>}
           {step < 3
             ? <button className="btn btn-green btn-block" type="button" disabled={!selectedPerson} onClick={() => void goToStep(step + 1)}>Continuar</button>
-            : <button className="btn btn-green btn-block" type="button" disabled={busy || !selectedPerson} onClick={() => void submit()}>{busy ? SAVING : 'Guardar movimiento'}</button>}
+            : <button className="btn btn-green btn-block" type="button" disabled={busy || !selectedPerson || !sharePreview} onClick={() => void submit()}>{busy ? SAVING : 'Guardar movimiento'}</button>}
         </div>
       </div>
     </motion.section>

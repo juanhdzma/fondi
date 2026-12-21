@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fundHint, movementHint } from './preview-hints';
 
-const fund = { precio_cuota: 1.1, cambio_pct: 10, primer_registro: false };
+const fund = { precio_cuota: 1.1, cambio_pct: 10, aviso: null };
 
 describe('fundHint', () => {
   it('stays empty until a value is typed', () => {
@@ -10,10 +10,6 @@ describe('fundHint', () => {
 
   it('shows the backend error when the preview is rejected', () => {
     expect(fundHint(100, null, 'No hay cuotas en circulación — registra primero un aporte')).toContain('No hay cuotas');
-  });
-
-  it('announces the first record at the backend price', () => {
-    expect(fundHint(500, { precio_cuota: 1, cambio_pct: 0, primer_registro: true }, '')).toMatch(/^Primer registro — cuota inicial = /);
   });
 
   it('shows the new share price and its change', () => {

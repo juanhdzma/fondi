@@ -8,9 +8,9 @@ beforeEach(() => { S.fondo = EMPTY_FUND; });
 
 describe('PageHeading', () => {
   it('shows the freshness sentence the backend wrote and marks it stale only when the backend says so', () => {
-    S.fondo = { ultima: { valor_total: 1 }, frescura: { texto: 'Actualizado hace 3 días · última valuación 2 mar', obsoleta: false } };
+    S.fondo = { ultima: { valor_total: 1 }, fecha_minima: null, frescura: { texto: 'Actualizado hace 3 días · última valuación 2 mar', obsoleta: false } };
     expect(renderToStaticMarkup(<PageHeading title="Resumen" />)).toContain('<div class="page-freshness">Actualizado hace 3 días · última valuación 2 mar</div>');
-    S.fondo = { ultima: S.fondo.ultima, frescura: { texto: 'Actualizado hace 9 días', obsoleta: true } };
+    S.fondo = { ultima: S.fondo.ultima, fecha_minima: null, frescura: { texto: 'Actualizado hace 9 días', obsoleta: true } };
     expect(renderToStaticMarkup(<PageHeading title="Resumen" />)).toContain('page-freshness stale');
   });
 

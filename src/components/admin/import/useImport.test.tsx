@@ -55,13 +55,27 @@ describe('useImport', () => {
     expect(result.current.actions.statuses.import).toEqual({ message: 'Archivo xlsx inválido', tone: 'err' });
   });
 
-  it('with no file it opens the picker instead of the confirmation', () => {
+  it('opens the picker instead of the confirmation, even when a file is already chosen', () => {
     const { result } = mount();
-    const click = vi.fn();
-    (result.current.state.inputRef as { current: unknown }).current = { click };
+    act(() => result.current.state.choose(xlsx()));
+    act(() => result.current.state.setConfirming(false));
+    const input = { click: vi.fn(), value: 'fondi.xlsx' };
+    (result.current.state.inputRef as { current: unknown }).current = input;
     act(() => result.current.state.request());
-    expect(click).toHaveBeenCalled();
+    expect(input.click).toHaveBeenCalled();
+    expect(input.value).toBe('');
     expect(result.current.state.confirming).toBe(false);
+  });
+
+  it('lets the person pick a different file after a failed import', async () => {
+    api.postImportXlsx.mockRejectedValueOnce(new Error('Archivo xlsx inválido'));
+    const { result } = mount();
+    act(() => result.current.state.choose(xlsx()));
+    await act(() => result.current.state.run());
+    const other = new File(['y'], 'otro.xlsx');
+    act(() => result.current.state.choose(other));
+    await act(() => result.current.state.run());
+    expect(api.postImportXlsx).toHaveBeenLastCalledWith(other, 'key');
   });
 
   it('never sends anything when run is called without a file', async () => {

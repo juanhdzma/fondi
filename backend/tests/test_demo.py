@@ -1,5 +1,8 @@
 from datetime import date
 
+import pytest
+
+from app import demo
 from app.demo import seed_demo, shifted_demo_data
 
 
@@ -22,3 +25,15 @@ def test_the_seeded_fund_serves_every_view(client, today):
     assert client.get("/api/grafica/hero").json()["rangos"]["todo"]["puntos"]
     assert client.get("/api/movimientos/vista").json()["grupos"]
     assert client.get("/api/all").json()["avisos"] == []
+
+
+def test_loading_the_demo_over_an_existing_fund_needs_force(db, monkeypatch, capsys):
+    seed_demo(date(2026, 10, 10))
+    monkeypatch.setattr("sys.argv", ["demo"])
+
+    with pytest.raises(SystemExit, match="--force"):
+        demo.main()
+
+    monkeypatch.setattr("sys.argv", ["demo", "--force"])
+    demo.main()
+    assert "Demo cargada" in capsys.readouterr().out

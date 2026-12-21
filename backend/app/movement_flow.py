@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from .db import last_trm, participant_log, sum_cuotas
+from .db import last_trm, participant_log, person_cuotas, total_cuotas
 from .domain import MovimientoCalculado, calcular_movimiento, resolve_write_trm, validate_saldo
 from .people import resolve_active
 
@@ -14,10 +14,14 @@ class PreparedMovement:
     calculated: MovimientoCalculado
 
 
+def write_trm(conn, sent_trm):
+    return resolve_write_trm(sent_trm, last_trm(conn))
+
+
 def prepare_movement(conn, persona, tipo, monto, valor_total, retiro_total, sent_trm) -> PreparedMovement:
     persona = resolve_active(persona, participant_log(conn))
-    trm = resolve_write_trm(sent_trm, last_trm(conn))
-    total_cuotas, persona_cuotas = sum_cuotas(conn, persona)
-    calculated = calcular_movimiento(tipo, monto, valor_total, total_cuotas, persona_cuotas if retiro_total else None)
-    validate_saldo(persona, persona_cuotas, calculated.cuotas)
-    return PreparedMovement(persona, trm, total_cuotas, persona_cuotas, calculated)
+    trm = write_trm(conn, sent_trm)
+    total, own = total_cuotas(conn), person_cuotas(conn, persona)
+    calculated = calcular_movimiento(tipo, monto, valor_total, total, own if retiro_total else None)
+    validate_saldo(persona, own, calculated.cuotas)
+    return PreparedMovement(persona, trm, total, own, calculated)

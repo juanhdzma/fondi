@@ -53,8 +53,9 @@ describe('fetchAll and the chart series', () => {
 
   it('sends the real rate and no client date', async () => {
     serve({ trm: trmBody(4100) });
-    await fetchAll();
-    expect(heroCall()).toMatch(/\/api\/grafica\/hero\?trm=4100$/);
+    const result = await fetchAll();
+    await result.trm;
+    await vi.waitFor(() => expect(calls.filter(url => url.includes('/api/grafica/hero')).at(-1)).toMatch(/\/api\/grafica\/hero\?trm=4100$/));
   });
 
   it('without a real rate sends nothing', async () => {
@@ -73,13 +74,16 @@ describe('fetchAll and the chart series', () => {
 describe('previews', () => {
   it('fetchMovementPreview POSTs the body as JSON without the admin key', async () => {
     stubNetwork(() => json({ cuotas: 5 }));
-    const signal = new AbortController().signal;
+    const controller = new AbortController();
+    const signal = controller.signal;
     expect(await fetchMovementPreview({ persona: 'Ana', monto: 5 }, signal)).toEqual({ cuotas: 5 });
     expect(calls[0]).toMatch(/\/api\/movimiento\/preview$/);
     expect(inits[0].method).toBe('POST');
     expect(JSON.parse(inits[0].body)).toEqual({ persona: 'Ana', monto: 5 });
     expect(inits[0].headers).not.toHaveProperty('X-Admin-Key');
-    expect(inits[0].signal).toBe(signal);
+    expect(inits[0].signal?.aborted).toBe(false);
+    controller.abort();
+    expect(inits[0].signal?.aborted).toBe(true);
   });
 
   it('the detail of a preview 400 arrives as the message', async () => {

@@ -25,6 +25,8 @@ def _drop_removed_fields(node):
 def _newest_first_on_ties(expected):
     for group in expected.get("grupos", []):
         items = group["items"]
+        for item in items:
+            item.pop("monto", None)
         runs = {}
         for item in items:
             runs.setdefault(item["fecha"], []).append(item)

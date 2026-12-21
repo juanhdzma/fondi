@@ -21,3 +21,5 @@ export const fmtSigned = (value: number, formatter: (n: number) => string) => `$
 export const fmtShare = (n: number) => `${NF0.format(n)}%`;
 export const fmtSignedPct = (value: number) => `${fmtSigned(value, fmtPct)}%`;
 export const fmtQuotaUsd = (value: number) => `US$ ${fmtQuota(value)}`;
+
+export const signedMoney = (value: number, currency: 'usd' | 'cop') => fmtSigned(value, currency === 'usd' ? compactUsd : compactCop);

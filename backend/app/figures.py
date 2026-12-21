@@ -90,6 +90,17 @@ def person_totals(movs):
     return contributed, withdrawn
 
 
+def person_figures(movs, price, trm):
+    cuotas = sum(m["cuotas"] for m in movs)
+    value = cuotas * price
+    contributed, withdrawn = person_totals(movs)
+    pct, cop_pct = returns(movs, price, trm)
+    return {
+        "cuotas": cuotas, "valor": value, "valor_cop": value * trm, "aportado": contributed, "retirado": withdrawn,
+        "ganancia": value + withdrawn - contributed, "pct": pct, "cop_pct": cop_pct,
+    }
+
+
 def returns(movs, price, trm):
     aportes = [m for m in movs if m["tipo"] == "aporte"]
     cuotas = sum(m["cuotas"] for m in aportes)

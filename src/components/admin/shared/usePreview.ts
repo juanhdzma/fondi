@@ -1,20 +1,22 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { errorMessage } from '../../../utils/error-message';
-import { useDebounced } from '../../common/useRemote';
-
-const PREVIEW_DELAY_MS = 250;
+import { useDebounced } from '../../common/useDebounced';
 
 type Preview<T> = { data: T | null; error: string };
 
 export function usePreview<I extends object, T>(input: I | null, load: (input: I, signal: AbortSignal) => Promise<T>) {
-  const key = useDebounced(input ? JSON.stringify(input) : '', PREVIEW_DELAY_MS);
+  const key = useDebounced(input ? JSON.stringify(input) : '');
   const [state, setState] = useState<Preview<T>>({ data: null, error: '' });
+  const settled = useRef('');
+  const current = input ? JSON.stringify(input) : '';
 
   useEffect(() => {
     if (!key) {
+      settled.current = '';
       setState({ data: null, error: '' });
       return;
     }
+    if (key === settled.current) return;
     const controller = new AbortController();
     setState(current => (current.data || current.error ? { data: null, error: '' } : current));
     load(JSON.parse(key) as I, controller.signal).then(
@@ -26,5 +28,11 @@ export function usePreview<I extends object, T>(input: I | null, load: (input: I
     return () => controller.abort();
   }, [key]);
 
-  return { ...state, set: (data: T) => setState({ data, error: '' }) };
+  return {
+    ...state,
+    set: (data: T) => {
+      settled.current = current;
+      setState({ data, error: '' });
+    },
+  };
 }

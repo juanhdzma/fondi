@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { fetchMovementsView, fetchParticipantPanel } from '../../api/backend';
 import { typeFilterOptions } from '../../utils/movement-types';
-import { S, type MovementsView, type ParticipantPanel } from '../../state/state';
+import { S, type MovementsView, type ParticipantPanel, type Period } from '../../state/state';
 import { quickTransition, revealWithExit } from '../../theme/motion';
 import { participantColorStyle } from '../../utils/participant-color';
 import { Icon } from '../common/Icon';
@@ -11,13 +11,12 @@ import { PageHeading } from '../common/PageHeading';
 import { Segmented } from '../common/Segmented';
 import { EmptyState, InlineError } from '../common/States';
 import { SelectMenu } from '../common/SelectMenu';
-import { useDebounced, useRemote } from '../common/useRemote';
-import type { Period } from '../charts/period-points';
+import { useDebounced } from '../common/useDebounced';
+import { useRemote } from '../common/useRemote';
 import { MovementTimeline } from './MovementTimeline';
 import { PersonPanel } from './PersonPanel';
 import { TimelineSkeleton } from './TimelineSkeleton';
 
-const SEARCH_DELAY_MS = 250;
 
 export function Movements({ loading, revision, active }: { loading: boolean; revision: number; active: boolean }) {
   const [selected, setSelected] = useState('');
@@ -25,7 +24,7 @@ export function Movements({ loading, revision, active }: { loading: boolean; rev
   const [query, setQuery] = useState('');
   const [periodChoice, setPeriodChoice] = useState('');
   const [chartChoice, setChartChoice] = useState<Period | ''>('');
-  const searchText = useDebounced(query, SEARCH_DELAY_MS);
+  const searchText = useDebounced(query);
   const { filtro_tipos_todos: allTypes, periodo_movimientos_defecto: defaultPeriod, periodo_grafica_defecto: defaultChartPeriod } = S.meta;
   const type = typeChoice || allTypes.valor;
   const period = periodChoice || defaultPeriod;
@@ -53,8 +52,8 @@ export function Movements({ loading, revision, active }: { loading: boolean; rev
         {[{ nombre: '', activo: true }, ...chips].map(({ nombre, activo }) => (
           <button key={nombre || 'all'} type="button" className={`person-chip${selectedName === nombre ? ' active' : ''}${nombre && !activo ? ' inactive' : ''}`} aria-pressed={selectedName === nombre} onClick={() => setSelected(nombre)}>
             {nombre ? <span className="chip-dot" style={participantColorStyle(nombre)} /> : null}
-            {nombre || allTypes.etiqueta}
-            {nombre && !activo && <small>inactivo</small>}
+            {nombre || S.meta.filtro_personas_todos.etiqueta}
+            {nombre && !activo && <small>{S.meta.etiquetas_participante.inactivo}</small>}
           </button>
         ))}
       </div>

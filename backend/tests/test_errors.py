@@ -1,4 +1,10 @@
+import sqlite3
+
 import pytest
+from fastapi.testclient import TestClient
+
+from app import routes
+from app.main import create_app
 
 from .helpers import ADMIN, aporte, retiro
 
@@ -105,10 +111,7 @@ def test_the_domain_error_inside_a_pydantic_validator_stays_a_422(client):
 
 
 def test_an_unexpected_error_answers_json_in_spanish_and_is_logged(tmp_path, monkeypatch, caplog):
-    from fastapi.testclient import TestClient
 
-    from app import routes
-    from app.main import create_app
 
     monkeypatch.setenv("DB_PATH", str(tmp_path / "e.db"))
     monkeypatch.setattr(routes, "fetch_all", lambda: 1 / 0)
@@ -121,12 +124,8 @@ def test_an_unexpected_error_answers_json_in_spanish_and_is_logged(tmp_path, mon
 
 
 def test_a_locked_database_answers_503_with_a_retry_hint(tmp_path, monkeypatch):
-    import sqlite3
 
-    from fastapi.testclient import TestClient
 
-    from app import routes
-    from app.main import create_app
 
     def locked():
         raise sqlite3.OperationalError("database is locked")
@@ -141,3 +140,54 @@ def test_a_locked_database_answers_503_with_a_retry_hint(tmp_path, monkeypatch):
 def test_an_import_without_a_file_names_the_field_in_spanish(client):
     r = client.post("/api/import", headers=ADMIN)
     assert (r.status_code, r.json()["detail"]) == (422, "Archivo: es obligatorio")
+
+
+def _client_failing_with(tmp_path, monkeypatch, error):
+    def failing():
+        raise error
+
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "e.db"))
+    monkeypatch.setattr(routes, "fetch_all", failing)
+    return TestClient(create_app(), raise_server_exceptions=False)
+
+
+@pytest.mark.parametrize("error,status", [
+    (ZeroDivisionError("boom"), 500),
+    (sqlite3.OperationalError("database is locked"), 503),
+])
+def test_server_error_responses_carry_the_security_headers_and_no_store(tmp_path, monkeypatch, error, status):
+    with _client_failing_with(tmp_path, monkeypatch, error) as c:
+        r = c.get("/api/participantes")
+
+    assert r.status_code == status
+    assert "default-src 'self'" in r.headers["content-security-policy"]
+    assert r.headers["x-content-type-options"] == "nosniff"
+    assert r.headers["x-frame-options"] == "DENY"
+    assert r.headers["cache-control"] == "no-store"
+
+
+def test_a_server_error_still_answers_the_cross_origin_dev_frontend(tmp_path, monkeypatch):
+    monkeypatch.setenv("ALLOWED_ORIGINS", "http://localhost:8080")
+    with _client_failing_with(tmp_path, monkeypatch, sqlite3.OperationalError("database is locked")) as c:
+        r = c.get("/api/participantes", headers={"Origin": "http://localhost:8080"})
+
+    assert r.status_code == 503
+    assert r.headers["access-control-allow-origin"] == "http://localhost:8080"
+
+
+@pytest.mark.parametrize("message", ["disk I/O error", "attempt to write a readonly database"])
+def test_other_sqlite_errors_are_a_500_and_not_a_retry_hint(tmp_path, monkeypatch, caplog, message):
+    with _client_failing_with(tmp_path, monkeypatch, sqlite3.OperationalError(message)) as c:
+        r = c.get("/api/participantes")
+
+    assert r.status_code == 500
+    assert r.json() == {"detail": "Algo salió mal en el servidor; intenta de nuevo"}
+    assert any(rec.levelname == "ERROR" for rec in caplog.records)
+
+
+def test_the_path_in_the_error_log_cannot_forge_a_line(tmp_path, monkeypatch, caplog):
+    with _client_failing_with(tmp_path, monkeypatch, ZeroDivisionError("boom")) as c:
+        c.get("/api/participantes/%0aFORGED")
+
+    lines = [rec.getMessage() for rec in caplog.records if "error no controlado" in rec.getMessage()]
+    assert all("\n" not in line for line in lines)

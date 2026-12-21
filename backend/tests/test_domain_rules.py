@@ -1,9 +1,15 @@
+import unicodedata
+
 import pytest
 
 from app.domain import (
-    AVISO_CUOTAS_DIFERENCIA, COLUMN_BOUNDS, ENUM_COLUMNS, DomainError, build_avisos, check_bound, check_enum,
-    cop_del_movimiento,
+    COP_COHERENCE_MIN, COP_COHERENCE_TOLERANCE, HERO_MAX_LINE_POINTS, SPARKLINE_MAX_POINTS, STALE_AFTER_DAYS,
+    ACCIONES, AVISO_CUOTAS_DIFERENCIA, COLUMN_BOUNDS, ENUM_COLUMNS, PRECIO_BASE, TIPO_FLAGS, TIPOS,
+    TOLERANCIA_CUOTAS, DomainError, build_avisos, check_bound, check_enum, clean_name, cop_del_movimiento,
+    current_price, has_shares, period_gain_pct, resolve_write_trm, share_pct,
 )
+from app.figures import cop_resolver, resolve_trm
+from app.messages import TIPO_LABELS, _PARTICIPANTE
 
 
 NON_NEGATIVE = [column for column, bound in COLUMN_BOUNDS.items() if bound.get("ge") == 0 and column not in ("precio_cuota", "cuotas_circ")]
@@ -65,14 +71,24 @@ def test_check_enum_lists_the_options_in_spanish():
     assert set(ENUM_COLUMNS) == {"tipo", "accion"}
 
 
-def test_shared_figures_have_one_definition():
-    from app.domain import PRECIO_BASE, current_price, period_gain_pct, resolve_write_trm, share_pct
-
+def test_the_current_price_of_an_empty_history_is_the_base_price():
     assert current_price(None) == PRECIO_BASE
     assert current_price({"precio_cuota": 2.5}) == 2.5
-    assert share_pct(25, 100) == 25 and share_pct(-5, 100) == 0 and share_pct(5, 0) == 0
+
+
+def test_share_pct_ignores_negative_balances_and_an_empty_fund():
+    assert share_pct(25, 100) == 25
+    assert share_pct(-5, 100) == 0
+    assert share_pct(5, 0) == 0
+
+
+def test_period_gain_pct_is_gain_over_the_capital_at_stake():
     assert period_gain_pct(0, 10, 110) == pytest.approx(10.0)
-    assert period_gain_pct(0, 10, 10) is None
+    assert period_gain_pct(100, 150, 1650) == pytest.approx(50 / 1600 * 100)
+    assert period_gain_pct(0, 100, 100) is None
+
+
+def test_the_write_rate_prefers_the_sent_one_and_needs_some_rate():
     assert resolve_write_trm(4000, 3900) == 4000
     assert resolve_write_trm(None, 3900) == 3900
     with pytest.raises(DomainError, match="TRM"):
@@ -81,30 +97,71 @@ def test_shared_figures_have_one_definition():
 
 @pytest.mark.parametrize("name", ["x\u202eevil", "a\u200bb", "ana\u2066"])
 def test_names_with_format_characters_are_rejected(name):
-    from app.domain import clean_name
 
     with pytest.raises(DomainError, match="control"):
         clean_name(name)
 
 
 def test_names_are_stored_in_nfc_form():
-    import unicodedata
 
-    from app.domain import clean_name
 
     decomposed = unicodedata.normalize("NFD", "José")
     assert clean_name(decomposed) == "José" and len(clean_name(decomposed)) == 4
 
 
 def test_every_type_and_action_has_its_flags_and_labels():
-    from app.domain import ACCIONES, TIPO_FLAGS, TIPOS
-    from app.messages import TIPO_LABELS, _PARTICIPANTE
 
     assert set(TIPO_FLAGS) == set(TIPOS) == set(TIPO_LABELS)
     assert set(_PARTICIPANTE) == set(ACCIONES)
 
 
 def test_has_shares_uses_the_tolerance_edge():
-    from app.domain import TOLERANCIA_CUOTAS, has_shares
 
     assert has_shares(TOLERANCIA_CUOTAS * 2) and not has_shares(TOLERANCIA_CUOTAS) and not has_shares(0)
+
+
+def test_the_documented_limits_keep_their_values():
+    from app import config
+
+    assert (TOLERANCIA_CUOTAS, PRECIO_BASE) == (1e-6, 1.0)
+    assert (COP_COHERENCE_TOLERANCE, COP_COHERENCE_MIN) == (0.01, 1.0)
+    assert (SPARKLINE_MAX_POINTS, HERO_MAX_LINE_POINTS, STALE_AFTER_DAYS) == (80, 150, 7)
+    assert (config.AUTH_MAX_FAILS, config.AUTH_WINDOW_S, config.BACKUP_STARTUP_GRACE_S) == (10, 300, 60)
+    assert (config.MAX_IMPORT_BYTES, config.MAX_XLSX_ROWS, config.MAX_XLSX_COLUMNS) == (5 * 1024 * 1024, 60_000, 30)
+
+
+def contribution_cop(monto, monto_cop, trm_dia):
+    return cop_del_movimiento("aporte", monto, monto_cop, trm_dia, 4000)
+
+
+def test_the_percentage_tolerance_accepts_its_edge_and_rejects_the_next_peso():
+    assert contribution_cop(1000, 4_040_404, 4000) == (4_040_404, 4000)
+    with pytest.raises(DomainError):
+        contribution_cop(1000, 4_040_405, 4000)
+
+
+def test_a_small_amount_uses_the_absolute_minimum_tolerance():
+    assert contribution_cop(0.01, 0.1 + COP_COHERENCE_MIN, 10) == (0.1 + COP_COHERENCE_MIN, 10)
+    with pytest.raises(DomainError):
+        contribution_cop(0.01, 0.1 + COP_COHERENCE_MIN + 0.01, 10)
+
+
+def test_a_cop_amount_below_one_is_still_a_cop_amount():
+    assert contribution_cop(0.0001, 0.5, 0) == (0.5, pytest.approx(5000))
+
+
+@pytest.mark.parametrize("sent,expected", [(0.5, 0.5), (0, 3900), (None, 3900), (-1, 3900)])
+def test_a_sent_rate_wins_only_when_positive(sent, expected):
+    assert resolve_trm(sent, [{"fecha": "2026-01-01", "trm": 3900}]) == expected
+
+
+def test_a_contribution_without_cop_counts_as_exactly_zero():
+    aporte_sin_cop = {"tipo": "aporte", "monto_cop": 0, "monto": 10, "fecha": "2026-01-01"}
+    value = cop_resolver({}, 4000)(aporte_sin_cop)
+    assert value == 0 and not isinstance(value, bool)
+
+
+def test_an_old_withdrawal_without_cop_uses_its_days_rate_then_the_fallback():
+    withdrawal = {"tipo": "retiro", "monto_cop": 0, "monto": 10, "fecha": "2026-01-01T10:00"}
+    assert cop_resolver({"2026-01-01": {"trm": 4200}}, 4000)(withdrawal) == 42000
+    assert cop_resolver({}, 4000)(withdrawal) == 40000

@@ -1,14 +1,11 @@
 from datetime import date
 
 from . import labels, messages
-from .config import SPARKLINE_MAX_POINTS
-from .domain import current_price, has_shares, share_pct
+from .domain import HIDDEN_SHARE_MIN_PCT, SPARKLINE_MAX_POINTS, current_price, has_shares, share_pct
 from .figures import (
-    cop_resolver, cumulative, daily_snapshots, group_by_person, lttb_indices, net, person_totals, resolve_trm, returns,
+    cop_resolver, cumulative, daily_snapshots, group_by_person, lttb_indices, net, person_figures, resolve_trm, returns,
 )
 from .people import active_names, visible_names
-
-OCULTO_MIN_PCT = 0.5
 
 
 def _thin(series, ts):
@@ -16,20 +13,17 @@ def _thin(series, ts):
 
 
 def _participant(name, movs, snapshots, price, trm, share_of, active, ts):
-    cuotas = sum(m["cuotas"] for m in movs)
-    value = cuotas * price
-    pct, cop_pct = returns(movs, price, trm)
+    f = person_figures(movs, price, trm)
     series = [shares * h["precio_cuota"] - usd for h, shares, usd, _ in cumulative(movs, snapshots, lambda m: 0)]
-    contributed, withdrawn = person_totals(movs)
     return {
         "nombre": name,
-        "cuotas": cuotas,
-        "participacion_pct": share_of(cuotas),
-        "valor_actual": value,
-        "valor_cop": value * trm,
-        "ganancia_pct": pct,
-        "ganancia_cop_pct": cop_pct,
-        "ganancia_monto": value + withdrawn - contributed,
+        "cuotas": f["cuotas"],
+        "participacion_pct": share_of(f["cuotas"]),
+        "valor_actual": f["valor"],
+        "valor_cop": f["valor_cop"],
+        "ganancia_pct": f["pct"],
+        "ganancia_cop_pct": f["cop_pct"],
+        "ganancia_monto": f["ganancia"],
         "serie_ganancia": _thin(series, ts),
         "activo": name in active,
     }
@@ -80,7 +74,7 @@ def build_resumen(historial, movimientos, participantes_log, trm_sent=None):
             "precio_cuota": _thin([h["precio_cuota"] for h in snapshots], ts),
         },
         "participantes": people,
-        "oculto_pct": hidden if hidden > OCULTO_MIN_PCT else 0.0,
+        "oculto_pct": hidden if hidden > HIDDEN_SHARE_MIN_PCT else 0.0,
         "titulo_pasos": labels.titulo_pasos(len(steps)),
         "pasos": steps,
     }

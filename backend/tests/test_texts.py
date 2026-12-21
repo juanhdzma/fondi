@@ -129,7 +129,7 @@ def test_timeline_rows_are_signed_and_groups_carry_their_titles():
     april = view["grupos"][0]["items"]
     assert [(m["tipo"], m["monto_firmado"]) for m in april] == [("aporte", 100), ("retiro", -10)]
     assert set(april[0]) == {
-        "id", "fecha", "persona", "tipo", "monto", "monto_firmado", "etiqueta_tipo", "cuando", "detalle",
+        "id", "fecha", "persona", "tipo", "monto_firmado", "etiqueta_tipo", "cuando", "detalle",
     }
 
 
@@ -155,3 +155,13 @@ def test_a_closed_participant_reports_the_date_of_the_last_withdrawal():
     panel = build_panel("Ana", HIST, movs, LOG, None, date(2026, 4, 5))
     assert panel["estado"] == "cerrado"
     assert panel["aviso"]["titulo"] == "Retiró todo su dinero el 20 mar."
+
+
+def test_two_calendar_periods_folded_into_one_say_so_but_a_single_one_does_not():
+    hist = HIST + [{**HIST[0], "fecha": "2026-03-16"}]
+    movs = [{**MOVS[0], "fecha": "2026-03-02"}]
+    points = build_panel("Ana", hist, movs, LOG, None, date(2026, 3, 16))["periodos"]["week"]
+
+    assert [(p["etiqueta"], p["gap"], p["span_texto"]) for p in points] == [
+        ("2 mar", False, ""), ("9 mar", True, ""), ("16 mar", False, "2 semanas"),
+    ]

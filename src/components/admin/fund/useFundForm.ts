@@ -15,9 +15,17 @@ export function useFundForm(actions: AdminActions, adminKey: string) {
   const totalValue = parseMoneyValue(value);
   const preview = usePreview<{ valor_total: number }, FundPreview>(totalValue > 0 ? { valor_total: totalValue } : null, fetchFundPreview);
 
-  const submit = async () => {
+  const [confirming, setConfirming] = useState(false);
+
+  const request = () => {
     if (!totalValue) return status('fund', 'Ingresa el valor del fondo', 'err');
     if (pick.error) return status('fund', pick.error, 'err');
+    if (preview.data?.aviso) return setConfirming(true);
+    return submit();
+  };
+
+  const submit = async () => {
+    setConfirming(false);
     const payload = { ...(pick.fecha && { fecha: pick.fecha }), valor_total: totalValue, trm: currentTrm() };
     await mutate('fund', SAVING, () => postFondo(payload, adminKey), () => {
       setValue('');
@@ -25,7 +33,7 @@ export function useFundForm(actions: AdminActions, adminKey: string) {
     });
   };
 
-  return { value, setValue, pick, totalValue, preview, submit };
+  return { value, setValue, pick, totalValue, preview, confirming, setConfirming, request, submit };
 }
 
 export type FundFormState = ReturnType<typeof useFundForm>;

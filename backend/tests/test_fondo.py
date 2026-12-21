@@ -15,13 +15,6 @@ def history(client):
     return db_rows("historial_fondo")
 
 
-def test_first_valuation_prices_at_one_and_mints_shares_equal_to_value(client):
-    assert post_fondo(client, 400).status_code == 201
-
-    row = history(client)[0]
-    assert (row["precio_cuota"], row["cuotas_circ"], row["valor_total"]) == (1, 400, 400)
-
-
 def test_valuation_prices_share_as_value_over_outstanding_shares(client):
     client.post("/api/movimiento", headers=ADMIN, json=aporte(monto=1000, fondo={"valor_total": 1000, "trm": 4000}))
 

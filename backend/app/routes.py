@@ -1,21 +1,18 @@
 import asyncio
 import logging
+import sqlite3
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Path, Query, UploadFile
 from fastapi.responses import Response
 
 from .auth import AdminGuard
-from .dates import freshness, now_local, today_local
+from . import dates, messages
 from .meta import build_meta
-from . import messages
 from .config import MAX_IMPORT_BYTES
-from .db import (
-    begin_read, begin_write, fetch_all, get_conn, insert_row, last_snapshot, last_trm, movement_names,
-    participant_log, replace_all, total_cuotas,
-)
+from .db import begin_read, fetch_all, get_conn, last_snapshot, last_trm, participant_log, replace_all, total_cuotas
 from .domain import (
-    MOVEMENT_PERIOD_CUTOFFS, MOVEMENT_PERIOD_DEFAULT, MOVEMENT_TYPE_ALL, NAME_MAX_LENGTH, TRM_BOUND, USD_BOUND,
-    DomainError, build_avisos, calcular_valuacion, check_enum, cop_del_movimiento, current_price, resolve_write_trm,
+    MOVEMENT_PERIOD_DEFAULT, MOVEMENT_TYPE_ALL, NAME_MAX_LENGTH, TRM_BOUND, USD_BOUND, build_avisos, check_choice,
+    check_enum, current_price,
 )
 from .movement_flow import prepare_movement
 from .movements_view import build_vista
@@ -26,6 +23,7 @@ from .preview import preview_conversion, preview_fondo, preview_movimiento
 from .schemas import ConversionPreview, Fondo, Movimiento, MovimientoPreview, Participante, Resumen
 from .summary import build_resumen
 from .trm import TrmProvider
+from .writes import write_movement, write_participant, write_valuation
 from .xlsx import build_workbook, parse_workbook
 
 log = logging.getLogger("fondi")
@@ -38,10 +36,6 @@ def _ok(message: str) -> dict:
     return {"ok": True, "message": message}
 
 
-def _write_trm(conn, sent: float | None) -> float:
-    return resolve_write_trm(sent, last_trm(conn))
-
-
 def build_router(guard: AdminGuard, trm_provider: TrmProvider | None = None) -> APIRouter:
     router = APIRouter(prefix="/api")
     trm_provider = trm_provider or TrmProvider()
@@ -49,8 +43,11 @@ def build_router(guard: AdminGuard, trm_provider: TrmProvider | None = None) -> 
 
     @router.get("/health")
     def health():
-        with get_conn() as conn:
-            conn.execute("SELECT 1")
+        try:
+            with get_conn() as conn:
+                conn.execute("SELECT 1")
+        except sqlite3.Error:
+            raise HTTPException(status_code=503, detail=messages.base_de_datos_no_responde()) from None
         return {"ok": True}
 
     @router.post("/auth/verify", dependencies=admin)
@@ -65,12 +62,14 @@ def build_router(guard: AdminGuard, trm_provider: TrmProvider | None = None) -> 
             total = total_cuotas(conn)
             events = participant_log(conn)
         active = set(active_names(events))
+        now = dates.utc_now()
         return {
             "participantes_resumen": messages.participantes_resumen(len(active), len(active & hidden_names(events))),
-            "ahora": now_local(),
+            "ahora": dates.now_local(now),
             "fondo": {
                 "ultima": {"valor_total": ultima["valor_total"]} if ultima else None,
-                "frescura": freshness(ultima["fecha"], today_local()) if ultima else None,
+                "fecha_minima": ultima["fecha"] if ultima else None,
+                "frescura": dates.freshness(ultima["fecha"], dates.today_local(now)) if ultima else None,
             },
             "meta": build_meta(),
             "avisos": build_avisos(total, ultima["cuotas_circ"] if ultima else None),
@@ -86,7 +85,7 @@ def build_router(guard: AdminGuard, trm_provider: TrmProvider | None = None) -> 
     @router.get("/grafica/hero")
     def get_hero(trm: float | None = _TRM_QUERY):
         data = fetch_all()
-        return build_hero(data["historial_fondo"], data["movimientos"], today_local(), trm)
+        return build_hero(data["historial_fondo"], data["movimientos"], dates.today_local(), trm)
 
     @router.post("/movimiento/preview")
     def post_movimiento_preview(m: MovimientoPreview):
@@ -108,7 +107,7 @@ def build_router(guard: AdminGuard, trm_provider: TrmProvider | None = None) -> 
             begin_read(conn)
             total = total_cuotas(conn)
             current = last_snapshot(conn)
-        return preview_fondo(valor_total, total, current is not None, current_price(current))
+        return preview_fondo(valor_total, total, current_price(current))
 
     @router.get("/resumen", response_model=Resumen)
     def get_resumen(trm: float | None = _TRM_QUERY):
@@ -121,12 +120,12 @@ def build_router(guard: AdminGuard, trm_provider: TrmProvider | None = None) -> 
         return build_participantes(data["historial_fondo"], data["movimientos"], data["participantes_config"])
 
     @router.get("/participantes/{nombre:path}")
-    def get_participante(nombre: str, trm: float | None = _TRM_QUERY):
+    def get_participante(nombre: str = Path(max_length=NAME_MAX_LENGTH), trm: float | None = _TRM_QUERY):
         data = fetch_all()
         events, movimientos = data["participantes_config"], data["movimientos"]
         if nombre not in known_names(events, movimientos):
             raise HTTPException(status_code=404, detail=messages.participante_desconocido(nombre))
-        return build_panel(nombre, data["historial_fondo"], movimientos, events, trm, today_local())
+        return build_panel(nombre, data["historial_fondo"], movimientos, events, trm, dates.today_local())
 
     @router.get("/movimientos/vista")
     def get_vista(
@@ -135,62 +134,40 @@ def build_router(guard: AdminGuard, trm_provider: TrmProvider | None = None) -> 
     ):
         if tipo != MOVEMENT_TYPE_ALL:
             check_enum(tipo, "tipo", "Tipo")
-        if periodo not in MOVEMENT_PERIOD_CUTOFFS:
-            raise DomainError(f"Período: {messages.must_be_one_of(MOVEMENT_PERIOD_CUTOFFS)}")
+        check_choice(periodo, "periodo")
         data = fetch_all()
         events, movimientos = data["participantes_config"], data["movimientos"]
         people = build_participantes(data["historial_fondo"], movimientos, events)
         return build_vista(
-            movimientos, events, people, today_local(), persona=persona, tipo=tipo, q=q, periodo=periodo,
+            movimientos, events, people, dates.today_local(), persona=persona, tipo=tipo, q=q, periodo=periodo,
         )
 
     @router.post("/movimiento", status_code=201, dependencies=admin)
     def post_movimiento(m: Movimiento):
         with get_conn() as conn:
-            begin_write(conn)
-            prepared = prepare_movement(conn, m.persona, m.tipo, m.monto, m.fondo.valor_total, m.retiro_total, m.fondo.trm)
-            persona, trm, calculado = prepared.persona, prepared.trm, prepared.calculated
-            monto_cop, trm_dia = cop_del_movimiento(m.tipo, m.monto, m.monto_cop, m.trm_dia, trm)
-            insert_row(conn, "movimientos", {
-                "fecha": m.fecha, "persona": persona, "tipo": m.tipo, "monto": m.monto,
-                "precio_cuota_dia": calculado.precio_antes, "cuotas": calculado.cuotas,
-                "monto_cop": monto_cop, "trm_dia": trm_dia,
-            })
-            insert_row(conn, "historial_fondo", {
-                "fecha": m.fecha, "valor_total": m.fondo.valor_total,
-                "precio_cuota": calculado.precio_despues, "cuotas_circ": calculado.cuotas_nuevas,
-                "trm": trm,
-            })
+            prepared = write_movement(conn, m)
 
         log.info(
             "movimiento persona=%r tipo=%s retiro_total=%s monto=%s cuotas=%.4f fecha=%s valuacion=%s",
-            persona, m.tipo, m.retiro_total, m.monto, calculado.cuotas, m.fecha, m.fondo.valor_total,
+            prepared.persona, m.tipo, m.retiro_total, m.monto, prepared.calculated.cuotas, m.fecha, m.fondo.valor_total,
         )
-        return _ok(messages.movimiento_guardado(m.tipo, persona, m.monto, m.retiro_total))
+        return _ok(messages.movimiento_guardado(m.tipo, prepared.persona, m.monto, m.retiro_total))
 
     @router.post("/fondo", status_code=201, dependencies=admin)
     def post_fondo(f: Fondo):
         with get_conn() as conn:
-            begin_write(conn)
-            trm = _write_trm(conn, f.trm)
-            valuacion = calcular_valuacion(f.valor_total, total_cuotas(conn), last_snapshot(conn) is not None)
-            insert_row(conn, "historial_fondo", {
-                "fecha": f.fecha, "valor_total": f.valor_total,
-                "precio_cuota": valuacion.precio_cuota, "cuotas_circ": valuacion.cuotas_circ, "trm": trm,
-            })
+            valuation = write_valuation(conn, f)
 
         log.info(
             "valuacion valor_total=%s precio_cuota=%.6f cuotas_circ=%.4f fecha=%s",
-            f.valor_total, valuacion.precio_cuota, valuacion.cuotas_circ, f.fecha,
+            f.valor_total, valuation.precio_cuota, valuation.cuotas_circ, f.fecha,
         )
         return _ok(messages.valuacion_guardada(f.valor_total))
 
     @router.post("/participante", status_code=201, dependencies=admin)
     def post_participante(p: Participante):
         with get_conn() as conn:
-            begin_write(conn)
-            nombre = resolve_action(p.nombre, p.accion, participant_log(conn), movement_names(conn))
-            insert_row(conn, "participantes_config", {**p.model_dump(), "nombre": nombre})
+            nombre = write_participant(conn, p)
 
         log.info("participante nombre=%r accion=%s fecha=%s", nombre, p.accion, p.fecha)
         return _ok(messages.participante_guardado(nombre, p.accion))

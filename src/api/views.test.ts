@@ -62,7 +62,9 @@ describe('participants and views computed by the backend', () => {
     stubNetwork(() => json({}));
     const controller = new AbortController();
     await fetchParticipantPanel('Ana', controller.signal);
-    expect(inits[0].signal).toBe(controller.signal);
+    expect(inits[0].signal?.aborted).toBe(false);
+    controller.abort();
+    expect(inits[0].signal?.aborted).toBe(true);
   });
 
   it('a view error arrives as an Error with the backend text', async () => {

@@ -1,7 +1,6 @@
-import type { Period, PeriodPointData } from '../../state/state';
+import type { PeriodPointData } from '../../state/state';
 import { toTimestamp } from './timestamps';
 
-export type { Period };
 export type PeriodPoint = PeriodPointData & { ts: number };
 
 export const toPoints = (data: PeriodPointData[]): PeriodPoint[] => data.map(point => ({ ...point, ts: toTimestamp(point.inicio) }));

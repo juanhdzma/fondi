@@ -12,10 +12,12 @@ def test_health(client):
     assert r.json() == {"ok": True}
 
 
-def test_health_fails_when_the_database_is_unreachable(client, monkeypatch):
+def test_health_answers_503_when_the_database_is_unreachable(client, monkeypatch):
     monkeypatch.setenv("DB_PATH", "/nonexistent-dir/fondi.db")
-    with pytest.raises(sqlite3.OperationalError):
-        client.get("/api/health")
+    r = client.get("/api/health")
+
+    assert r.status_code == 503
+    assert r.json() == {"detail": "La base de datos no responde"}
 
 
 def test_all_carries_the_colombian_clock_for_prefilling_dates(client, today):
@@ -28,7 +30,7 @@ def test_get_all_empty(client):
     assert r.status_code == 200
     body = r.json()
     assert set(body) == {"ahora", "fondo", "meta", "avisos", "participantes_resumen"}
-    assert body["fondo"] == {"ultima": None, "frescura": None}
+    assert body["fondo"] == {"ultima": None, "fecha_minima": None, "frescura": None}
     assert body["participantes_resumen"] == "0 activos"
     assert body["avisos"] == []
 

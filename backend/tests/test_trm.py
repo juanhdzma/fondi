@@ -1,6 +1,10 @@
+import threading
+import time
+
 import pytest
 
 from app import trm as trm_module
+from app.domain import MAX_TRM
 from app.trm import TrmProvider
 
 
@@ -84,8 +88,8 @@ class Response:
     def __exit__(self, *args):
         return False
 
-    def read(self, *args):
-        return self.body
+    def read(self, size=-1):
+        return self.body if size is None or size < 0 else self.body[:size]
 
 
 @pytest.mark.parametrize("body", [b'[{"valor": "0"}]', b'[{"valor": "abc"}]', b"[]", b'[{"valor": "nan"}]'])
@@ -122,8 +126,6 @@ def test_a_failure_is_not_retried_inside_the_retry_window(remote):
 
 
 def test_concurrent_requests_share_one_upstream_call(monkeypatch):
-    import threading
-    import time
 
     calls = []
     others_arrived = threading.Event()
@@ -167,7 +169,13 @@ def test_an_absurd_remote_rate_counts_as_a_failure(monkeypatch, payload):
 
 def test_the_cap_itself_is_accepted(monkeypatch):
     import io, json as json_module
-    from app.domain import MAX_TRM
     body = json_module.dumps([{"valor": str(MAX_TRM)}]).encode()
     monkeypatch.setattr(trm_module.urllib.request, "urlopen", lambda *a, **k: io.BytesIO(body))
     assert trm_module.fetch_remote() == MAX_TRM
+
+
+def test_a_response_larger_than_the_cap_counts_as_a_failure(monkeypatch):
+    big = b'[{"valor": "4000"}' + b" " * 70_000 + b"]"
+    monkeypatch.setattr(trm_module.urllib.request, "urlopen", lambda url, timeout: Response(big))
+    with pytest.raises(ValueError):
+        trm_module.fetch_remote()

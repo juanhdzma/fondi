@@ -5,10 +5,11 @@ import sqlite3
 import stat
 
 import pytest
+from fastapi.testclient import TestClient
 
-from app import backups
+from app import backups, main
 from app.backups import AUTO, PREIMPORT, backup_db, seconds_until_next_auto_backup
-from app.db import init_db
+from app.db import get_conn, init_db, insert_row
 from app.main import _periodic_backup
 
 from .helpers import ADMIN, XLSX, xlsx_bytes
@@ -213,9 +214,7 @@ def test_import_backs_up_the_db(client, tmp_path):
 
 @pytest.mark.parametrize("hours,scheduled", [("0", False), ("1", True)])
 def test_the_periodic_backup_only_starts_with_a_positive_interval(tmp_path, monkeypatch, hours, scheduled):
-    from fastapi.testclient import TestClient
 
-    from app import main
 
     calls = []
 
@@ -233,7 +232,6 @@ def test_the_periodic_backup_only_starts_with_a_positive_interval(tmp_path, monk
 
 
 def test_a_backup_can_be_opened_and_has_the_rows_it_was_taken_with(db, tmp_path):
-    from app.db import get_conn, insert_row
 
     with get_conn() as conn:
         insert_row(conn, "participantes_config", {"fecha": "2026-01-01", "nombre": "Ana", "accion": "agregar"})
@@ -248,3 +246,42 @@ def test_a_backup_can_be_opened_and_has_the_rows_it_was_taken_with(db, tmp_path)
         assert restored.execute("SELECT valor_total FROM historial_fondo").fetchone() == (100,)
     finally:
         restored.close()
+
+
+def test_a_preimport_backup_never_rotates_out_the_automatic_ones(db, tmp_path):
+    for i in range(5):
+        backup_db(db, AUTO, now=T0 + dt.timedelta(seconds=i))
+    for i in range(7):
+        backup_db(db, PREIMPORT, now=T0 + dt.timedelta(seconds=100 + i))
+
+    assert len(names(tmp_path, AUTO)) == 5
+    assert len(names(tmp_path, PREIMPORT)) == 5
+
+
+def test_a_legacy_bak_present_does_not_make_a_preimport_rotation_eat_automatic_backups(db, tmp_path):
+    (tmp_path / "t.db.20250101T000000.bak").write_bytes(b"x")
+    for i in range(5):
+        backup_db(db, AUTO, now=T0 + dt.timedelta(seconds=i))
+    for i in range(3):
+        backup_db(db, PREIMPORT, now=T0 + dt.timedelta(seconds=100 + i))
+
+    assert len(names(tmp_path, AUTO)) == 5
+
+
+def test_an_automatic_backup_of_a_corrupt_copy_is_discarded_and_keeps_the_previous_ones(db, tmp_path, monkeypatch):
+    backup_db(db, AUTO, now=T0)
+    monkeypatch.setattr(backups, "_quick_check", lambda connection: "*** in database main ***")
+
+    with pytest.raises(sqlite3.DatabaseError, match="quick_check"):
+        backup_db(db, AUTO, now=T0 + dt.timedelta(hours=1))
+
+    assert len(names(tmp_path, AUTO)) == 1
+    assert not list(tmp_path.glob("*.tmp"))
+
+
+def test_a_preimport_backup_is_never_blocked_by_the_integrity_check(db, tmp_path, monkeypatch):
+    monkeypatch.setattr(backups, "_quick_check", lambda connection: "*** in database main ***")
+
+    backup_db(db, PREIMPORT, now=T0)
+
+    assert len(names(tmp_path, PREIMPORT)) == 1

@@ -31,7 +31,7 @@ describe('useFundForm', () => {
   it('sends the value without a date or a made-up rate, then clears the form', async () => {
     const { result } = mount();
     act(() => result.current.form.setValue('1.250'));
-    await act(() => result.current.form.submit());
+    await act(() => result.current.form.request());
     expect(api.postFondo).toHaveBeenCalledWith({ valor_total: 1250, trm: null }, 'key');
     expect(result.current.form.value).toBe('');
   });
@@ -42,14 +42,14 @@ describe('useFundForm', () => {
       result.current.form.setValue('1.250');
       result.current.form.pick.setMode('custom');
     });
-    await act(() => result.current.form.submit());
+    await act(() => result.current.form.request());
     expect(api.postFondo).toHaveBeenCalledWith({ fecha: '2026-06-01T10:30', valor_total: 1250, trm: null }, 'key');
     expect(result.current.form.pick.mode).toBe('now');
   });
 
   it('asks for the value and for a date before calling the backend', async () => {
     const { result } = mount();
-    await act(() => result.current.form.submit());
+    await act(() => result.current.form.request());
     expect(result.current.actions.statuses.fund?.message).toBe('Ingresa el valor del fondo');
 
     act(() => {
@@ -57,8 +57,35 @@ describe('useFundForm', () => {
       result.current.form.pick.setMode('custom');
     });
     act(() => result.current.form.pick.setDate(''));
-    await act(() => result.current.form.submit());
+    await act(() => result.current.form.request());
     expect(result.current.actions.statuses.fund?.message).toBe('Selecciona una fecha');
     expect(api.postFondo).not.toHaveBeenCalled();
+  });
+
+  it('asks for confirmation before saving when the backend warns about the price change', async () => {
+    api.fetchFundPreview.mockResolvedValue({ precio_cuota: 100, cambio_pct: 9900, aviso: 'Confirma: la cuota sube 9900% de un solo golpe' });
+    const { result } = mount();
+    act(() => result.current.form.setValue('100.000'));
+    await vi.waitFor(() => expect(result.current.form.preview.data?.aviso).toContain('9900%'));
+
+    await act(() => result.current.form.request());
+    expect(result.current.form.confirming).toBe(true);
+    expect(api.postFondo).not.toHaveBeenCalled();
+
+    await act(() => result.current.form.submit());
+    expect(result.current.form.confirming).toBe(false);
+    expect(api.postFondo).toHaveBeenCalledWith({ valor_total: 100000, trm: null }, 'key');
+  });
+
+  it('saves straight away when the backend has nothing to warn about', async () => {
+    api.fetchFundPreview.mockResolvedValue({ precio_cuota: 1.1, cambio_pct: 10, aviso: null });
+    const { result } = mount();
+    act(() => result.current.form.setValue('1.100'));
+    await vi.waitFor(() => expect(result.current.form.preview.data?.precio_cuota).toBe(1.1));
+
+    await act(() => result.current.form.request());
+
+    expect(result.current.form.confirming).toBe(false);
+    expect(api.postFondo).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,17 +1,9 @@
-import { expect, test, type Page } from '@playwright/test';
-import { ensureFund } from './seed';
-
-const openAdmin = async (page: Page) => {
-  await page.route('**/api/trm', route => route.fulfill({ json: { trm: 4000, fresca: true } }));
-  await page.goto('/');
-  await page.locator('#nav-admin').click();
-  await page.getByLabel('Clave de acceso').fill('e2e');
-  await page.getByRole('button', { name: 'Entrar' }).click();
-};
+import { expect, test } from '@playwright/test';
+import { ensureFund, openAdmin } from './seed';
 
 test('updating the fund value previews the new share price and shows up in Resumen', async ({ page }) => {
   const current = await ensureFund(page);
-  const raised = current * 1.1;
+  const raised = Math.round(current * 1.1);
   await openAdmin(page);
   await page.getByRole('button', { name: 'Actualizar valor' }).click();
   await page.locator('#f-valor').pressSequentially(String(raised));

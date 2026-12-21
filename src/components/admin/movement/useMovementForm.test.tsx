@@ -102,7 +102,34 @@ describe('useMovementForm', () => {
     expect(onRefresh).toHaveBeenCalled();
     expect(result.current.form.usd).toBe('');
     expect(result.current.form.fundAfter).toBe('');
+    expect(result.current.form.cop).toBe('');
+    expect(result.current.form.exchangeRate).toBe('');
+    expect(result.current.form.withdrawAll).toBe(false);
     expect(result.current.form.step).toBe(1);
+  });
+
+  it('never sends a total withdrawal for someone who has no shares to withdraw', async () => {
+    S.participantes = [{ ...person('Ana', 0), retiro_total: null }];
+    const { result } = mount();
+    act(() => result.current.form.selectType('retiro'));
+    act(() => {
+      result.current.form.chooseWithdrawMode('all');
+      result.current.form.setUsd('10');
+      result.current.form.setFundAfter('90');
+    });
+    await act(() => result.current.form.submit());
+
+    expect(api.postMovimiento).toHaveBeenCalledWith(expect.objectContaining({ retiro_total: false }), 'key');
+  });
+
+  it('choosing the same person or type again keeps a total withdrawal that is already set', () => {
+    const { result } = mount();
+    act(() => result.current.form.selectType('retiro'));
+    act(() => result.current.form.chooseWithdrawMode('all'));
+    act(() => result.current.form.selectPerson('Ana'));
+    act(() => result.current.form.selectType('retiro'));
+    expect(result.current.form.withdrawAll).toBe(true);
+    expect(result.current.form.usd).toBe(fmtN(660));
   });
 
   it('sends the custom date and forgets it after saving', async () => {

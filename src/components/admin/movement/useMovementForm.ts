@@ -4,6 +4,7 @@ import { S, type ConversionPreview, type MovementPreview } from '../../../state/
 import { errorMessage } from '../../../utils/error-message';
 import { fmtDateShort } from '../../../utils/dates';
 import { fmtN } from '../../../utils/format';
+import { movementTypeInfo } from '../../../utils/movement-types';
 import { parseMoneyValue } from '../../../utils/money-input';
 import { buildMovementPayload, missingAmount } from './movement-payload';
 import { SAVING, type ConversionMode } from '../shared/types';
@@ -28,7 +29,7 @@ export function useMovementForm(actions: AdminActions, adminKey: string) {
   const selected = eligible.find(participant => participant.nombre === person) ?? eligible[0];
   const selectedPerson = selected?.nombre ?? '';
   const type = typeChoice ?? S.meta.tipo_defecto;
-  const typeInfo = S.meta.tipos.find(info => info.valor === type);
+  const typeInfo = movementTypeInfo(type);
   const needsConversion = typeInfo?.requiere_conversion ?? false;
   const totalWithdrawal = Boolean(typeInfo?.permite_retiro_total) && withdrawAll && Boolean(selected?.retiro_total);
   const amountUsd = parseMoneyValue(usd);

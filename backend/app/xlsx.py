@@ -5,7 +5,7 @@ from io import BytesIO
 
 from openpyxl import Workbook, load_workbook
 
-from . import messages
+from . import messages, xlsx_messages
 from .config import MAX_XLSX_COLUMNS, MAX_XLSX_ROWS, MAX_XLSX_UNCOMPRESSED_BYTES
 from .dates import normalize_fecha
 from .db import TABLES
@@ -90,9 +90,9 @@ def _to_float(value):
     try:
         number = float(value)
     except (TypeError, ValueError):
-        raise DomainError(messages.no_es_numero(value)) from None
+        raise DomainError(xlsx_messages.no_es_numero(value)) from None
     if not math.isfinite(number):
-        raise DomainError(messages.no_es_numero_finito(value))
+        raise DomainError(xlsx_messages.no_es_numero_finito(value))
     return number
 
 
@@ -101,7 +101,7 @@ def _check_uncompressed_size(content: bytes):
         with zipfile.ZipFile(BytesIO(content)) as archive:
             total = sum(info.file_size for info in archive.infolist())
     except zipfile.BadZipFile as exc:
-        raise InvalidWorkbook(messages.xlsx_invalido()) from exc
+        raise InvalidWorkbook(xlsx_messages.xlsx_invalido()) from exc
     if total > MAX_XLSX_UNCOMPRESSED_BYTES:
         raise InvalidWorkbook(messages.exceeds_max_mb("El archivo descomprimido", MAX_XLSX_UNCOMPRESSED_BYTES))
 
@@ -111,7 +111,7 @@ def parse_workbook(content: bytes):
     try:
         wb = load_workbook(BytesIO(content), data_only=True, read_only=True)
     except Exception as exc:
-        raise InvalidWorkbook(messages.xlsx_invalido()) from exc
+        raise InvalidWorkbook(xlsx_messages.xlsx_invalido()) from exc
 
     try:
         return {name: _parse_sheet(wb, name, cols) for name, cols in TABLES.items()}
@@ -130,7 +130,7 @@ def _source_columns(sheet_name, header_set):
 # With read_only the declared dimensions are read without materializing anything; a cell at XFD1048576
 # in normal mode reserved >3 GB. The streaming count covers a missing or lying <dimension>.
 def _read_rows(ws, sheet_name):
-    subject = messages.hoja(sheet_name)
+    subject = xlsx_messages.hoja(sheet_name)
     if (ws.max_row or 0) > MAX_XLSX_ROWS:
         raise InvalidWorkbook(messages.exceeds_max(subject, "filas", MAX_XLSX_ROWS))
     if (ws.max_column or 0) > MAX_XLSX_COLUMNS:
@@ -156,7 +156,7 @@ def _parse_sheet(wb, sheet_name, cols):
 
     missing = [c for c in REQUIRED_COLUMNS[sheet_name] if source[c] is None]
     if missing:
-        raise InvalidWorkbook(messages.columnas_faltantes(sheet_name, missing))
+        raise InvalidWorkbook(xlsx_messages.columnas_faltantes(sheet_name, missing))
 
     parsed = []
     required = REQUIRED_COLUMNS[sheet_name]
@@ -168,16 +168,16 @@ def _parse_sheet(wb, sheet_name, cols):
         for col in cols:
             value = record.get(source[col]) if source[col] else None
             if col in required and _is_blank(value):
-                raise InvalidWorkbook(messages.celda_vacia(sheet_name, n, col))
+                raise InvalidWorkbook(xlsx_messages.celda_vacia(sheet_name, n, col))
             try:
                 item[col] = _parse_cell(value, col)
                 check_bound(item[col], col)
             except DomainError as exc:
-                raise InvalidWorkbook(messages.celda_invalida(sheet_name, n, col, exc)) from None
+                raise InvalidWorkbook(xlsx_messages.celda_invalida(sheet_name, n, col, exc)) from None
         try:
             validate_aporte_cop(item.get("tipo"), item.get("monto_cop", 0))
         except DomainError as exc:
-            raise InvalidWorkbook(messages.fila_invalida(sheet_name, n, exc)) from None
+            raise InvalidWorkbook(xlsx_messages.fila_invalida(sheet_name, n, exc)) from None
         parsed.append(item)
     return parsed
 

@@ -1,3 +1,5 @@
+import math
+
 TIPO_LABELS = {"aporte": ("Aporte", "Aportes"), "retiro": ("Retiro", "Retiros")}
 
 _PARTICIPANTE = {
@@ -6,6 +8,10 @@ _PARTICIPANTE = {
     "ocultar": "ocultado",
     "mostrar": "visible de nuevo",
 }
+
+
+def half_up(value: float) -> int:
+    return math.floor(value + 0.5)
 
 
 def _es(value: float, decimals: int) -> str:
@@ -114,14 +120,19 @@ def movimiento_detalle(tipo: str, saldo_pct: float | None, monto_cop: float, trm
     return f"{cop(monto_cop) if monto_cop else '—'} · TRM {_es(trm_dia, 0) if trm_dia else '—'}"
 
 
+def aviso_cambio_cuota(change_pct: float) -> str:
+    direction = "sube" if change_pct > 0 else "baja"
+    return f"Confirma: la cuota {direction} {half_up(abs(change_pct))}% de un solo golpe; el valor no se puede corregir después."
+
+
 def aviso_trm(deviation_pct: float, above: bool) -> str:
     side = "por encima" if above else "por debajo"
-    return f"Confirma: {round(deviation_pct)}% {side} de la TRM de hoy; se guardará esta tasa."
+    return f"Confirma: {half_up(deviation_pct)}% {side} de la TRM de hoy; se guardará esta tasa."
 
 
 def auth_aviso(max_fails: int, window_s: int) -> str:
     fails = _plural(max_fails, "intento fallido", "intentos fallidos")
-    minutes = _plural(round(window_s / 60), "minuto", "minutos")
+    minutes = _plural(half_up(window_s / 60), "minuto", "minutos")
     return f"Tras {fails} en {minutes}, el acceso se bloquea unos minutos."
 
 
@@ -151,7 +162,7 @@ def panel_aviso(estado: str, ultimo_retiro: str) -> dict | None:
 
 
 def panel_resumen(estado: str, share_pct: float, aportes: int, desde: str) -> str:
-    parts = [f"{int(share_pct + 0.5)}% del fondo"] if estado == "activo" else []
+    parts = [f"{half_up(share_pct)}% del fondo"] if estado == "activo" else []
     parts.append(_plural(aportes, "aporte", "aportes"))
     if desde:
         parts.append(f"desde {desde}")
@@ -221,40 +232,32 @@ def fecha_futura() -> str:
     return "no puede ser una fecha futura"
 
 
+def fecha_anterior(subject: str, latest: str) -> str:
+    return f"La fecha no puede ser anterior a {subject} ({latest[:16].replace('T', ' ')})"
+
+
+def base_de_datos_no_responde() -> str:
+    return "La base de datos no responde"
+
+
+def at_least_characters(count: int) -> str:
+    return f"debe tener al menos {count} caracteres"
+
+
+def subject_last_valuation() -> str:
+    return "la última valuación"
+
+
+def subject_last_entry(name: str) -> str:
+    return f"el último registro de {name}"
+
+
+def nombre_solo_puntos() -> str:
+    return "no puede ser solo puntos"
+
+
 def fecha_invalida() -> str:
     return "no es una fecha válida; usa AAAA-MM-DD o AAAA-MM-DDTHH:MM"
-
-
-def no_es_numero(value) -> str:
-    return f"no es un número ('{value}')"
-
-
-def no_es_numero_finito(value) -> str:
-    return f"no es un número finito ('{value}')"
-
-
-def xlsx_invalido() -> str:
-    return "Archivo xlsx inválido"
-
-
-def columnas_faltantes(sheet: str, missing: list[str]) -> str:
-    return f"{sheet}: faltan columnas requeridas ({', '.join(missing)})"
-
-
-def celda_vacia(sheet: str, row: int, column: str) -> str:
-    return f"{sheet} fila {row}: '{column}' está vacío"
-
-
-def celda_invalida(sheet: str, row: int, column: str, error) -> str:
-    return f"{sheet} fila {row}: '{column}' {error}"
-
-
-def fila_invalida(sheet: str, row: int, error) -> str:
-    return f"{sheet} fila {row}: {error}"
-
-
-def hoja(name: str) -> str:
-    return f"La hoja '{name}'"
 
 
 def conteo_movimientos(n: int) -> str:

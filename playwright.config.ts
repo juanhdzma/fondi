@@ -2,6 +2,7 @@ import { defineConfig } from '@playwright/test';
 import { existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { ADMIN_KEY } from './e2e/seed';
 
 const port = 8123;
 const venvPython = 'backend/.venv/bin/python';
@@ -19,7 +20,7 @@ export default defineConfig({
     env: {
       DB_PATH: join(mkdtempSync(join(tmpdir(), 'fondi-e2e-')), 'fondi.db'),
       STATIC_DIR: resolve('dist'),
-      ADMIN_PASSWORD: 'e2e',
+      ADMIN_PASSWORD: ADMIN_KEY,
     },
   },
 });

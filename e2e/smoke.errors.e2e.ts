@@ -1,12 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-
-const openAdmin = async (page: Page, key: string) => {
-  await page.route('**/api/trm', route => route.fulfill({ json: { trm: 4000, fresca: true } }));
-  await page.goto('/');
-  await page.locator('#nav-admin').click();
-  await page.getByLabel('Clave de acceso').fill(key);
-  await page.getByRole('button', { name: 'Entrar' }).click();
-};
+import { openAdmin } from './seed';
 
 const addParticipants = async (page: Page, names: string[]) => {
   await page.getByRole('button', { name: /Participantes/ }).click();
@@ -48,7 +41,7 @@ test('a wrong admin key shows an error and keeps Admin locked', async ({ page })
 });
 
 test('a withdrawal above the person balance is rejected and records nothing', async ({ page }) => {
-  await openAdmin(page, 'e2e');
+  await openAdmin(page);
   await addParticipants(page, ['Berta', 'Carlos']);
   await contribute(page, 'Berta', '100', '100');
   await contribute(page, 'Carlos', '900', '1000');

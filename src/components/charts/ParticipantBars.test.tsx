@@ -33,6 +33,11 @@ describe('ParticipantBars', () => {
 
   it('describes the last period in one sentence for screen readers', () => {
     const html = render([point({})]);
-    expect(html).toContain('En marzo de 2026 Ana tiene US$ 1.100,00 con US$ 1.000,00 aportado; el período ganó US$ 100,00 y $ 400.000.');
+    expect(html).toContain('En marzo de 2026 Ana tiene US$ 1.100,00 con US$ 1.000,00 aportado; el período ganó US$ 100,00 en dólares y ganó $ 400.000 en pesos.');
+  });
+
+  it('does not read a peso loss as a gain and rounds like the hero', () => {
+    expect(render([point({ periodo: 10, periodo_cop: -40000 })])).toContain('ganó US$ 10,00 en dólares y perdió $ 40.000 en pesos');
+    expect(render([point({ periodo: -10, periodo_cop: 0.4 })])).toContain('perdió US$ 10,00 en dólares y no ganó ni perdió en pesos');
   });
 });

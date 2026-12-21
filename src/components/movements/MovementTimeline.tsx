@@ -1,10 +1,11 @@
 import { motion } from 'motion/react';
-import { S, type MovementGroup, type MovementRow } from '../../state/state';
+import type { MovementGroup, MovementRow } from '../../state/state';
 import { staggered, reveal } from '../../theme/motion';
 import { fmt, fmtSigned } from '../../utils/format';
+import { movementTypeInfo } from '../../utils/movement-types';
 import { tone } from '../../utils/tone';
 
-const typeTone = (type: string) => S.meta.tipos.find(info => info.valor === type)?.tono ?? 'pos';
+const typeTone = (type: string) => movementTypeInfo(type)?.tono ?? 'pos';
 
 function Entry({ movement }: { movement: MovementRow }) {
   return (

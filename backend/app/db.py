@@ -120,13 +120,8 @@ def total_cuotas(conn):
     return conn.execute("SELECT COALESCE(SUM(cuotas), 0) FROM movimientos").fetchone()[0]
 
 
-def sum_cuotas(conn, persona):
-    row = conn.execute(
-        "SELECT COALESCE(SUM(cuotas), 0) AS total, "
-        "COALESCE(SUM(CASE WHEN persona = ? THEN cuotas END), 0) AS persona FROM movimientos",
-        (persona,),
-    ).fetchone()
-    return row["total"], row["persona"]
+def person_cuotas(conn, persona):
+    return conn.execute("SELECT COALESCE(SUM(cuotas), 0) FROM movimientos WHERE persona = ?", (persona,)).fetchone()[0]
 
 
 # BEGIN IMMEDIATE before reading shares: without it two concurrent withdrawals read the same balance

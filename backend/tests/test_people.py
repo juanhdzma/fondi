@@ -74,3 +74,4 @@ def test_an_exact_name_wins_over_a_case_variant():
     assert resolve_active("ana", log) == "ana"
     assert resolve_active("Ana", log) == "Ana"
     assert resolve_active("ANA", log) == "Ana"
+

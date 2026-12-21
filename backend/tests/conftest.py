@@ -27,6 +27,15 @@ def client(request, tmp_path, monkeypatch):
 
 
 @pytest.fixture
+def proxied(tmp_path, monkeypatch):
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "p.db"))
+    monkeypatch.setenv("ADMIN_PASSWORD", "s3cret")
+    monkeypatch.setenv("TRUST_PROXY", "1")
+    with TestClient(create_app()) as c:
+        yield c
+
+
+@pytest.fixture
 def db(tmp_path, monkeypatch):
     path = tmp_path / "t.db"
     monkeypatch.setenv("DB_PATH", str(path))

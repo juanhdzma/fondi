@@ -1,16 +1,17 @@
-import { fmtMoneyInput } from '../../../utils/money-input';
+import { fmtMoneyInput, pastedAsLocalDecimal } from '../../../utils/money-input';
 
-export function MoneyInput({ id, value, onChange, decimals = 2, suffix, placeholder = '0,00' }: {
+export function MoneyInput({ id, value, onChange, decimals = 2, suffix, prefix = '$', placeholder = '0,00' }: {
   id: string;
   value: string;
   onChange: (value: string) => void;
   decimals?: number;
   suffix?: string;
+  prefix?: '$' | 'US$';
   placeholder?: string;
 }) {
   return (
-    <div className={`money-wrap${suffix ? ' money-wrap-suffix' : ''}`}>
-      <span className="currency-pfx">$</span>
+    <div className={`money-wrap${suffix ? ' money-wrap-suffix' : ''}${prefix === 'US$' ? ' money-wrap-usd' : ''}`}>
+      <span className="currency-pfx">{prefix}</span>
       <input
         className="form-input"
         type="text"
@@ -19,6 +20,14 @@ export function MoneyInput({ id, value, onChange, decimals = 2, suffix, placehol
         value={value}
         placeholder={placeholder}
         onChange={event => {
+          fmtMoneyInput(event.currentTarget, decimals);
+          onChange(event.currentTarget.value);
+        }}
+        onPaste={event => {
+          const local = pastedAsLocalDecimal(event.clipboardData.getData('text'));
+          if (local === null) return;
+          event.preventDefault();
+          event.currentTarget.value = local;
           fmtMoneyInput(event.currentTarget, decimals);
           onChange(event.currentTarget.value);
         }}

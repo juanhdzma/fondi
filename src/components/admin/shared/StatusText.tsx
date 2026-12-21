@@ -10,7 +10,6 @@ export function StatusText({ status }: { status?: Status }) {
           key={`${status.tone}-${status.message}`}
           className={`form-status${status.tone ? ` ${status.tone}` : ''}`}
           role={status.tone === 'err' ? 'alert' : 'status'}
-          aria-live={status.tone === 'err' ? 'assertive' : 'polite'}
           {...revealWithExit(quickTransition)}
         >
           {status.message}

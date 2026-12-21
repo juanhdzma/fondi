@@ -2,15 +2,13 @@ from datetime import date, timedelta
 
 from . import labels, messages
 from .dates import LONG_MONTHS, SHORT_MONTHS, add_months, short_date
-from .domain import CHART_PERIODS, period_gain_pct
+from .domain import CHART_PERIODS, PERIOD_LIMIT, period_gain_pct
 
-RECENT_PERIODS = 12
 PUBLIC_POINT_FIELDS = (
     "valor", "invertido", "inicio", "etiqueta", "etiqueta_larga", "etiqueta_actual", "span_texto",
     "periodo", "periodo_cop", "periodo_pct", "aporte", "first", "gap", "actual",
 )
 GRAINS = tuple(value for value, _ in CHART_PERIODS)
-PERIOD_LIMIT = {"week": RECENT_PERIODS, "month": RECENT_PERIODS, "year": None}
 
 
 def bucket_start(day: date, grain: str) -> date:

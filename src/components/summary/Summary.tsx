@@ -25,6 +25,11 @@ export function Summary({ loading, trmCached, onGoAdmin }: { loading: boolean; t
   const [chosenRange, setRange] = useState('');
   const range = chosenRange || S.meta.rango_hero_defecto;
   const [hover, setHover] = useState<HeroPoint | null>(null);
+  const [announce, setAnnounce] = useState(false);
+  const showHover = (point: HeroPoint | null, byKeyboard = false) => {
+    setHover(point);
+    setAnnounce(byKeyboard && point !== null);
+  };
   const resumen = S.resumen;
 
   const hero = S.hero[range] ?? EMPTY_HERO_RANGE;
@@ -97,7 +102,7 @@ export function Summary({ loading, trmCached, onGoAdmin }: { loading: boolean; t
 
           <motion.section className="chart-card summary-hero" {...reveal(staggered(1))}>
             {points.length > 0 && (
-              <p className="hero-story" aria-live="polite">
+              <p className="hero-story" aria-live={announce ? 'polite' : 'off'}>
                 {hover ? `Al ${fmtDateShort(hover.fecha)}` : rangeInfo(range)?.frase} el fondo{' '}
                 {gainTone === 'zero' ? gainPhrase(0, fmt0) : (
                   <>
@@ -108,7 +113,7 @@ export function Summary({ loading, trmCached, onGoAdmin }: { loading: boolean; t
               </p>
             )}
             <div className="chart-wrap">
-              <HeroChart range={range} points={points} onHover={setHover} />
+              <HeroChart range={range} points={points} onHover={showHover} />
             </div>
             <Segmented
               variant="pills"

@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { COP, compactUsd, fmt } from '../../utils/format';
+import { COP, compactUsd, fmt, signedMoney } from '../../utils/format';
 import { EmptyState } from '../common/States';
 import { useTheme } from '../../theme/theme';
-import { gainPhrase } from '../../utils/gain-phrase';
+import { gainPhrase, wholeGain } from '../../utils/gain-phrase';
 import { tone } from '../../utils/tone';
 import { gainChart, samePad, totalsChart, type Pad } from './bar-charts';
-import { signedMoney } from './signed-money';
-import type { Period, PeriodPoint } from './period-points';
+import type { Period } from '../../state/state';
+import type { PeriodPoint } from './period-points';
 
 function AxisRow({ points, pad, render }: { points: PeriodPoint[]; pad: Pad; render: (point: PeriodPoint) => ReactNode }) {
   return (
@@ -92,7 +92,7 @@ export function ParticipantBars({ name, period, points }: { name: string; period
         <span><i className="sw-cop" />COP</span>
       </div>
       <p className="sr-only" id="chart-persona-summary" aria-live="polite">
-        En {last.etiqueta_larga} {name} tiene {fmt(last.valor)} con {fmt(last.invertido)} aportado; el período {gainPhrase(last.periodo, fmt)}{last.periodo !== 0 && ` y ${COP(Math.abs(last.periodo_cop))}`}.
+        En {last.etiqueta_larga} {name} tiene {fmt(last.valor)} con {fmt(last.invertido)} aportado; el período {gainPhrase(wholeGain(last.periodo), fmt)} en dólares y {gainPhrase(wholeGain(last.periodo_cop), COP)} en pesos.
       </p>
     </>
   );

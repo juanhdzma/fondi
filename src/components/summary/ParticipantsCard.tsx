@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
-import type { SummaryParticipant } from '../../state/state';
+import { S, type SummaryParticipant } from '../../state/state';
 import { staggered, reveal } from '../../theme/motion';
 import { COP, fmt0, fmtShare, fmtSignedPct } from '../../utils/format';
 import { participantColorStyle } from '../../utils/participant-color';
@@ -72,7 +72,7 @@ export function ParticipantsCard({ participants, hiddenPercentage, colors }: { p
                   onClick={event => { if (event.detail === 0) toggle(nombre); }}
                 >
                   <span className="p-share" style={participantColorStyle(nombre)}>{fmtShare(participant.participacion_pct)}</span>
-                  <span className="p-name">{nombre}{!participant.activo && <span className="p-hist">inactivo</span>}</span>
+                  <span className="p-name">{nombre}{!participant.activo && <span className="p-hist">{S.meta.etiquetas_participante.inactivo}</span>}</span>
                   <span className="p-spark"><Sparkline values={participant.serie_ganancia} color={toneColor(participant.ganancia_monto, colors)} /></span>
                   <span className="p-monto">{fmt0(participant.valor_actual)}</span>
                   <Delta value={participant.ganancia_pct} lead />
@@ -82,7 +82,7 @@ export function ParticipantsCard({ participants, hiddenPercentage, colors }: { p
               );
             })}
             {hiddenPercentage > 0 && (
-              <div className="p-row p-row-hidden"><span className="p-share">{fmtShare(hiddenPercentage)}</span><span className="p-name">Oculto</span></div>
+              <div className="p-row p-row-hidden"><span className="p-share">{fmtShare(hiddenPercentage)}</span><span className="p-name">{S.meta.etiquetas_participante.oculto}</span></div>
             )}
           </div>
         </>

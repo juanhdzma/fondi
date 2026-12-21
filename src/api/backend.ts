@@ -1,9 +1,15 @@
 import { API_BASE_URL } from '../state/config';
 import { S } from '../state/state';
 import { errorMessage } from '../utils/error-message';
-import type { ConversionPreview, Fund, FundPreview, FundSummary, HeroRange, Meta, MovementPreview, MovementsView, Notice, Participant, ParticipantPanel } from '../state/state';
+import type { ConversionPreview, Fund, TrmResponse, WriteResult, FundPreview, FundSummary, HeroRange, Meta, MovementPreview, MovementsView, Notice, Participant, ParticipantPanel } from '../state/state';
 
-export type WriteResult = { ok: boolean; message: string };
+const REQUEST_TIMEOUT_MS = 15_000;
+const IMPORT_TIMEOUT_MS = 120_000;
+
+const withTimeout = (ms: number, signal?: AbortSignal) =>
+  signal ? AbortSignal.any([signal, AbortSignal.timeout(ms)]) : AbortSignal.timeout(ms);
+
+export type { WriteResult };
 type Payload = Record<string, unknown>;
 
 export async function parseResponse<T = unknown>(r: Response): Promise<T> {
@@ -18,6 +24,7 @@ async function postJSON(path: string, body: Payload, adminKey: string): Promise<
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Admin-Key': adminKey },
     body: JSON.stringify(body),
+    signal: withTimeout(REQUEST_TIMEOUT_MS),
   });
   return parseResponse(r);
 }
@@ -49,6 +56,7 @@ export async function postImportXlsx(file: File, adminKey: string): Promise<Writ
     method: 'POST',
     headers: { 'X-Admin-Key': adminKey },
     body: formData,
+    signal: withTimeout(IMPORT_TIMEOUT_MS),
   });
   return parseResponse(r);
 }
@@ -68,7 +76,7 @@ function lastTrm() {
 
 export async function fetchTRM() {
   try {
-    const { trm, fresca } = await getJSON<{ trm: number; fresca: boolean }>('/api/trm', {}, AbortSignal.timeout(TRM_TIMEOUT_MS));
+    const { trm, fresca } = await getJSON<TrmResponse>('/api/trm', {}, AbortSignal.timeout(TRM_TIMEOUT_MS));
     S.trm = trm;
     S.trmReal = true;
     try { localStorage.setItem(TRM_CACHE_KEY, String(trm)); } catch {}
@@ -89,7 +97,7 @@ function queryString(params: Record<string, string | number | undefined>) {
 }
 
 const getJSON = <T>(path: string, params: Record<string, string | number | undefined> = {}, signal?: AbortSignal) =>
-  fetch(`${API_BASE_URL}${path}${queryString(params)}`, { signal }).then(r => parseResponse<T>(r));
+  fetch(`${API_BASE_URL}${path}${queryString(params)}`, { signal: withTimeout(REQUEST_TIMEOUT_MS, signal) }).then(r => parseResponse<T>(r));
 
 export const currentTrm = () => (S.trmReal ? S.trm : null);
 
@@ -103,7 +111,7 @@ function postPreview<T>(path: string, body: Payload, signal?: AbortSignal): Prom
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
-    signal,
+    signal: withTimeout(REQUEST_TIMEOUT_MS, signal),
   }).then(r => parseResponse<T>(r));
 }
 
@@ -127,17 +135,31 @@ export function fetchParticipantPanel(name: string, signal?: AbortSignal) {
 }
 
 type AllResponse = { ahora: string; fondo: Fund; meta: Meta; avisos: Notice[]; participantes_resumen: string };
+type TrmInfo = Awaited<ReturnType<typeof fetchTRM>>;
+type HeroResponse = { rangos: Record<string, HeroRange> };
 
-export async function fetchAll({ trm = true } = {}) {
-  const trmReady = trm ? fetchTRM() : Promise.resolve(null);
+const fetchRateFigures = () => Promise.all([
+  getJSON<FundSummary>('/api/resumen', trmParam()),
+  getJSON<HeroResponse>('/api/grafica/hero', trmParam()),
+]);
+
+function applyRateFigures([resumen, hero]: Awaited<ReturnType<typeof fetchRateFigures>>) {
+  S.resumen = resumen;
+  S.hero = hero.rangos;
+}
+
+// The figures start at once with the rate the browser already has (none on the first load: the backend
+// uses the last valuation's); they are asked again only if the TRM that settles later is a different one,
+// so a slow third party never keeps the dashboard on skeletons.
+export async function fetchAll({ trm = true, onTrm }: { trm?: boolean; onTrm?: () => void } = {}) {
+  const trmReady: Promise<TrmInfo | null> = trm ? fetchTRM() : Promise.resolve(null);
+  const usedRate = currentTrm();
   let error = null;
   try {
-    const afterTrm = <T>(path: string) => trmReady.then(() => getJSON<T>(path, trmParam()));
-    const [data, resumen, participantes, heroData] = await Promise.all([
+    const [data, participantes, figures] = await Promise.all([
       getJSON<AllResponse>('/api/all'),
-      afterTrm<FundSummary>('/api/resumen'),
       getJSON<Participant[]>('/api/participantes'),
-      afterTrm<{ rangos: Record<string, HeroRange> }>('/api/grafica/hero'),
+      fetchRateFigures(),
     ]);
 
     S.ahora = data.ahora;
@@ -146,10 +168,18 @@ export async function fetchAll({ trm = true } = {}) {
     S.participantes = participantes;
     S.meta = data.meta;
     S.avisos = data.avisos;
-    S.resumen = resumen;
-    S.hero = heroData.rangos;
+    applyRateFigures(figures);
   } catch (err) {
     error = errorMessage(err);
   }
-  return { error, trm: await trmReady };
+  if (!error) {
+    void trmReady.then(async () => {
+      if (currentTrm() === usedRate) return;
+      try {
+        applyRateFigures(await fetchRateFigures());
+        onTrm?.();
+      } catch {}
+    });
+  }
+  return { error, trm: trmReady };
 }

@@ -1,4 +1,6 @@
 ALL_PEOPLE = "Todos"
+ALL_TYPES = "Todos"
+PARTICIPANT_LABELS = {"inactivo": "inactivo", "oculto": "Oculto", "activo": "Activo"}
 
 
 def year_current(year: int) -> str:

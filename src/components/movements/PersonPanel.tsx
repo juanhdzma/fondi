@@ -1,11 +1,11 @@
 import { useMemo } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { S, type PanelSide, type ParticipantPanel } from '../../state/state';
+import { S, type PanelSide, type ParticipantPanel, type Period } from '../../state/state';
 import { quickTransition, springTransition, revealWithExit, reveal } from '../../theme/motion';
 import { COP, fmt, fmt0, fmtSigned, fmtSignedPct } from '../../utils/format';
 import { tone } from '../../utils/tone';
 import { ParticipantBars } from '../charts/ParticipantBars';
-import { currentPeriodPoint, toPoints, type Period, type PeriodPoint } from '../charts/period-points';
+import { currentPeriodPoint, toPoints, type PeriodPoint } from '../charts/period-points';
 import { useRovingTabs } from '../common/useRovingTabs';
 import { ShareRing } from './ShareRing';
 

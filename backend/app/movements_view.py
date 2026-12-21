@@ -1,11 +1,11 @@
-import math
 import unicodedata
 from datetime import date
 
 from . import labels, messages
 from .dates import SHORT_MONTHS, range_cutoff, short_datetime
 from .domain import MOVEMENT_PERIOD_CUTOFFS, MOVEMENT_PERIOD_DEFAULT, MOVEMENT_TYPE_ALL
-from .messages import TIPO_LABELS
+from .figures import signed
+from .messages import TIPO_LABELS, half_up
 from .people import visible_names
 
 
@@ -25,13 +25,13 @@ def _withdrawal_share_pct(movimientos):
     return pct
 
 
-ROW_FIELDS = ("id", "fecha", "persona", "tipo", "monto")
+ROW_FIELDS = ("id", "fecha", "persona", "tipo")
 
 
 def _row(m, saldo_pct):
     return {
         **{field: m[field] for field in ROW_FIELDS},
-        "monto_firmado": m["monto"] if m["tipo"] == "aporte" else -m["monto"],
+        "monto_firmado": signed(m, m["monto"]),
         "etiqueta_tipo": TIPO_LABELS[m["tipo"]][0],
         "cuando": short_datetime(m["fecha"]),
         "detalle": messages.movimiento_detalle(m["tipo"], saldo_pct, m["monto_cop"], m["trm_dia"]),
@@ -50,7 +50,7 @@ def _matcher(query: str):
     amount = text.replace(".", "").replace(",", "")
     if not amount.isdigit():
         return lambda m: text in _plain(m["persona"])
-    return lambda m: text in _plain(m["persona"]) or amount in str(math.floor(m["monto"] + 0.5))
+    return lambda m: text in _plain(m["persona"]) or amount in str(half_up(m["monto"]))
 
 
 def build_vista(movimientos, log, participantes, today: date, *, persona="", tipo=MOVEMENT_TYPE_ALL, q="", periodo="todo"):

@@ -18,6 +18,8 @@ export type Meta = {
   tipos: MovementTypeInfo[];
   tipo_defecto: MovementType;
   filtro_tipos_todos: { valor: string; etiqueta: string };
+  filtro_personas_todos: { valor: string; etiqueta: string };
+  etiquetas_participante: { inactivo: string; oculto: string; activo: string };
   auth_aviso: string;
   busqueda_max: number;
   retiro_total: { recibo: string; monto: string; cuotas: string };
@@ -34,7 +36,7 @@ type HeroRangeInfo = { valor: string; nombre: string; corto: string; etiqueta: s
 
 type Freshness = { texto: string; obsoleta: boolean };
 
-export type Fund = { ultima: FundSnapshot | null; frescura: Freshness | null };
+export type Fund = { ultima: FundSnapshot | null; fecha_minima: string | null; frescura: Freshness | null };
 
 export type HeroPointData = {
   fecha: string;
@@ -64,7 +66,13 @@ export type MovementPreview = {
   nota: string | null;
 };
 
-export type FundPreview = { precio_cuota: number; cambio_pct: number; primer_registro: boolean };
+export type FundPreview = { precio_cuota: number; cambio_pct: number; aviso: string | null };
+
+export type TrmResponse = { trm: number; fresca: boolean };
+
+export type ParticipantRetiroTotal = { monto: number; valor_total_despues: number };
+
+export type WriteResult = { ok: boolean; message: string };
 
 export type ConversionPreview = { monto_cop: number; trm_aplicada: number; aviso: string | null };
 
@@ -78,7 +86,7 @@ export type Participant = {
   cuotas: number;
   valor_actual: number;
   posicion: number | null;
-  retiro_total: { monto: number; valor_total_despues: number } | null;
+  retiro_total: ParticipantRetiroTotal | null;
 };
 
 export type MovementRow = {
@@ -86,7 +94,6 @@ export type MovementRow = {
   fecha: string;
   persona: string;
   tipo: MovementType;
-  monto: number;
   monto_firmado: number;
   etiqueta_tipo: string;
   cuando: string;
@@ -142,6 +149,8 @@ export type ParticipantPanel = {
 
 export type Notice = { codigo: string; mensaje: string };
 
+export type FundStep = FundSummary['pasos'][number];
+
 export type SummaryParticipant = {
   nombre: string;
   participacion_pct: number;
@@ -171,7 +180,7 @@ export type FundSummary = {
   pasos: Array<{ etiqueta: string; hecho: boolean }>;
 };
 
-export const EMPTY_FUND: Fund = { ultima: null, frescura: null };
+export const EMPTY_FUND: Fund = { ultima: null, fecha_minima: null, frescura: null };
 
 export const EMPTY_HERO_RANGE: HeroRange = {
   puntos: [],
@@ -202,6 +211,8 @@ export const EMPTY_META: Meta = {
   tipos: [],
   tipo_defecto: '',
   filtro_tipos_todos: { valor: '', etiqueta: '' },
+  filtro_personas_todos: { valor: '', etiqueta: '' },
+  etiquetas_participante: { inactivo: '', oculto: '', activo: '' },
   auth_aviso: '',
   busqueda_max: 0,
   retiro_total: { recibo: '', monto: '', cuotas: '' },

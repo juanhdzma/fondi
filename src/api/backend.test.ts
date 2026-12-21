@@ -1,25 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EMPTY_FUND, EMPTY_META, EMPTY_SUMMARY, S } from '../state/state';
+import { calls, FONDO, HERO, inits, json, serve, stubNetwork, TRM_URL, trmBody, type Init } from './network-stub';
 import { exportUrl, fetchAll, fetchConversionPreview, fetchFundPreview, fetchMovementPreview, fetchTRM, parseResponse, postFondo, postImportXlsx, postMovimiento, postParticipante, verifyAdmin } from './backend';
 
-const TRM_URL = '/api/trm';
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
-
 let store: Map<string, string>;
-type Init = RequestInit & { headers: Record<string, string>; body: string };
-
-let calls: string[];
-let inits: Init[];
-
-function stubNetwork(handler: (url: string, init?: Init) => Response | Promise<Response>) {
-  calls = [];
-  inits = [];
-  vi.stubGlobal('fetch', vi.fn(async (url: unknown, init?: RequestInit) => {
-    calls.push(String(url));
-    inits.push(init as Init);
-    return handler(String(url), init as Init);
-  }));
-}
 
 beforeEach(() => {
   store = new Map();
@@ -37,22 +21,6 @@ beforeEach(() => {
 });
 
 afterEach(() => vi.unstubAllGlobals());
-
-const trmBody = (trm = 4000, fresca = true) => json({ trm, fresca });
-const HERO = { rangos: { '1M': { puntos: [], cambio_pct: null, cambio_cop_pct: null, cambio_trm_pct: null, spots: { usd: null, cop: null, trm: null } } } };
-const FONDO = { ultima: { valor_total: 1 }, frescura: { texto: 'Actualizado hoy', obsoleta: false } };
-
-type Reply = Response | Promise<Response>;
-
-function serve({ all = {}, trm = trmBody(), resumen = EMPTY_SUMMARY, hero = HERO }: { all?: object; trm?: Reply | (() => Reply); resumen?: unknown; hero?: unknown } = {}) {
-  stubNetwork(url => {
-    if (url.includes(TRM_URL)) return typeof trm === 'function' ? trm() : trm;
-    if (url.includes('/api/resumen')) return json(resumen);
-    if (url.includes('/api/grafica/hero')) return json(hero);
-    if (url.includes('/api/participantes')) return json([]);
-    return json({ ahora: '2026-06-10T09:30', fondo: FONDO, meta: EMPTY_META, avisos: [], participantes_resumen: '', ...all });
-  });
-}
 
 describe('fetchTRM', () => {
   it('stores the rate from the backend as real and caches it', async () => {
@@ -112,14 +80,15 @@ describe('fetchAll', () => {
     serve({ all: { meta, avisos } });
     const result = await fetchAll({ trm: false });
     expect(calls.some(url => url.includes(TRM_URL))).toBe(false);
-    expect(result).toEqual({ error: null, trm: null });
+    expect(result.error).toBeNull();
+    expect(await result.trm).toBeNull();
   });
 
   it('by default asks for the rate and stores meta, notices and the fund block', async () => {
     serve({ all: { meta, avisos } });
     const result = await fetchAll();
     expect(calls.some(url => url.includes(TRM_URL))).toBe(true);
-    expect(result.trm?.real).toBe(true);
+    expect((await result.trm)?.real).toBe(true);
     expect(S.meta.auth_aviso).toBe('Tras 10 intentos fallidos...');
     expect(S.avisos).toHaveLength(1);
     expect(S.fondo).toEqual(FONDO);
@@ -139,48 +108,12 @@ describe('fetchAll', () => {
   });
 });
 
-describe('fetchAll and the summary', () => {
-  const resumen = { ...EMPTY_SUMMARY, tiene_valuacion: true, valor_total: 1234 };
-  const resumenCall = () => calls.find(url => url.includes('/api/resumen'));
-
-  it('stores the summary the backend computes', async () => {
-    serve({ resumen });
-    await fetchAll({ trm: false });
-    expect(S.resumen).toEqual(resumen);
-  });
-
-  it('sends the real rate it just fetched', async () => {
-    serve({ trm: trmBody(4100), resumen });
-    await fetchAll();
-    expect(resumenCall()).toMatch(/\/api\/resumen\?trm=4100$/);
-  });
-
-  it('never sends the emergency rate: the backend uses the one of the last valuation', async () => {
-    serve({ trm: () => json({}, 502), resumen });
-    await fetchAll();
-    expect(resumenCall()).toMatch(/\/api\/resumen$/);
-  });
-
-  it('after a save it reuses the real rate it already has', async () => {
-    serve({ resumen });
-    S.trm = 3950;
-    S.trmReal = true;
-    await fetchAll({ trm: false });
-    expect(resumenCall()).toMatch(/\?trm=3950$/);
-  });
-
-  it('an error from /api/resumen is returned without throwing', async () => {
-    stubNetwork(url => (url.includes('/api/resumen') ? json({ detail: 'Resumen: TRM inválida' }, 422) : json(url.includes('hero') ? HERO : { historial: [], movimientos: [], participantes_config: [] })));
-    expect((await fetchAll({ trm: false })).error).toBe('Resumen: TRM inválida');
-  });
-});
-
 describe('fetchAll with errors', () => {
   it('a 500 from /api/all returns the error and the rate carries on', async () => {
     stubNetwork(url => (url.includes(TRM_URL) ? trmBody(4100) : json({}, 500)));
     const result = await fetchAll();
     expect(result.error).toBe('El servidor respondió con error 500');
-    expect(result.trm?.real).toBe(true);
+    expect((await result.trm)?.real).toBe(true);
     expect(S.trm).toBe(4100);
   });
 

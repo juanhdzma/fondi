@@ -1,16 +1,10 @@
 import { motion } from 'motion/react';
+import type { FundStep } from '../../state/state';
 import { springTransition, reveal } from '../../theme/motion';
 import { Icon } from './Icon';
 
 export function LoadError({ message, hasData, onRetry }: { message: string; hasData: boolean; onRetry: () => void }) {
-  if (hasData) {
-    return (
-      <div className="stale-note" role="alert">
-        <span>No se pudo actualizar; se muestran los últimos datos cargados.</span>
-        <button type="button" onClick={onRetry}>Reintentar</button>
-      </div>
-    );
-  }
+  if (hasData) return <InlineError message="No se pudo actualizar; se muestran los últimos datos cargados." onRetry={onRetry} />;
   return (
     <motion.section className="card state-card" role="alert" {...reveal(springTransition)}>
       <span className="state-icon error" aria-hidden="true">
@@ -32,7 +26,7 @@ export function InlineError({ message, onRetry }: { message: string; onRetry: ()
   );
 }
 
-export function SetupSteps({ title, steps, onAction }: { title: string; steps: Array<{ etiqueta: string; hecho: boolean }>; onAction: () => void }) {
+export function SetupSteps({ title, steps, onAction }: { title: string; steps: FundStep[]; onAction: () => void }) {
   const next = steps.findIndex(step => !step.hecho);
   return (
     <motion.section className="card state-card" {...reveal(springTransition)}>

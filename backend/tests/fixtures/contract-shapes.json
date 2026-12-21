@@ -7,6 +7,7 @@
     "participantes_resumen"
   ],
   "fondo": [
+    "fecha_minima",
     "frescura",
     "ultima"
   ],
@@ -14,6 +15,8 @@
     "auth_aviso",
     "busqueda_max",
     "etiqueta_monto",
+    "etiquetas_participante",
+    "filtro_personas_todos",
     "filtro_tipos_todos",
     "periodo_grafica_defecto",
     "periodo_movimientos_defecto",
@@ -80,9 +83,9 @@
     "precio_despues"
   ],
   "preview_fondo": [
+    "aviso",
     "cambio_pct",
-    "precio_cuota",
-    "primer_registro"
+    "precio_cuota"
   ],
   "preview_conversion": [
     "aviso",
@@ -204,9 +207,47 @@
     "etiqueta_tipo",
     "fecha",
     "id",
-    "monto",
     "monto_firmado",
     "persona",
     "tipo"
+  ],
+  "aviso_fondo": [
+    "codigo",
+    "mensaje"
+  ],
+  "escritura": [
+    "message",
+    "ok"
+  ],
+  "hero_spot": [
+    "at",
+    "max",
+    "min"
+  ],
+  "hero_spots": [
+    "cop",
+    "trm",
+    "usd"
+  ],
+  "trm": [
+    "fresca",
+    "trm"
+  ],
+  "panel_aviso": [
+    "detalle",
+    "titulo"
+  ],
+  "retiro_total": [
+    "monto",
+    "valor_total_despues"
+  ],
+  "meta_filtro_personas_todos": [
+    "etiqueta",
+    "valor"
+  ],
+  "meta_etiquetas_participante": [
+    "activo",
+    "inactivo",
+    "oculto"
   ]
 }

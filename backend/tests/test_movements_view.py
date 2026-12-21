@@ -44,7 +44,7 @@ def test_groups_by_month_newest_first_and_chips_follow_position():
 def test_movements_on_the_same_date_are_listed_newest_first():
     rows = with_ids([{**ROWS[1], "monto": amount} for amount in (1, 2, 3)])
     result = build_vista(rows, LOG, [], TODAY)
-    assert [item["monto"] for item in result["grupos"][0]["items"]] == [3, 2, 1]
+    assert [item["monto_firmado"] for item in result["grupos"][0]["items"]] == [3, 2, 1]
 
 
 def test_a_months_period_counts_calendar_months_and_clamps_the_day():
@@ -71,3 +71,31 @@ def test_every_month_gets_its_own_title(month, title):
     rows = with_ids([{**ROWS[1], "fecha": f"{month}-10"}])
     group = build_vista(rows, LOG, [], date(2027, 1, 20))["grupos"][0]
     assert (group["mes"], group["titulo"], group["anio"]) == (month, title, "2026")
+
+
+def test_search_matches_a_part_of_the_name_and_not_only_the_whole_name():
+    assert vista(q="so") == [("Sofía", "2026-09-14")]
+    assert vista(q="na") == [("Ana", "2026-09-20"), ("Ana", "2026-08-15")]
+
+
+def test_a_digit_query_with_letters_searches_only_names():
+    assert vista(q="zz1") == []
+
+
+def test_the_empty_message_depends_on_whether_any_filter_is_active():
+    only_period = build_vista([], LOG, [], TODAY, periodo="30d")
+    nothing = build_vista([], LOG, [], TODAY)
+
+    assert only_period["vacio"] != nothing["vacio"]
+    assert "coincide" in only_period["vacio"]["texto"]
+
+
+def test_movements_on_the_same_date_keep_the_newest_first():
+    rows = with_ids([
+        {**ROWS[2], "fecha": "2026-09-20", "monto": 1},
+        {**ROWS[2], "fecha": "2026-09-20", "monto": 2},
+        {**ROWS[2], "fecha": "2026-09-20", "monto": 3},
+    ])
+    result = build_vista(rows, LOG, [], TODAY)
+
+    assert [m["id"] for m in result["grupos"][0]["items"]] == [3, 2, 1]

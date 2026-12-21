@@ -79,4 +79,31 @@ describe('usePreview', () => {
     await act(async () => release(20));
     expect(result.current.data).toBe(20);
   });
+
+  it('keeps the answer that was set by hand when the debounced input catches up to it', async () => {
+    const load = vi.fn(async (input: { monto: number }) => input.monto * 2);
+    const { result, rerender } = renderHook(({ monto }) => usePreview({ monto }, load), { initialProps: { monto: 1 } });
+    await flush();
+    rerender({ monto: 5 });
+    act(() => result.current.set(777));
+    load.mockClear();
+
+    await flush();
+
+    expect(load).not.toHaveBeenCalled();
+    expect(result.current.data).toBe(777);
+  });
+
+  it('asks again when the input changes after the answer that was set by hand', async () => {
+    const load = vi.fn(async (input: { monto: number }) => input.monto * 2);
+    const { result, rerender } = renderHook(({ monto }) => usePreview({ monto }, load), { initialProps: { monto: 1 } });
+    await flush();
+    rerender({ monto: 5 });
+    act(() => result.current.set(777));
+    await flush();
+    rerender({ monto: 6 });
+    await flush();
+
+    expect(result.current.data).toBe(12);
+  });
 });

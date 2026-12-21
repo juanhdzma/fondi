@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import app.movement_flow as movement_flow
-import app.routes as routes
+import app.writes as writes
 from app.main import create_app
 
 from .helpers import ADMIN, HIST_HEADER, MOV_HEADER, aporte, db_rows, import_sheets, retiro
@@ -38,6 +38,7 @@ def test_retiro_and_retiro_total_have_their_own_message(client):
 
 
 def test_valuation_responds_with_message(client):
+    post(client, "/api/movimiento", aporte(fecha="2026-01-09"))
     r = post(client, "/api/fondo", {"fecha": "2026-01-10", "valor_total": 1103.91, "trm": 4000})
     assert r.json() == {"ok": True, "message": "Valuación del fondo en US$ 1.103,91 guardada"}
 
@@ -61,6 +62,8 @@ def test_all_exposes_meta_from_the_real_constants(client):
         ],
         "tipo_defecto": "aporte",
         "filtro_tipos_todos": {"valor": "all", "etiqueta": "Todos"},
+        "filtro_personas_todos": {"valor": "", "etiqueta": "Todos"},
+        "etiquetas_participante": {"inactivo": "inactivo", "oculto": "Oculto", "activo": "Activo"},
         "auth_aviso": "Tras 10 intentos fallidos en 5 minutos, el acceso se bloquea unos minutos.",
         "busqueda_max": 80,
         "retiro_total": {"recibo": "RETIRO TOTAL", "monto": "Monto recibido", "cuotas": "(todas)"},
@@ -142,9 +145,9 @@ def test_aporte_keeps_the_cop_and_trm_sent(client):
 
 
 def test_missing_trm_uses_the_latest_from_the_history(client):
-    post(client, "/api/fondo", {"fecha": "2026-01-01", "valor_total": 100, "trm": 3900})
+    post(client, "/api/movimiento", aporte(fecha="2026-01-01", fondo={"valor_total": 100, "trm": 3900}))
 
-    r = post(client, "/api/movimiento", aporte(fondo={"valor_total": 100, "trm": None}))
+    r = post(client, "/api/movimiento", aporte(persona="Beto", fecha="2026-01-10", fondo={"valor_total": 200, "trm": None}))
     assert r.status_code == 201
     assert db_rows("historial_fondo")[-1]["trm"] == 3900
 
@@ -214,7 +217,7 @@ def test_concurrent_full_balance_withdrawals_let_only_one_through(client, monkey
     post(client, "/api/movimiento", aporte())
     second_request_started = threading.Event()
     begin_write_calls = []
-    original_begin, original_sum = routes.begin_write, movement_flow.sum_cuotas
+    original_begin, original_sum = writes.begin_write, movement_flow.person_cuotas
 
     def counting_begin_write(conn):
         begin_write_calls.append(1)
@@ -222,13 +225,13 @@ def test_concurrent_full_balance_withdrawals_let_only_one_through(client, monkey
             second_request_started.set()
         original_begin(conn)
 
-    def sum_cuotas_after_the_other_request_arrived(*args, **kwargs):
+    def person_cuotas_after_the_other_request_arrived(*args, **kwargs):
         result = original_sum(*args, **kwargs)
         second_request_started.wait(timeout=10)
         return result
 
-    monkeypatch.setattr(routes, "begin_write", counting_begin_write)
-    monkeypatch.setattr(movement_flow, "sum_cuotas", sum_cuotas_after_the_other_request_arrived)
+    monkeypatch.setattr(writes, "begin_write", counting_begin_write)
+    monkeypatch.setattr(movement_flow, "person_cuotas", person_cuotas_after_the_other_request_arrived)
 
     with concurrent.futures.ThreadPoolExecutor(2) as pool:
         futures = [pool.submit(post, client, "/api/movimiento", retiro(retiro_total=True)) for _ in range(2)]
@@ -262,9 +265,9 @@ def test_logs_use_repr_for_user_text(client, caplog):
 
 def test_every_write_route_takes_the_write_lock_once(client, monkeypatch):
     calls = []
-    original = routes.begin_write
-    monkeypatch.setattr(routes, "begin_write", lambda conn: (calls.append(1), original(conn))[1])
+    original = writes.begin_write
+    monkeypatch.setattr(writes, "begin_write", lambda conn: (calls.append(1), original(conn))[1])
     post(client, "/api/participante", {"fecha": "2026-01-01", "nombre": "Zeta", "accion": "agregar"})
-    post(client, "/api/fondo", {"fecha": "2026-01-01", "valor_total": 10, "trm": 4000})
     post(client, "/api/movimiento", aporte(persona="Zeta"))
+    post(client, "/api/fondo", {"fecha": "2026-01-11", "valor_total": 10, "trm": 4000})
     assert len(calls) == 3

@@ -4,13 +4,13 @@ import { EMPTY_META, S, type MovementGroup, type MovementRow } from '../../state
 import { MovementTimeline } from './MovementTimeline';
 
 const row = (over: Partial<MovementRow>): MovementRow => ({
-  id: 1, fecha: '2026-04-02T09:30', persona: 'Ana', tipo: 'aporte', monto: 100, monto_firmado: 100, etiqueta_tipo: 'Aporte', cuando: '2 abr, 09:30', detalle: '$ 400.000 · TRM 4.000', ...over,
+  id: 1, fecha: '2026-04-02T09:30', persona: 'Ana', tipo: 'aporte', monto_firmado: 100, etiqueta_tipo: 'Aporte', cuando: '2 abr, 09:30', detalle: '$ 400.000 · TRM 4.000', ...over,
 });
 
 const groups: MovementGroup[] = [
   { mes: '2026-04', titulo: 'Abr', anio: '2026', conteo: '2 mov.', items: [
     row({}),
-    row({ id: 2, tipo: 'retiro', monto: 10, monto_firmado: -10, etiqueta_tipo: 'Retiro', detalle: 'Retiró 10,00% de su saldo', cuando: '1 abr' }),
+    row({ id: 2, tipo: 'retiro', monto_firmado: -10, etiqueta_tipo: 'Retiro', detalle: 'Retiró 10,00% de su saldo', cuando: '1 abr' }),
   ] },
 ];
 

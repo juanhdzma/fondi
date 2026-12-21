@@ -3,8 +3,7 @@ import datetime as dt
 import re
 
 from . import messages
-from .config import STALE_AFTER_DAYS
-from .domain import DomainError
+from .domain import STALE_AFTER_DAYS, DomainError
 
 # Colombia has no daylight saving: a fixed offset avoids depending on tzdata in the slim image.
 BOGOTA = dt.timezone(dt.timedelta(hours=-5))
@@ -37,8 +36,8 @@ def today_local(now: dt.datetime | None = None) -> dt.date:
     return (now or utc_now()).astimezone(BOGOTA).date()
 
 
-def reject_future(fecha: str) -> str:
-    limit = now_local() if len(fecha) > 10 else today_local().isoformat()
+def reject_future(fecha: str, now: dt.datetime | None = None) -> str:
+    limit = now_local(now) if len(fecha) > 10 else today_local(now).isoformat()
     if fecha[:16] > limit:
         raise DomainError(messages.fecha_futura())
     return fecha

@@ -1,4 +1,6 @@
-import type { Meta, MovementTypeInfo } from '../state/state';
+import { S, type Meta, type MovementTypeInfo } from '../state/state';
+
+export const movementTypeInfo = (type: string) => S.meta.tipos.find(info => info.valor === type);
 
 export const typeFormOptions = (tipos: readonly MovementTypeInfo[]) =>
   tipos.map(info => ({ value: info.valor, label: info.etiqueta, className: info.tono }));

@@ -1,10 +1,9 @@
 from datetime import date
 
 from .dates import range_cutoff
-from .domain import HERO_RANGES, period_gain_pct
+from .domain import HERO_MAX_LINE_POINTS, HERO_RANGES, period_gain_pct
 from .figures import cop_resolver, cumulative, daily_snapshots, lttb_indices, resolve_trm
 
-MAX_LINE_POINTS = 150
 POINT_FIELDS = ("fecha", "eje", "ganancia_periodo", "cambio_pct")
 DAY_MS = 86_400_000
 HALF_DAY_MS = DAY_MS // 2
@@ -23,7 +22,6 @@ def range_spot(series, today):
 
 def graph_rows(snapshots, movimientos, trm):
     days = {h["fecha"][:10]: h for h in snapshots}
-    retiros = {m["fecha"] for m in movimientos if m["tipo"] == "retiro"}
     rows = []
     for h, _, usd, cop in cumulative(movimientos, snapshots, cop_resolver(days, trm)):
         row_trm = h["trm"] or trm
@@ -31,7 +29,7 @@ def graph_rows(snapshots, movimientos, trm):
             "fecha": h["fecha"], "valor": h["valor_total"], "aportado": usd, "ganancia": h["valor_total"] - usd,
             "ganancia_cop": h["valor_total"] * row_trm - cop, "trm": row_trm, "precio_cuota": h["precio_cuota"],
         })
-    return [row for row in rows if row["fecha"] not in retiros]
+    return rows
 
 
 def filtered_with_fill(source, cutoff, today):
@@ -51,7 +49,7 @@ def _timestamp(point):
     return _day(point["eje"]).toordinal() * DAY_MS + (0 if point["recortado"] else HALF_DAY_MS)
 
 
-def downsample(points, budget=MAX_LINE_POINTS):
+def downsample(points, budget=HERO_MAX_LINE_POINTS):
     if len(points) <= budget:
         return points
     kept = lttb_indices([_timestamp(p) for p in points], [p["ganancia"] for p in points], budget)

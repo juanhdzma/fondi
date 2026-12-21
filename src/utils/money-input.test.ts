@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fmtMoneyInput, parseMoneyValue } from './money-input';
+import { fmtMoneyInput, parseMoneyValue, pastedAsLocalDecimal } from './money-input';
 
 function fakeInput(value: string, caret = value.length) {
   const input = {
@@ -84,5 +84,26 @@ describe('parseMoneyValue', () => {
 
   it('reads the dot as a thousands separator, never as a decimal', () => {
     expect(parseMoneyValue('1.5')).toBe(15);
+  });
+});
+
+describe('pastedAsLocalDecimal', () => {
+  it.each([
+    ['1234.56', '1234,56'],
+    ['1,234.56', '1234,56'],
+    ['0.5', '0,5'],
+    [' 12.5 ', '12,5'],
+  ])('reads %s as a decimal number', (pasted, expected) => {
+    expect(pastedAsLocalDecimal(pasted)).toBe(expected);
+  });
+
+  it.each(['1.234', '1.234.567', '1234,56', '12.345,67', '1,234', 'abc', '1.2.3'])('leaves %s to the normal formatting', pasted => {
+    expect(pastedAsLocalDecimal(pasted)).toBeNull();
+  });
+
+  it('ends up as the right amount once formatted', () => {
+    const el = fakeInput(pastedAsLocalDecimal('1234.56')!);
+    fmtMoneyInput(el, 2);
+    expect(parseMoneyValue(el.value)).toBe(1234.56);
   });
 });

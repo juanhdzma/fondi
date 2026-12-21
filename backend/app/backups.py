@@ -39,6 +39,10 @@ def _free_target(path: str, kind: str, now: dt.datetime) -> str:
         now += dt.timedelta(microseconds=1)
 
 
+def _quick_check(connection) -> str:
+    return connection.execute("PRAGMA quick_check").fetchone()[0]
+
+
 def backup_db(path: str, kind: str = PREIMPORT, now: dt.datetime | None = None) -> str | None:
     if not os.path.isfile(path):
         return None
@@ -51,6 +55,8 @@ def backup_db(path: str, kind: str = PREIMPORT, now: dt.datetime | None = None) 
         destination = sqlite3.connect(partial)
         try:
             source.backup(destination)
+            if kind == AUTO and _quick_check(destination) != "ok":
+                raise sqlite3.DatabaseError("quick_check falló en el backup")
         finally:
             destination.close()
         os.chmod(partial, 0o600)

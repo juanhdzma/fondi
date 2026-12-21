@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
-import type { SummaryParticipant } from '../../state/state';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { EMPTY_META, S, type SummaryParticipant } from '../../state/state';
 import { ParticipantsCard } from './ParticipantsCard';
 
 const colors = { pos: '#0a0', neg: '#a00', muted: '#888' };
@@ -12,6 +12,7 @@ const show = (participants = [person('Ana'), person('Beto', { activo: false })],
   render(<ParticipantsCard participants={participants} hiddenPercentage={hidden} colors={colors} />);
 const row = (name: string) => screen.getByRole('button', { name: new RegExp(`^Resaltar a ${name}`) });
 
+beforeEach(() => { S.meta = { ...EMPTY_META, etiquetas_participante: { inactivo: 'inactivo', oculto: 'Oculto', activo: 'Activo' } }; });
 afterEach(cleanup);
 
 describe('ParticipantsCard', () => {
@@ -19,6 +20,7 @@ describe('ParticipantsCard', () => {
     show([person('Ana'), person('Beto', { activo: false })], 12);
     expect(screen.getByText('inactivo').closest('.p-row')?.textContent).toContain('Beto');
     expect(document.querySelector('.p-row-hidden')?.textContent).toContain('12%');
+    expect(document.querySelector('.p-row-hidden')?.textContent).toContain('Oculto');
     expect(document.querySelectorAll('.share-bar span')).toHaveLength(3);
   });
 

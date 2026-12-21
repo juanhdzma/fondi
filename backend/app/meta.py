@@ -14,7 +14,9 @@ def build_meta() -> dict:
             for tipo in TIPOS
         ],
         "tipo_defecto": TIPO_DEFAULT,
-        "filtro_tipos_todos": {"valor": MOVEMENT_TYPE_ALL, "etiqueta": labels.ALL_PEOPLE},
+        "filtro_tipos_todos": {"valor": MOVEMENT_TYPE_ALL, "etiqueta": labels.ALL_TYPES},
+        "filtro_personas_todos": {"valor": "", "etiqueta": labels.ALL_PEOPLE},
+        "etiquetas_participante": labels.PARTICIPANT_LABELS,
         "auth_aviso": messages.auth_aviso(AUTH_MAX_FAILS, AUTH_WINDOW_S),
         "busqueda_max": NAME_MAX_LENGTH,
         "retiro_total": labels.RETIRO_TOTAL,

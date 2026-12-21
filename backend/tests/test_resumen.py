@@ -1,9 +1,11 @@
 import json
+from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
 
 from app.db import get_conn, insert_row
+from app.domain import SPARKLINE_MAX_POINTS
 from app.figures import resolve_trm
 from app.summary import build_resumen
 
@@ -80,7 +82,6 @@ def test_a_non_positive_trm_query_is_rejected_like_the_body_field(client, value)
 
 @pytest.mark.team
 def test_resumen_is_public_and_not_cached_by_writes(client):
-    from .helpers import ADMIN, aporte
 
     assert client.get("/api/resumen").status_code == 200
     client.post("/api/movimiento", headers=ADMIN, json=aporte(monto=1000, fondo={"valor_total": 1000, "trm": 4000}))
@@ -91,7 +92,6 @@ def test_resumen_is_public_and_not_cached_by_writes(client):
 
 
 def test_a_float_residue_of_shares_is_not_listed_as_a_participant():
-    from app.summary import build_resumen
     historial = [{"fecha": "2026-01-01", "valor_total": 100, "precio_cuota": 1, "cuotas_circ": 100, "trm": 4000}]
     movs = [
         {"fecha": "2026-01-01", "persona": "Ana", "tipo": "aporte", "monto": 100, "precio_cuota_dia": 1, "cuotas": 100, "monto_cop": 400000, "trm_dia": 4000},
@@ -133,9 +133,7 @@ def test_the_latest_rate_is_resolved_whatever_the_row_order():
 
 
 def test_long_histories_are_thinned_to_the_sparkline_budget_keeping_the_extremes():
-    from datetime import date, timedelta
 
-    from app.config import SPARKLINE_MAX_POINTS
 
     start = date(2024, 1, 1)
     days = [(start + timedelta(days=i)).isoformat() for i in range(400)]

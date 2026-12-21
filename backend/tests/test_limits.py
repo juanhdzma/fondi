@@ -7,7 +7,8 @@ from app.limits import BodySizeLimit
 
 from .helpers import ADMIN, XLSX, aporte, import_sheets
 
-MAX_BODY = config.MAX_IMPORT_BYTES + config.REQUEST_BODY_MARGIN_BYTES
+MAX_BODY = config.JSON_BODY_MAX_BYTES
+MAX_IMPORT_BODY = config.MAX_IMPORT_BYTES + config.REQUEST_BODY_MARGIN_BYTES
 JSON_HEADERS = {"Content-Type": "application/json"}
 
 pytestmark = pytest.mark.team
@@ -29,8 +30,8 @@ def test_a_body_of_exactly_the_limit_is_read_by_the_app(client):
 
 def test_chunked_body_over_the_limit_is_cut_off(client):
     def chunks():
-        for _ in range(7):
-            yield b"x" * (1024 * 1024)
+        for _ in range(2):
+            yield b"x" * MAX_BODY
 
     assert client.post("/api/movimiento", content=chunks(), headers=JSON_HEADERS).status_code == 413
 
@@ -119,3 +120,12 @@ def test_a_rejected_body_stops_the_app_from_reading_and_answers_once():
     asyncio.run(run())
     assert sent.count("http.response.start") == 1
     assert len(received) <= 3
+
+
+def test_json_endpoints_cap_the_body_at_64_kb_but_the_import_keeps_its_own_limit(client):
+    assert client.post("/api/fondo", content=b"x" * (MAX_BODY + 1), headers=JSON_HEADERS).status_code == 413
+
+    r = client.post("/api/import", content=b"x" * (MAX_BODY + 1), headers=ADMIN)
+
+    assert r.status_code != 413
+    assert MAX_IMPORT_BODY > MAX_BODY

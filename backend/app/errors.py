@@ -41,8 +41,8 @@ _MESSAGES = {
     "greater_than": lambda ctx: messages.must_be_greater(ctx["gt"]),
     "greater_than_equal": lambda ctx: messages.must_be_at_least(ctx["ge"]),
     "less_than_equal": lambda ctx: messages.must_be_at_most(ctx["le"]),
-    "string_too_short": lambda ctx: f"debe tener al menos {ctx['min_length']} caracteres",
-    "string_too_long": lambda ctx: f"no puede pasar de {ctx['max_length']} caracteres",
+    "string_too_short": lambda ctx: messages.at_least_characters(ctx["min_length"]),
+    "string_too_long": lambda ctx: messages.nombre_largo(ctx["max_length"]),
     "value_error": lambda ctx: str(ctx["error"]),
     "missing": lambda ctx: "es obligatorio",
     "finite_number": lambda ctx: "debe ser un número finito",
@@ -94,7 +94,7 @@ async def http_error_handler(request: Request, exc: HTTPException):
 
 async def unexpected_error_handler(request: Request, exc: Exception):
     if isinstance(exc, sqlite3.OperationalError) and "locked" in str(exc).lower():
-        log.warning("base de datos ocupada path=%s", request.url.path)
+        log.warning("base de datos ocupada path=%r", request.url.path)
         return JSONResponse({"detail": http_messages.FUND_BUSY}, status_code=503)
-    log.error("error no controlado path=%s", request.url.path, exc_info=exc)
+    log.error("error no controlado path=%r", request.url.path, exc_info=exc)
     return JSONResponse({"detail": http_messages.UNEXPECTED_ERROR}, status_code=500)

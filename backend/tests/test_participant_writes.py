@@ -1,6 +1,6 @@
 import pytest
 
-from .helpers import ADMIN, db_rows
+from .helpers import ADMIN, aporte, db_rows, retiro
 
 
 @pytest.mark.parametrize("accion", ["agregar", "quitar", "ocultar", "mostrar"])
@@ -35,7 +35,6 @@ def _participante(client, nombre, accion, fecha="2026-01-10T00:00"):
 
 
 def _aporte(client, persona, **over):
-    from .helpers import aporte
     return client.post("/api/movimiento", headers=ADMIN, json=aporte(persona=persona, **over))
 
 
@@ -89,3 +88,27 @@ def test_a_hidden_participant_still_receives_movements(client):
     _participante(client, "Ana", "agregar", "2026-01-01T00:00")
     _participante(client, "Ana", "ocultar", "2026-01-02T00:00")
     assert _aporte(client, "Ana").status_code == 201
+
+
+@pytest.mark.parametrize("name", [".", "..", " . . ", "..."])
+def test_a_name_made_only_of_dots_is_rejected(client, name):
+    r = client.post("/api/participante", headers=ADMIN, json={"fecha": "2026-01-10T00:00", "nombre": name, "accion": "agregar"})
+
+    assert r.status_code == 422
+    assert "Nombre" in r.json()["detail"]
+    assert db_rows("participantes_config") == []
+
+
+def test_wildcard_characters_in_names_never_mix_balances(client):
+    for name in ("Ana", "A_a", "%"):
+        client.post("/api/participante", headers=ADMIN, json={"fecha": "2026-01-01T00:00", "nombre": name, "accion": "agregar"})
+    client.post("/api/movimiento", headers=ADMIN, json=aporte(persona="Ana", fecha="2026-01-02T00:00", monto=100, fondo={"valor_total": 100, "trm": 4000}))
+    client.post("/api/movimiento", headers=ADMIN, json=aporte(persona="A_a", fecha="2026-01-03T00:00", monto=50, fondo={"valor_total": 150, "trm": 4000}))
+    client.post("/api/movimiento", headers=ADMIN, json=aporte(persona="%", fecha="2026-01-04T00:00", monto=10, fondo={"valor_total": 160, "trm": 4000}))
+
+    for name, cuotas in (("Ana", 100), ("A_a", 50), ("%", 10)):
+        r = client.post("/api/movimiento", headers=ADMIN, json=retiro(
+            persona=name, fecha="2026-01-05T00:00", monto=1, retiro_total=True, fondo={"valor_total": 100, "trm": 4000},
+        ))
+        assert r.status_code == 201, r.text
+        assert db_rows("movimientos")[-1]["cuotas"] == pytest.approx(-cuotas)

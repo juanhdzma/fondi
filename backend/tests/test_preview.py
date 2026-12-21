@@ -70,12 +70,21 @@ def test_preview_is_public_and_writes_nothing(client):
     assert db_rows("movimientos") == []
 
 
-def test_fund_preview_first_record_and_changes(client):
-    first = client.get("/api/fondo/preview?valor_total=500").json()
-    assert first == {"precio_cuota": 1, "cambio_pct": 0.0, "primer_registro": True}
+def test_fund_preview_prices_the_share_and_reports_the_change(client):
     client.post("/api/movimiento", headers=ADMIN, json=aporte())
     later = client.get("/api/fondo/preview?valor_total=110").json()
-    assert later["precio_cuota"] == pytest.approx(1.1) and later["cambio_pct"] == pytest.approx(10) and later["primer_registro"] is False
+    assert later == {"precio_cuota": pytest.approx(1.1), "cambio_pct": pytest.approx(10), "aviso": None}
+
+
+@pytest.mark.parametrize("value,expected", [
+    (150, None), (50.01 * 2, None),
+    (151, "Confirma: la cuota sube 51% de un solo golpe; el valor no se puede corregir después."),
+    (40, "Confirma: la cuota baja 60% de un solo golpe; el valor no se puede corregir después."),
+])
+def test_fund_preview_warns_when_the_share_price_moves_more_than_half(client, value, expected):
+    client.post("/api/movimiento", headers=ADMIN, json=aporte(monto=100, fondo={"valor_total": 100, "trm": 3300}))
+
+    assert client.get(f"/api/fondo/preview?valor_total={value}").json()["aviso"] == expected
 
 
 def test_fund_preview_needs_shares_once_there_is_history(client):
@@ -87,14 +96,15 @@ def test_fund_preview_needs_shares_once_there_is_history(client):
 
 
 def test_all_carries_the_last_valuation_the_meta_and_no_raw_tables(client):
-    assert client.get("/api/all").json()["fondo"] == {"ultima": None, "frescura": None}
+    assert client.get("/api/all").json()["fondo"] == {"ultima": None, "fecha_minima": None, "frescura": None}
     client.post("/api/movimiento", headers=ADMIN, json=aporte(fecha="2026-01-10T09:00"))
     client.post("/api/fondo", headers=ADMIN, json={"fecha": "2026-01-10T18:00", "valor_total": 130, "trm": 3300})
-    client.post("/api/fondo", headers=ADMIN, json={"fecha": "2026-01-09T10:00", "valor_total": 90, "trm": 3300})
-    assert [h["fecha"][:10] for h in db_all()["historial"]] == ["2026-01-09", "2026-01-10"]
+    client.post("/api/fondo", headers=ADMIN, json={"fecha": "2026-01-11T10:00", "valor_total": 90, "trm": 3300})
+    assert [h["fecha"][:10] for h in db_all()["historial"]] == ["2026-01-10", "2026-01-11"]
     body = client.get("/api/all").json()
     assert set(body) == {"ahora", "fondo", "meta", "avisos", "participantes_resumen"}
-    assert body["fondo"]["ultima"] == {"valor_total": 130}
+    assert body["fondo"]["ultima"] == {"valor_total": 90}
+    assert body["fondo"]["fecha_minima"] == "2026-01-11T10:00"
     assert [r["valor"] for r in body["meta"]["rangos_hero"]] == ["1W", "2W", "1M", "3M", "6M", "1A", "todo"]
 
 
@@ -136,7 +146,7 @@ def test_preview_and_post_agree_on_every_rejected_withdrawal(client):
     for case in cases:
         previewed = preview(client, **case)
         posted = client.post("/api/movimiento", headers=ADMIN, json={
-            **aporte(), **{k: v for k, v in case.items() if k != "valor_total"}, "fondo": {"valor_total": case["valor_total"], "trm": 3300},
+            **aporte(fecha="2026-01-12T00:00"), **{k: v for k, v in case.items() if k != "valor_total"}, "fondo": {"valor_total": case["valor_total"], "trm": 3300},
         })
         assert previewed.status_code == posted.status_code != 201
         assert previewed.json() == posted.json()

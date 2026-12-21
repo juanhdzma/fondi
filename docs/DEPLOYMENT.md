@@ -97,7 +97,9 @@ That file is a full restore: Admin → Restaurar desde archivo replaces all thre
 3. Copy the snapshot over `fondi.db` inside the volume.
 4. Start the container.
 
-Import limits: the upload may be up to 5 MB (`413` above that) and 20 MB once decompressed; any other POST body is capped at that 5 MB plus a 64 KB margin. Each sheet is read in read-only mode and may have at most 60,000 rows (about what fits in the 20 MB decompressed cap) and 30 columns. A file over a limit, a sheet with missing required columns, or a row with an invalid value aborts the import with `400` and a Spanish message naming the sheet and row, before the database is touched. The response of a successful import is `{ok, message}`; the counts are only inside `message`. Every `monto` in the file must be above 0; a valuation may have a `precio_cuota` of 0, so a worthless fund still restores.
+### Import limits
+
+The upload may be up to 5 MB (`413` above that) and 20 MB once decompressed; every other POST body is capped at 64 KB (`413`), so a login or a write can't make the server parse megabytes before authentication. Each sheet is read in read-only mode and may have at most 60,000 rows (about what fits in the 20 MB decompressed cap) and 30 columns. A file over a limit, a sheet with missing required columns, or a row with an invalid value aborts the import with `400` and a Spanish message naming the sheet and row, before the database is touched. The response of a successful import is `{ok, message}`; the counts are only inside `message`. Every `monto` in the file must be above 0; a valuation may have a `precio_cuota` of 0, so a worthless fund still restores.
 
 ## Separate frontend and API
 
@@ -116,10 +118,10 @@ All variables are optional; the defaults run. This is the only full list: `.env.
 
 | Variable | Default | What it does |
 |---|---|---|
-| `ADMIN_PASSWORD` | `admin` | Admin panel password. Set your own; the default exists so a missing variable never makes the app unusable, and an empty value falls back to it. The backend logs a warning at startup while it is `admin` or `change-me`. |
+| `ADMIN_PASSWORD` | `admin` | Admin panel password. Set your own; the default exists so a missing variable never makes the app unusable, and an empty value falls back to it. The backend logs a warning at startup while it is `admin` or `change-me`, or shorter than 12 characters. |
 | `TRUST_PROXY` | off | Read the last `X-Forwarded-For` address for the login rate limit (`1`, `true` or `yes`). Only behind a reverse proxy. |
-| `BACKUP_INTERVAL_H` | `24` | Hours between automatic DB snapshots. `0` disables them. |
-| `LOG_LEVEL` | `INFO` | Backend log level. |
+| `BACKUP_INTERVAL_H` | `24` | Hours between automatic DB snapshots. `0` disables them. A value that is not a finite number >= 0 stops the start with a clear message (`nan` or a negative would have disabled the backups silently). Automatic snapshots are checked with `PRAGMA quick_check` before they replace anything. |
+| `LOG_LEVEL` | `INFO` | Backend log level; an unknown name stops the start with a clear message. |
 | `APP_VERSION` | `dev` | Label written in the startup log line (`version=...`). It is a build argument of the `Dockerfile` (`--build-arg APP_VERSION=...`, forwarded by `docker-compose.yml`); CI sets it to the short commit sha, so the published image logs `version=<sha>` and a local build logs `version=dev`. |
 | `ENABLE_DOCS` | empty (off) | Set to `1` to serve `/docs`, `/redoc` and `/openapi.json`. Off by default: the contract is in `docs/ARCHITECTURE.md` and the API has no use for them in production. |
 | `ALLOWED_ORIGINS` | empty (same origin only) | Comma-separated CORS origins. Only needed when the frontend runs on another origin (`npm run dev`, or a split deploy). The compose file sets it empty. |
@@ -136,7 +138,7 @@ The login rate limit is 10 failures per 5 minutes per client; IPv6 clients are c
 
 - **`test`**: installs the backend from `requirements-dev.lock` with `--require-hashes`, runs `pytest` and `pip-audit` on `requirements.lock`; then `npm ci`, `npm audit --audit-level=high` (dev dependencies included: the image build runs them), `vitest`, `npm run typecheck` and the Playwright e2e.
 - **`build`** (needs `test`): builds the image and smoke-tests it (`/api/health` answers, the process runs as uid `10001` and the log carries the build's `version`), running it with the same restrictions as `docker-compose.yml` (read-only root, no capabilities). `/api/health` runs a `SELECT 1`, so the smoke test and the container healthcheck notice an unreadable database. Only a push or a manual dispatch on `main` logs in to GHCR and pushes that same smoke-tested image as `:latest` and `:<commit sha>`; nothing is rebuilt for publishing. Both jobs have a 20-minute timeout.
-- Runs on `main` always finish; a newer push waits for the one in progress.
+- A run in progress is never cancelled; only the newest queued run survives, so a burst of pushes publishes the last one. The smoke step prints the container log when it fails.
 
 ## Dependency locks and base images
 
@@ -146,6 +148,8 @@ The image installs from `backend/requirements.lock`, with hashes, so a build is 
 uv pip compile backend/requirements.txt --generate-hashes --python-version 3.13 -o backend/requirements.lock
 uv pip compile backend/requirements-dev.txt --generate-hashes --python-version 3.13 -o backend/requirements-dev.lock
 ```
+
+Nothing scans the image's operating-system packages (the CI audits only the Python and npm locks): when you refresh the digests, also check the new image for known vulnerabilities (for example with `docker scout cves` or Trivy) before publishing. The `npm ci` of the image build runs with `--ignore-scripts`: a dependency's install script never runs inside the build.
 
 The two base images in the `Dockerfile` are pinned by digest and nothing updates them automatically (no Dependabot; the repository has GitHub secret scanning and push protection on). To refresh one, read the digest of the tag and replace the `@sha256:...` part:
 

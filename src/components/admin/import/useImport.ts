@@ -8,11 +8,8 @@ export function useImport(actions: AdminActions, adminKey: string) {
   const [confirming, setConfirming] = useState(false);
 
   const request = () => {
-    if (!file) {
-      inputRef.current?.click();
-      return;
-    }
-    setConfirming(true);
+    if (inputRef.current) inputRef.current.value = '';
+    inputRef.current?.click();
   };
 
   const choose = (chosen: File | null) => {

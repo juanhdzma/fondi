@@ -1,6 +1,5 @@
 from . import messages
-from .config import TRM_DESVIACION_AVISO
-from .domain import calcular_valuacion, cop_del_movimiento, share_pct
+from .domain import FUND_CHANGE_NOTICE_PCT, TRM_DESVIACION_AVISO, calcular_valuacion, cop_del_movimiento, share_pct
 
 
 def change_pct(new, current):
@@ -21,12 +20,13 @@ def preview_movimiento(m, prepared, current_price):
     }
 
 
-def preview_fondo(valor_total, total_cuotas, has_historial, current_price):
-    valuation = calcular_valuacion(valor_total, total_cuotas, has_historial)
+def preview_fondo(valor_total, total_cuotas, current_price):
+    valuation = calcular_valuacion(valor_total, total_cuotas)
+    change = change_pct(valuation.precio_cuota, current_price)
     return {
         "precio_cuota": valuation.precio_cuota,
-        "cambio_pct": change_pct(valuation.precio_cuota, current_price),
-        "primer_registro": not has_historial,
+        "cambio_pct": change,
+        "aviso": messages.aviso_cambio_cuota(change) if abs(change) > FUND_CHANGE_NOTICE_PCT else None,
     }
 
 

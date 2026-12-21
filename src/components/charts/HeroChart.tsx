@@ -10,7 +10,7 @@ import { rangeLabel } from './ranges';
 import { computeCalendarTicks } from './ticks';
 import { formatTimestamp } from './timestamps';
 
-type HeroChartProps = { range: string; points: HeroPoint[]; onHover: (point: HeroPoint | null) => void };
+type HeroChartProps = { range: string; points: HeroPoint[]; onHover: (point: HeroPoint | null, byKeyboard?: boolean) => void };
 
 export function HeroChart({ range, points, onHover }: HeroChartProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -123,7 +123,7 @@ export function HeroChart({ range, points, onHover }: HeroChartProps) {
     cursor.current = index;
     chart.setActiveElements(index < 0 ? [] : [{ datasetIndex: 0, index }]);
     chart.update('none');
-    hoverRef.current(index < 0 ? null : points[index]);
+    hoverRef.current(index < 0 ? null : points[index], true);
   };
 
   const browse = (event: KeyboardEvent) => {

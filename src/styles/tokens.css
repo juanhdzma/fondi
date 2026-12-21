@@ -77,3 +77,8 @@
   border: 1px solid var(--line);
   box-shadow: var(--shadow-card);
 }
+
+@media (prefers-contrast: more) {
+  :root { --line: rgba(255, 255, 255, 0.35); --muted: #c3ccd0; }
+  :root[data-theme="light"] { --line: rgba(0, 0, 0, 0.4); --muted: #3d4a50; }
+}

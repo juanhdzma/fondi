@@ -2,7 +2,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from app.periods import bucket_start, period_gain_pct, period_summary
+from app.periods import bucket_start, period_summary
 
 TODAY = date(2026, 9, 28)
 
@@ -99,11 +99,6 @@ def test_reports_net_contribution_per_period_and_flags_the_current_one_only_with
     assert [p["actual"] for p in points] == [False, False, True]
     assert not summary(rows, "month", today=date(2026, 10, 1))[-1]["actual"]
     assert summary(rows, "year", today=date(2026, 12, 31))[-1]["actual"]
-
-
-def test_period_gain_pct_is_gain_over_the_capital_at_stake():
-    assert period_gain_pct(0, 100, 1100) == pytest.approx(10)
-    assert period_gain_pct(0, 100, 100) is None
 
 
 def test_month_gaps_roll_over_the_year_end():

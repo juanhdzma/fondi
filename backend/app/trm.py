@@ -5,7 +5,7 @@ import threading
 import time
 import urllib.request
 
-from .config import TRM_RETRY_S, TRM_TIMEOUT_S, TRM_TTL_S, TRM_URL
+from .config import TRM_MAX_RESPONSE_BYTES, TRM_RETRY_S, TRM_TIMEOUT_S, TRM_TTL_S, TRM_URL
 from .domain import MAX_TRM
 
 log = logging.getLogger("fondi")
@@ -13,7 +13,7 @@ log = logging.getLogger("fondi")
 
 def fetch_remote() -> float:
     with urllib.request.urlopen(TRM_URL, timeout=TRM_TIMEOUT_S) as response:
-        trm = float(json.load(response)[0]["valor"])
+        trm = float(json.loads(response.read(TRM_MAX_RESPONSE_BYTES))[0]["valor"])
     if not math.isfinite(trm) or not 0 < trm <= MAX_TRM:
         raise ValueError(f"TRM inválida: {trm}")
     return trm

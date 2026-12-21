@@ -103,3 +103,7 @@ def assert_same(actual, expected, path="result"):
         assert actual == pytest.approx(expected, rel=1e-9, abs=1e-9), path
     else:
         assert actual == expected, path
+
+
+def verify(c, ip, key="no"):
+    return c.post("/api/auth/verify", headers={"X-Admin-Key": key, "X-Forwarded-For": ip}).status_code

@@ -23,12 +23,3 @@ export function useRemote<T>(load: (signal: AbortSignal) => Promise<T>, deps: un
 
   return { ...state, reload: () => setAttempt(count => count + 1) };
 }
-
-export function useDebounced<T>(value: T, delayMs: number) {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(value), delayMs);
-    return () => clearTimeout(timer);
-  }, [value, delayMs]);
-  return debounced;
-}

@@ -6,7 +6,7 @@ describe('errorMessage', () => {
   it('explains a network failure in Spanish instead of the browser text', () => {
     expect(errorMessage(new TypeError('Failed to fetch'))).toBe('No pude conectar con el servidor; revisa tu conexión.');
     expect(errorMessage(new TypeError('Load failed'))).toBe('No pude conectar con el servidor; revisa tu conexión.');
-    expect(errorMessage(new DOMException('signal timed out', 'TimeoutError'))).toBe('No pude conectar con el servidor; revisa tu conexión.');
+    expect(errorMessage(new DOMException('signal timed out', 'TimeoutError'))).toBe('El servidor tardó demasiado en responder; intenta de nuevo.');
   });
   it('stringifies anything else', () => {
     expect(errorMessage('falló')).toBe('falló');

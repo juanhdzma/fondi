@@ -1,12 +1,8 @@
 import { expect, test } from '@playwright/test';
+import { openAdmin } from './seed';
 
 test('a first contribution recorded in Admin shows up in Resumen and Movimientos', async ({ page }) => {
-  await page.route('**/api/trm', route => route.fulfill({ json: { trm: 4000, fresca: true } }));
-  await page.goto('/');
-
-  await page.locator('#nav-admin').click();
-  await page.getByLabel('Clave de acceso').fill('e2e');
-  await page.getByRole('button', { name: 'Entrar' }).click();
+  await openAdmin(page);
 
   await page.getByRole('button', { name: /Participantes/ }).click();
   await page.getByLabel('Nuevo participante').fill('Ana');

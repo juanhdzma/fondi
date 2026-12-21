@@ -6,8 +6,11 @@ import type { HeroPoint } from '../charts/hero-series';
 import { Summary } from './Summary';
 
 vi.mock('../charts/HeroChart', () => ({
-  HeroChart: ({ points, onHover }: { points: HeroPoint[]; onHover: (point: HeroPoint | null) => void }) => (
-    <button type="button" onClick={() => onHover(points[1])}>tocar punto</button>
+  HeroChart: ({ points, onHover }: { points: HeroPoint[]; onHover: (point: HeroPoint | null, byKeyboard?: boolean) => void }) => (
+    <>
+      <button type="button" onClick={() => onHover(points[1])}>tocar punto</button>
+      <button type="button" onClick={() => onHover(points[1], true)}>recorrer con teclado</button>
+    </>
   ),
 }));
 
@@ -42,6 +45,16 @@ describe('Summary hero hover', () => {
     expect(story()).toContain('Al 10 mar el fondo iba ganando');
     fireEvent.click(screen.getByRole('button', { name: /^Todo/ }));
     expect(story()).toContain('Desde el inicio el fondo ganó US$ 300');
+  });
+
+  it('announces the sentence to screen readers only while the person browses with the keyboard', () => {
+    render(view());
+    const live = () => document.querySelector('.hero-story')!.getAttribute('aria-live');
+    expect(live()).toBe('off');
+    fireEvent.click(screen.getByText('tocar punto'));
+    expect(live()).toBe('off');
+    fireEvent.click(screen.getByText('recorrer con teclado'));
+    expect(live()).toBe('polite');
   });
 
   it('forgets the touched point when a refresh brings new points for the same range', () => {
