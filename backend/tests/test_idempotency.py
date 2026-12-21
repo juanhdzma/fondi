@@ -166,3 +166,24 @@ def test_a_destructive_import_forgets_the_remembered_answers_so_the_same_key_wri
 
     assert client.post("/api/participante", headers=headers, json=body).status_code == 201
     assert [p["nombre"] for p in db_rows("participantes_config")] == ["Zed"]
+
+
+def test_only_the_expired_entry_is_forgotten(monkeypatch):
+    from app import idempotency
+
+    now = [0.0]
+    monkeypatch.setattr(idempotency.time, "monotonic", lambda: now[0])
+    store, calls = Idempotency(ttl=100, max_entries=10), []
+
+    def write():
+        calls.append(1)
+        return {"n": len(calls)}
+
+    store.run("s", "a", "body", write)
+    now[0] = 60
+    store.run("s", "b", "body", write)
+    now[0] = 120
+
+    assert store.run("s", "b", "body", write) == {"n": 2}
+    assert len(calls) == 2
+    assert store.run("s", "a", "body", write) == {"n": 3}

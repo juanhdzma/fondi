@@ -36,3 +36,13 @@ def test_previews_never_answer_500_with_extreme_stored_or_typed_values(client, s
 
     assert [r.status_code for r in responses if r.status_code >= 500] == []
     assert all(isinstance(r.json().get("detail", ""), str) for r in responses)
+
+
+def test_a_first_contribution_preview_without_any_rate_asks_for_one_like_the_write(client):
+    with get_conn() as conn:
+        insert_row(conn, "participantes_config", {"fecha": "2026-01-01T00:00", "nombre": "Ana", "accion": "agregar"})
+
+    preview = client.post("/api/movimiento/preview", json={"persona": "Ana", "tipo": "aporte", "monto": 100, "valor_total": 100})
+
+    assert preview.status_code == 400
+    assert preview.json()["detail"] == "No hay una TRM disponible; ingresa una"

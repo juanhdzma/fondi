@@ -108,6 +108,13 @@ describe('Movements', () => {
     expect(await screen.findByText('Ningún movimiento coincide con los filtros.')).toBeTruthy();
   });
 
+  it('limits the search box to the length the backend accepts', async () => {
+    api.fetchMovementsView.mockResolvedValue(VIEW);
+    render(<Movements loading={false} revision={0} active />);
+    await screen.findByText('Abr');
+    expect(screen.getByRole('searchbox').getAttribute('maxlength')).toBe('80');
+  });
+
   it('labels the all-people chip with the backend label and marks the list busy while refetching', async () => {
     let finish: (view: MovementsView) => void = () => {};
     api.fetchMovementsView.mockResolvedValueOnce(VIEW).mockReturnValueOnce(new Promise<MovementsView>(resolve => { finish = resolve; }));

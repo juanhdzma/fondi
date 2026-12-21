@@ -126,7 +126,7 @@ export function Summary({ loading, trmCached, onGoAdmin }: { loading: boolean; t
                 return {
                   value,
                   label: short,
-                  ariaLabel: `${full}${pct === null ? '' : `, rendimiento ${fmtSignedPct(pct)}`}`,
+                  ariaLabel: `${short}: ${full}${pct === null ? '' : `, rendimiento ${fmtSignedPct(pct)}`}`,
                   extra: pct !== null && <small className={`control-label ${tone(pct, fmtPct)}`}>{fmtSignedPct(pct)}</small>,
                 };
               })}

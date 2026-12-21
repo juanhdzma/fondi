@@ -90,7 +90,7 @@ export function Movements({ loading, revision, active }: { loading: boolean; rev
         <label className="mov-search">
           <Icon name="search" />
           <span className="sr-only">Buscar movimientos</span>
-          <input type="search" placeholder="Buscar por nombre o monto" value={query} onChange={event => setQuery(event.target.value)} />
+          <input type="search" maxLength={S.meta.nombre_max || undefined} placeholder="Buscar por nombre o monto" value={query} onChange={event => setQuery(event.target.value)} />
         </label>
         <Segmented
           className="mov-type"

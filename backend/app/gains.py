@@ -21,7 +21,10 @@ def pct_of(gain: float, capital: float, default: float | None = None):
 
 def period_gain_pct(start_gain: float, end_gain: float, end_value: float):
     gained = end_gain - start_gain
-    return pct_of(gained, end_value - gained)
+    capital = end_value - gained
+    if capital <= max(GAIN_NOISE_USD, abs(end_value) * GAIN_NOISE_RELATIVE):
+        return None
+    return pct_of(gained, capital)
 
 
 # Gain over everything contributed, so its sign always matches the gain; the whole-history figure.

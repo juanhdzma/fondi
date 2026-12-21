@@ -101,6 +101,12 @@ def test_period_gain_pct_is_gain_over_the_capital_at_stake():
     assert period_gain_pct(0, 100, 100) is None
 
 
+def test_period_gain_pct_ignores_a_capital_that_is_only_float_noise():
+    assert period_gain_pct(0, 3e-15, 1.3e-14) is None
+    assert period_gain_pct(0, -1.2e-14, 2e-14) is None
+    assert period_gain_pct(0, 1e-3, 1.001) == pytest.approx(0.1)
+
+
 def test_the_write_rate_prefers_the_sent_one_and_needs_some_rate():
     assert resolve_write_trm(4000, 3900) == 4000
     assert resolve_write_trm(None, 3900) == 3900
@@ -245,3 +251,13 @@ def test_the_exact_negative_tolerance_is_still_a_valid_balance():
     validate_saldo("Ana", 1.0, -(1.0 + TOLERANCIA_CUOTAS))
     with pytest.raises(DomainError):
         validate_saldo("Ana", 1.0, -(1.0 + 2 * TOLERANCIA_CUOTAS))
+
+
+def test_rates_and_cop_between_zero_and_one_still_count_as_real_values():
+    from app.domain import aporte_rate
+    from app.rates import latest_positive_trm
+
+    assert aporte_rate(100, 0, 0.5) == 0.5
+    assert aporte_rate(100, 0.5, 0) == pytest.approx(0.005)
+    assert latest_positive_trm([{"fecha": "2026-01-01", "trm": 0.5}]) == 0.5
+    assert latest_positive_trm([{"fecha": "2026-01-01", "trm": 0.5}, {"fecha": "2026-01-02", "trm": 0}]) == 0.5

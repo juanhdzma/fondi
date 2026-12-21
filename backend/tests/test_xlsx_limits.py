@@ -84,9 +84,20 @@ def test_rows_beyond_the_limit_are_cut_off_when_the_file_declares_no_dimension(m
         parse_workbook(with_rows(51, keep_dimension=False))
 
 
-def test_a_dimension_that_hides_the_real_rows_never_loads_them():
-    with pytest.raises(InvalidWorkbook, match="faltan columnas requeridas"):
+def test_a_dimension_that_hides_the_real_rows_still_hits_the_row_limit():
+    with pytest.raises(InvalidWorkbook, match="60.000 filas"):
         parse_workbook(with_rows(200_000, keep_dimension=True))
+
+
+def with_dimension(ref, data_rows=9):
+    rows = [HEADER, *[[f"2026-01-{day:02d}", "Ana", "retiro", 1, -1] for day in range(1, data_rows + 1)]]
+    base = xlsx_bytes({"movimientos": rows})
+    return rewrite_sheet_xml(base, lambda data: re.sub(rb'<dimension ref="[^"]*"\s*/>', f'<dimension ref="{ref}"/>'.encode(), data))
+
+
+@pytest.mark.parametrize("ref", ["A1:E2", "A1:C2", "A1"])
+def test_a_dimension_smaller_than_the_data_never_drops_rows_silently(ref):
+    assert len(parse_workbook(with_dimension(ref))["movimientos"]) == 9
 
 
 def test_sheet_limits_apply_to_every_sheet():
@@ -232,3 +243,9 @@ def test_a_workbook_with_none_of_the_expected_sheets_is_refused_and_keeps_the_da
     assert r.status_code == 400
     assert "ninguna de las hojas esperadas (historial_fondo, movimientos, participantes_config)" in r.json()["detail"]
     assert len(db_rows("movimientos")) == 1
+
+
+def test_openpyxl_parses_with_defusedxml_so_entity_bombs_are_refused():
+    import openpyxl
+
+    assert openpyxl.xml.DEFUSEDXML is True

@@ -1,5 +1,7 @@
 import pytest
 
+from app import messages
+
 from .helpers import ADMIN, aporte, db_rows, retiro
 
 
@@ -108,7 +110,7 @@ def test_a_name_made_only_of_dots_is_rejected(client, name):
     r = client.post("/api/participante", headers=ADMIN, json={"fecha": "2026-01-10T00:00", "nombre": name, "accion": "agregar"})
 
     assert r.status_code == 422
-    assert "Nombre" in r.json()["detail"]
+    assert r.json()["detail"] == f"Nombre: {messages.nombre_solo_puntos()}"
     assert db_rows("participantes_config") == []
 
 

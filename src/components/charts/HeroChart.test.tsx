@@ -43,7 +43,7 @@ describe('HeroChart', () => {
 
   it('summarizes the period for screen readers with the same phrase as the page', () => {
     show();
-    expect(document.getElementById('chart-hero-summary')?.textContent).toBe('En un mes el fondo perdió US$ 20.');
+    expect(document.getElementById('chart-hero-summary')?.textContent).toBe('En el último mes el fondo perdió US$ 20.');
   });
 
   it('reports the hovered point from the chart and null when nothing is under the pointer', () => {

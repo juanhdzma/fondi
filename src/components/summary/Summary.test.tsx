@@ -51,6 +51,11 @@ describe('Summary', () => {
     expect(html).toMatch(/class="next"><span class="setup-dot"[^>]*>2<\/span><span>Registrar los primeros aportes/);
   });
 
+  it('names each range pill starting with its visible text so voice control can say it', () => {
+    const html = render();
+    expect(html).toContain('aria-label="1M: 1 mes, rendimiento +5');
+  });
+
   it('prints the fund tiles and the totals with their signs', () => {
     const html = render();
     expect(html).toContain('Valor en dólares');

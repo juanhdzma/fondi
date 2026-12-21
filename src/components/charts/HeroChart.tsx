@@ -7,7 +7,7 @@ import { cssVar, useTheme, withAlpha } from '../../theme/theme';
 import { CANVAS_FONT, dismissTooltipOutside, crosshairHooks, xAxis } from './chart-options';
 import { EmptyState } from '../common/States';
 import { zeroStop, type HeroPoint } from './hero-series';
-import { rangeLabel } from './ranges';
+import { rangeInfo, rangeLabel } from './ranges';
 import { computeCalendarTicks } from './ticks';
 
 type HeroChartProps = { range: string; points: HeroPoint[]; onHover: (point: HeroPoint | null, byKeyboard?: boolean) => void };
@@ -144,7 +144,7 @@ export function HeroChart({ range, points, onHover }: HeroChartProps) {
         <canvas ref={canvas} role="img" aria-label="Ganancia del fondo en el período" aria-describedby="chart-hero-summary" />
       </div>
       <p className="sr-only" id="chart-hero-summary">
-        En {rangeLabel(range)} el fondo {gainPhrase(gain, fmt0)}.
+        {rangeInfo(range)?.frase ?? `En ${rangeLabel(range)}`} el fondo {gainPhrase(gain, fmt0)}.
       </p>
     </>
   );

@@ -11,8 +11,9 @@ Fecha = Annotated[str, AfterValidator(normalize_fecha), AfterValidator(reject_fu
 
 
 # Pydantic passes the validated data to a one-parameter default_factory: now_local(now=None) would receive it.
+# Defaults skip validation, so the date is normalized here to match what a typed one would become.
 def _now() -> str:
-    return now_local()
+    return normalize_fecha(now_local())
 
 
 Name = Annotated[str, AfterValidator(clean_name)]

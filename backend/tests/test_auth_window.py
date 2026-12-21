@@ -143,6 +143,45 @@ def test_when_every_tracked_client_is_blocked_newcomers_share_one_blocked_counte
     assert sorted(guard._fails) == ["10.7.0.1", "10.7.0.2", "10.7.0.3"]
 
 
+def attempt_status(guard, ip):
+    with pytest.raises(HTTPException) as failed:
+        guard.require_admin(SimpleNamespace(client=SimpleNamespace(host=ip), headers={}), "wrong")
+    return failed.value.status_code
+
+
+def test_the_shared_overflow_counter_blocks_at_exactly_the_limit(monkeypatch):
+    from app import auth
+
+    monkeypatch.setattr(auth, "AUTH_MAX_TRACKED", 2)
+    monkeypatch.setenv("ADMIN_PASSWORD", "s3cret")
+    guard = AdminGuard(load_settings())
+    for ip in ("10.5.0.1", "10.5.0.2"):
+        for _ in range(config.AUTH_MAX_FAILS):
+            fail_once(guard, ip)
+
+    statuses = [attempt_status(guard, f"10.5.1.{n}") for n in range(config.AUTH_MAX_FAILS + 1)]
+
+    assert statuses == [401] * config.AUTH_MAX_FAILS + [429]
+
+
+def test_a_purge_keeps_the_counters_that_have_not_expired(monkeypatch, clock):
+    from app import auth
+
+    monkeypatch.setattr(auth, "AUTH_MAX_TRACKED", 2)
+    monkeypatch.setenv("ADMIN_PASSWORD", "s3cret")
+    guard = AdminGuard(load_settings())
+    fail_once(guard, "10.4.0.1")
+    clock[0] += 100
+    for _ in range(config.AUTH_MAX_FAILS):
+        fail_once(guard, "10.4.0.2")
+    clock[0] += config.AUTH_WINDOW_S - 99
+
+    assert attempt_status(guard, "10.4.0.3") == 401
+
+    assert sorted(guard._fails) == ["10.4.0.2", "10.4.0.3"]
+    assert attempt_status(guard, "10.4.0.2") == 429
+
+
 def test_a_blocked_client_gets_retry_after_in_seconds(monkeypatch):
     monkeypatch.setenv("ADMIN_PASSWORD", "s3cret")
     guard = AdminGuard(load_settings())

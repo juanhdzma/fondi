@@ -60,6 +60,19 @@ def test_a_write_without_fecha_is_stamped_with_the_current_bogota_time(client):
     assert normalize_fecha(stamped) == stamped and "T" in stamped
 
 
+@pytest.mark.team
+def test_a_default_date_at_midnight_in_bogota_is_the_day_alone_so_later_same_day_writes_win(client, monkeypatch):
+    midnight = datetime(2026, 6, 15, 5, 0, tzinfo=timezone.utc)
+    monkeypatch.setattr("app.dates.utc_now", lambda: midnight)
+    payload = {k: v for k, v in aporte().items() if k != "fecha"}
+
+    client.post("/api/movimiento", headers=ADMIN, json=payload)
+    client.post("/api/fondo", headers=ADMIN, json={"fecha": "2026-06-15", "valor_total": 150, "trm": 4000})
+
+    assert {r["fecha"] for r in db_rows("historial_fondo")} == {"2026-06-15"}
+    assert client.get("/api/all").json()["fondo"]["ultima"]["valor_total"] == 150
+
+
 def test_future_dates_are_rejected_but_the_current_moment_is_not(today):
     today("2026-06-15")
     assert reject_future("2026-06-15") == "2026-06-15"

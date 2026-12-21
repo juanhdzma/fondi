@@ -9,8 +9,8 @@ RETIRO_TOTAL_TOLERANCE_MIN = 1.0
 
 # What a total withdrawal pays and what stays in the fund: one rule for the suggestion and its validation.
 def retiro_total_sugerido(cuotas: float, precio: float, valor_fondo: float) -> tuple[float, float]:
-    received = max(cuotas * precio, MIN_USD)
-    return received, max(0, valor_fondo - received)
+    received = round(max(cuotas * precio, MIN_USD), 2)
+    return received, max(0.0, round(valor_fondo - received, 2))
 
 
 def validate_retiro_total_monto(monto: float, cuotas: float, precio: float) -> None:

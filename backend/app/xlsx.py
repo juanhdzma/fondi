@@ -142,6 +142,8 @@ def _read_rows(ws, sheet_name):
         raise InvalidWorkbook(messages.exceeds_max(subject, "filas", MAX_XLSX_ROWS))
     if (ws.max_column or 0) > MAX_XLSX_COLUMNS:
         raise InvalidWorkbook(messages.exceeds_max(subject, "columnas", MAX_XLSX_COLUMNS))
+    # iter_rows stops at the declared <dimension>: a smaller one would drop rows without any error.
+    ws.reset_dimensions()
     rows = []
     for row in ws.iter_rows(values_only=True):
         if len(rows) >= MAX_XLSX_ROWS:

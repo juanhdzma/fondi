@@ -13,6 +13,12 @@ def test_the_total_withdrawal_suggestion_pays_the_shares_and_leaves_the_rest(cuo
     assert retiro_total_sugerido(cuotas, precio, valor) == pytest.approx(expected)
 
 
+def test_the_suggestion_is_rounded_to_cents_with_no_float_residue():
+    assert retiro_total_sugerido(1.0, 123.45, 123.45) == (123.45, 0.0)
+    assert retiro_total_sugerido(1.0, 100.0, 100.00000000000001) == (100.0, 0.0)
+    assert retiro_total_sugerido(3, 0.1, 5.3) == (0.3, 5.0)
+
+
 def test_the_suggested_total_withdrawal_is_always_accepted_by_its_validation():
     for cuotas, precio in ((0.001, 5), (3, 0.002), (1234.5, 1.77)):
         validate_retiro_total_monto(retiro_total_sugerido(cuotas, precio, 1e6)[0], cuotas, precio)
