@@ -1,3 +1,5 @@
+import datetime as dt
+
 import pytest
 
 from app.db import TABLES
@@ -70,3 +72,12 @@ def test_unknown_enum_values_list_the_valid_options(client, column, value):
     r = assert_rechazado(client, sheets, "fila 2", f"'{column}' debe ser uno de estos valores")
     assert ", ".join(ENUM_COLUMNS[column]) in r.json()["detail"]
 
+
+
+@pytest.mark.parametrize("sheet", ["historial_fondo", "movimientos"])
+def test_a_future_date_is_rejected_with_its_sheet_and_row(client, sheet):
+    tomorrow = (dt.date.today() + dt.timedelta(days=2)).isoformat()
+    row = ([tomorrow, *HISTORIAL_ROW[1:]], HIST_HEADER) if sheet == "historial_fondo" else ([tomorrow, *RETIRO_ROW[1:]], MOV_HEADER)
+
+    assert_rechazado(client, {sheet: [row[1], row[0]]}, f"{sheet} fila 2", "'fecha' no puede ser una fecha futura")
+    assert_db_empty(client)

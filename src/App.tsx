@@ -7,7 +7,6 @@ import { Summary } from './components/summary/Summary';
 import { Icon, type IconName } from './components/common/Icon';
 import { LoadError } from './components/common/States';
 import { useRovingTabs } from './components/common/useRovingTabs';
-import { S } from './state/state';
 import { quickTransition, springTransition, revealWhen } from './theme/motion';
 import { applyTheme, useTheme } from './theme/theme';
 
@@ -24,6 +23,7 @@ export function App() {
   const [tab, setTab] = useState<Tab>('resumen');
   const [revision, setRevision] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState('');
   const [trmCached, setTrmCached] = useState(false);
   const theme = useTheme();
@@ -31,6 +31,7 @@ export function App() {
   const refresh = useCallback(async (options?: { trm?: boolean }) => {
     const result = await fetchAll({ ...options, onTrm: () => setRevision(value => value + 1) });
     setError(result.error || '');
+    if (!result.error) setLoaded(true);
     void result.trm.then(info => info && setTrmCached(info.cached));
     setRevision(value => value + 1);
     setLoading(false);
@@ -57,7 +58,7 @@ export function App() {
 
   const { tabProps } = useRovingTabs(TAB_IDS, setTab, id => `nav-${id}`);
 
-  const blocked = Boolean(error) && S.fondo.ultima === null;
+  const blocked = Boolean(error) && !loaded;
   const loadError = error && !loading && (
     <LoadError message={error} hasData={!blocked} onRetry={retry} />
   );

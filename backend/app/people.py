@@ -21,6 +21,11 @@ def hidden_names(log):
     return hidden
 
 
+def people_counts(log):
+    active = set(active_names(log))
+    return len(active), len(active & hidden_names(log))
+
+
 def known_names(log, movimientos):
     names = active_names(log)
     seen = set(names)

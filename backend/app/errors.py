@@ -10,27 +10,14 @@ from starlette.exceptions import HTTPException
 from starlette.status import HTTP_404_NOT_FOUND, HTTP_405_METHOD_NOT_ALLOWED
 
 from . import http_messages, messages
+from .labels import FIELD_LABELS
 from .domain import ENUM_COLUMNS, DomainError
 
 log = logging.getLogger("fondi")
 
-FIELD_LABELS = {
-    "fecha": "Fecha",
-    "persona": "Persona",
-    "nombre": "Nombre",
-    "tipo": "Tipo",
-    "accion": "Acción",
-    "monto": "Monto",
-    "monto_cop": "Monto en COP",
-    "trm": "TRM",
-    "trm_dia": "TRM del día",
-    "valor_total": "Valor del fondo",
-    "fondo": "Fondo",
-    "retiro_total": "Retiro total",
-    "q": "Búsqueda",
-    "periodo": "Período",
-    "file": "Archivo",
-}
+def required_message(field: str) -> str:
+    return f"{FIELD_LABELS[field]}: es obligatorio"
+
 
 STATUS_MESSAGES = {
     HTTP_404_NOT_FOUND: "No encontrado",

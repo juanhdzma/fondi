@@ -35,13 +35,59 @@ def test_a_valuation_dated_before_the_latest_one_is_rejected(client):
     assert r.json()["detail"].startswith(EARLIER)
 
 
-@pytest.mark.parametrize("fecha", ["2026-03-01T09:00", "2026-03-01T09:01", "2026-03-02", "2026-03-01"])
+@pytest.mark.parametrize("fecha", ["2026-03-01T09:00", "2026-03-01T09:01", "2026-03-02"])
 def test_the_same_instant_or_a_later_one_is_accepted(client, fecha):
     seed(client)
 
     r = client.post("/api/fondo", headers=ADMIN, json={"fecha": fecha, "valor_total": 210, "trm": 4000})
 
     assert r.status_code == 201
+
+
+@pytest.mark.parametrize("fecha", ["2026-03-01T08:59", "2026-03-01", "2026-02-28"])
+@pytest.mark.parametrize("path, body", [
+    ("/api/fondo", {"valor_total": 210, "trm": 4000}),
+    ("/api/movimiento", None),
+])
+def test_an_earlier_time_the_same_day_is_rejected_and_stores_nothing(client, fecha, path, body):
+    seed(client)
+    before = (db_rows("movimientos"), db_rows("historial_fondo"))
+    payload = {"fecha": fecha, **body} if body else aporte(persona="Beto", fecha=fecha, fondo={"valor_total": 300, "trm": 4000})
+
+    r = client.post(path, headers=ADMIN, json=payload)
+
+    assert r.status_code == 400
+    assert r.json()["detail"].startswith(EARLIER)
+    assert (db_rows("movimientos"), db_rows("historial_fondo")) == before
+
+
+def test_minutes_before_the_seconds_of_the_latest_are_rejected(client):
+    client.post("/api/fondo", headers=ADMIN, json={"fecha": "2026-03-01T09:00:30", "valor_total": 200, "trm": 4000})
+    client.post("/api/movimiento", headers=ADMIN, json=aporte(fecha="2026-03-01T09:01", monto=100))
+
+    r = client.post("/api/fondo", headers=ADMIN, json={"fecha": "2026-03-01T09:00", "valor_total": 210, "trm": 4000})
+
+    assert r.status_code == 400
+
+
+def test_hide_then_show_on_the_same_day_cannot_be_ordered_backwards(client):
+    client.post("/api/participante", headers=ADMIN, json={"fecha": "2026-01-05T10:00", "nombre": "Nuevo", "accion": "agregar"})
+    client.post("/api/participante", headers=ADMIN, json={"fecha": "2026-01-05T10:00", "nombre": "Nuevo", "accion": "ocultar"})
+
+    r = client.post("/api/participante", headers=ADMIN, json={"fecha": "2026-01-05", "nombre": "Nuevo", "accion": "mostrar"})
+
+    assert r.status_code == 400
+
+
+def test_a_movement_cannot_predate_the_participant_entry(client):
+    client.post("/api/participante", headers=ADMIN, json={"fecha": "2026-03-01T09:00", "nombre": "Nuevo", "accion": "agregar"})
+
+    r = client.post("/api/movimiento", headers=ADMIN, json=aporte(persona="Nuevo", fecha="2026-02-15T09:00"))
+
+    assert r.status_code == 400
+    assert r.json()["detail"].startswith(EARLIER)
+    assert "Nuevo" in r.json()["detail"]
+    assert db_rows("movimientos") == []
 
 
 def test_a_participant_action_dated_before_their_last_entry_is_rejected(client):
@@ -61,3 +107,17 @@ def test_a_participant_action_may_predate_other_peoples_entries(client):
     r = client.post("/api/participante", headers=ADMIN, json={"fecha": "2026-01-05T00:00", "nombre": "Dos", "accion": "agregar"})
 
     assert r.status_code == 201
+
+
+def test_the_movement_preview_rejects_an_earlier_date_like_the_write_and_stores_nothing(client):
+    seed(client)
+    before = (db_rows("movimientos"), db_rows("historial_fondo"))
+    body = {"persona": "Beto", "tipo": "aporte", "monto": 100, "valor_total": 300, "trm": 4000}
+
+    early = client.post("/api/movimiento/preview", json={**body, "fecha": "2026-02-15T09:00"})
+    ok = client.post("/api/movimiento/preview", json={**body, "fecha": "2026-03-01T09:00"})
+    undated = client.post("/api/movimiento/preview", json=body)
+
+    assert early.status_code == 400 and early.json()["detail"].startswith(EARLIER)
+    assert ok.status_code == 200 and undated.status_code == 200
+    assert (db_rows("movimientos"), db_rows("historial_fondo")) == before

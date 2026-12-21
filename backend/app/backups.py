@@ -4,9 +4,10 @@ import os
 import sqlite3
 import time
 
-BACKUPS_TO_KEEP = 5
 AUTO = "auto"
 PREIMPORT = "preimport"
+# Automatic copies are cheap (KB-MB) and a bad write may go unnoticed for days; pre-import ones guard a restore.
+BACKUPS_TO_KEEP = {AUTO: 14, PREIMPORT: 5}
 STAMP_FORMAT = "%Y%m%dT%H%M%S%fZ"
 
 
@@ -68,7 +69,7 @@ def backup_db(path: str, kind: str = PREIMPORT, now: dt.datetime | None = None) 
     finally:
         source.close()
 
-    for old in _backups_of(path, kind)[:-BACKUPS_TO_KEEP]:
+    for old in _backups_of(path, kind)[:-BACKUPS_TO_KEEP[kind]]:
         try:
             os.remove(old)
         except OSError:

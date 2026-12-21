@@ -123,7 +123,7 @@ def test_withdrawal_above_balance_is_rejected(client):
 
     r = client.post("/api/movimiento", json=retiro(persona="Patico", monto=200), headers=ADMIN)
     assert r.status_code == 400
-    assert r.json()["detail"] == "Patico tiene 100.0000 cuotas y el retiro pide 200.0000"
+    assert r.json()["detail"] == "Patico tiene 100,0000 cuotas y el retiro pide 200,0000"
 
     assert len(db_rows("movimientos")) == 2
 

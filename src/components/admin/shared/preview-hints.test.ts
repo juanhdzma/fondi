@@ -25,7 +25,7 @@ describe('movementHint', () => {
   });
 
   it('falls back to the backend error, or nothing', () => {
-    expect(movementHint(null, 'Ana tiene 5.0000 cuotas y el retiro pide 10.0000')).toContain('Ana tiene');
+    expect(movementHint(null, 'Ana tiene 5,0000 cuotas y el retiro pide 10,0000')).toContain('Ana tiene');
     expect(movementHint(null, '')).toBe('');
   });
 });

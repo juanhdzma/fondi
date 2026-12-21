@@ -156,7 +156,7 @@ export function MovementForm({ form, status, busy }: { form: MovementFormState; 
     <motion.section key="movement" className="card admin-card-primary" aria-labelledby="movement-title" {...reveal(staggered(0))}>
       <h2 className="section-title" id="movement-title">Nuevo movimiento</h2>
       <Stepper form={form} />
-      <div ref={stepArea} tabIndex={-1} className="step-area" aria-label={`Paso ${step} de ${STEPS.length}: ${STEPS[step - 1]}`}>
+      <div ref={stepArea} tabIndex={-1} role="group" aria-label={`Paso ${step} de ${STEPS.length}: ${STEPS[step - 1]}`}>
         {step === 1 && <WhoStep form={form} />}
         {step === 2 && <AmountsStep form={form} />}
         {step === 3 && <ConfirmStep form={form} />}

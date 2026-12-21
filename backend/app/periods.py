@@ -1,14 +1,15 @@
 from datetime import date, timedelta
 
 from . import labels, messages
-from .dates import LONG_MONTHS, SHORT_MONTHS, add_months, short_date
-from .domain import CHART_PERIODS, PERIOD_LIMIT, period_gain_pct
+from .dates import LONG_MONTHS, SHORT_MONTHS, add_months, day_of, short_date
+from .catalog import CHART_PERIODS
+from .domain import period_gain_pct
 
 PUBLIC_POINT_FIELDS = (
     "valor", "invertido", "inicio", "etiqueta", "etiqueta_larga", "etiqueta_actual", "span_texto",
     "periodo", "periodo_cop", "periodo_pct", "aporte", "first", "gap", "actual",
 )
-GRAINS = tuple(value for value, _ in CHART_PERIODS)
+GRAINS = tuple(period.key for period in CHART_PERIODS)
 
 
 def bucket_start(day: date, grain: str) -> date:
@@ -56,7 +57,7 @@ def period_summary(rows: list[dict], grain: str, trm: float, today: date) -> lis
     for row in rows:
         if not last_by_bucket and not row["valor"] and not row["invertido"]:
             continue
-        last_by_bucket[bucket_start(date.fromisoformat(row["fecha"][:10]), grain)] = row
+        last_by_bucket[bucket_start(day_of(row["fecha"]), grain)] = row
 
     previous = {"usd": 0.0, "cop": 0.0, "invertido": 0.0, "start": None}
     points: list[dict] = []
@@ -88,7 +89,7 @@ def period_summary(rows: list[dict], grain: str, trm: float, today: date) -> lis
         })
         previous = {"usd": gain_usd, "cop": gain_cop, "invertido": row["invertido"], "start": start}
 
-    limit = PERIOD_LIMIT[grain]
+    limit = next(period.limit for period in CHART_PERIODS if period.key == grain)
     points = points[-limit:] if limit else points
     if points and not points[-1]["gap"] and points[-1]["inicio"] == bucket_start(today, grain).isoformat():
         points[-1]["actual"] = True

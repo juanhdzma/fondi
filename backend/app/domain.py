@@ -47,32 +47,6 @@ COLUMN_BOUNDS = {
     "trm_dia": {**NON_NEGATIVE, "le": MAX_TRM},
 }
 
-MOVEMENT_PERIODS = (
-    ("todo", "Todo el historial", None),
-    ("30d", "Últimos 30 días", ("days", 30)),
-    ("3m", "Últimos 3 meses", ("months", 3)),
-    ("6m", "Últimos 6 meses", ("months", 6)),
-    ("1a", "Último año", ("months", 12)),
-)
-MOVEMENT_PERIOD_CUTOFFS = {value: cutoff for value, _, cutoff in MOVEMENT_PERIODS}
-MOVEMENT_PERIOD_DEFAULT = "todo"
-MOVEMENT_TYPE_ALL = "all"
-CHART_PERIODS = (("week", "Semana"), ("month", "Mes"), ("year", "Año"))
-CHART_PERIOD_DEFAULT = "month"
-
-HERO_DEFAULT_RANGE = "1M"
-
-# (key, name, short, label, phrase, cutoff): the cutoff is (unit, amount) going back from today.
-HERO_RANGES = (
-    ("1W", "1 semana", "1S", "1 semana", "En la última semana", ("days", 7)),
-    ("2W", "2 semanas", "2S", "2 semanas", "En las últimas 2 semanas", ("days", 14)),
-    ("1M", "1 mes", "1M", "1 mes", "En el último mes", ("months", 1)),
-    ("3M", "3 meses", "3M", "3 meses", "En los últimos 3 meses", ("months", 3)),
-    ("6M", "6 meses", "6M", "6 meses", "En los últimos 6 meses", ("months", 6)),
-    ("1A", "1 año", "1A", "1 año", "En el último año", ("months", 12)),
-    ("todo", "Todo", "Todo", "todo el período", "Desde el inicio", None),
-)
-
 NAME_MAX_LENGTH = 80
 AVISO_CUOTAS_DIFERENCIA = 0.01
 STALE_AFTER_DAYS = 7
@@ -81,8 +55,6 @@ SPARKLINE_MAX_POINTS = 80
 HERO_MAX_LINE_POINTS = 150
 FUND_CHANGE_NOTICE_PCT = 50.0
 HIDDEN_SHARE_MIN_PCT = 0.5
-RECENT_PERIODS = 12
-PERIOD_LIMIT = {value: (RECENT_PERIODS if value != "year" else None) for value, _ in CHART_PERIODS}
 
 
 class DomainError(ValueError):
@@ -111,16 +83,6 @@ def check_enum(value: str, column: str, label: str | None = None) -> str:
     if value not in ENUM_COLUMNS[column]:
         text = messages.must_be_one_of(ENUM_COLUMNS[column])
         raise DomainError(f"{label}: {text}" if label else text)
-    return value
-
-
-CHOICES = {"periodo": ("Período", MOVEMENT_PERIOD_CUTOFFS)}
-
-
-def check_choice(value: str, name: str) -> str:
-    label, options = CHOICES[name]
-    if value not in options:
-        raise DomainError(f"{label}: {messages.must_be_one_of(options)}")
     return value
 
 
@@ -200,13 +162,11 @@ def calcular_valuacion(valor_total: float, cuotas_circ: float) -> ValuacionCalcu
     return ValuacionCalculada(_precio(valor_total, cuotas_circ), cuotas_circ)
 
 
-# "Latest" is resolved by date: a write dated before the newest record would be counted by the shares
-# but ordered before later valuations, leaving the current state inconsistent. An import is exempt.
+# "Latest" is resolved by the stored text (ORDER BY fecha, id): a write that sorts before the newest
+# record would be counted by the shares but ordered before it, leaving the current state inconsistent.
+# An import is exempt.
 def validate_not_before(fecha: str, latest: str | None, subject: str) -> None:
-    if latest is None:
-        return
-    older = fecha < latest[:10] if len(fecha) <= 10 else fecha[:16] < latest[:16]
-    if older:
+    if latest is not None and fecha < latest:
         raise DomainError(messages.fecha_anterior(subject, latest))
 
 
@@ -274,8 +234,12 @@ def latest_positive_trm(historial: list[dict]) -> float | None:
     return next((h["trm"] for h in reversed(sorted(historial, key=lambda row: row["fecha"])) if h["trm"] > 0), None)
 
 
+def reference_trm(sent: float | None, last: float | None) -> float | None:
+    return sent if sent is not None else last
+
+
 def resolve_write_trm(sent: float | None, last: float | None) -> float:
-    trm = sent if sent is not None else last
+    trm = reference_trm(sent, last)
     if trm is None:
         raise DomainError(messages.trm_requerida())
     return trm

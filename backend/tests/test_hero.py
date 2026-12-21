@@ -100,8 +100,22 @@ def test_spots_and_changes_of_a_range_use_the_matching_unit(client, today):
     assert whole["spots"]["usd"] == {"min": 1000, "max": 1200, "at": 50.0}
     assert whole["spots"]["cop"] == {"min": 4_000_000, "max": 4_800_000, "at": pytest.approx(77.5)}
     assert whole["cambio_pct"] == pytest.approx(10.0)
-    assert whole["cambio_cop_pct"] == pytest.approx(10.0)
+    assert whole["cambio_cop_pct"] == pytest.approx(15.5)
     assert whole["cambio_trm_pct"] == pytest.approx(5.0)
+
+
+def test_the_peso_change_values_today_at_the_live_rate_like_the_summary(client, today):
+    today("2026-06-15")
+    _seed_three_valuations()
+    with get_conn() as conn:
+        insert_row(conn, "historial_fondo", {"fecha": "2026-06-11", "valor_total": 1100, "precio_cuota": 1.1, "cuotas_circ": 1000, "trm": 4000})
+
+    summary = client.get("/api/resumen?trm=5000").json()
+    hero = client.get("/api/grafica/hero?trm=5000").json()["rangos"]["todo"]
+
+    assert summary["ganancia_cop"] == 1100 * 5000 - 4_000_000
+    assert summary["series"]["ganancia_cop"][-1] == summary["ganancia_cop"]
+    assert hero["cambio_cop_pct"] == pytest.approx(summary["ganancia_cop"] / (1100 * 5000 - summary["ganancia_cop"]) * 100)
 
 
 def test_a_range_with_a_single_point_has_no_rate_change(client, today):

@@ -65,7 +65,7 @@ def test_all_exposes_meta_from_the_real_constants(client):
         "filtro_personas_todos": {"valor": "", "etiqueta": "Todos"},
         "etiquetas_participante": {"inactivo": "inactivo", "oculto": "Oculto", "activo": "Activo"},
         "auth_aviso": "Tras 10 intentos fallidos en 5 minutos, el acceso se bloquea unos minutos.",
-        "busqueda_max": 80,
+        "nombre_max": 80,
         "retiro_total": {"recibo": "RETIRO TOTAL", "monto": "Monto recibido", "cuotas": "(todas)"},
         "etiqueta_monto": "Monto",
         "rango_hero_defecto": "1M",

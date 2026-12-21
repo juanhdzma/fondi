@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-export type Theme = 'dark' | 'light';
+type Theme = 'dark' | 'light';
 
 const KEY = 'fondi-theme';
 const THEME_COLORS: Record<Theme, string> = { dark: '#12181c', light: '#e7edea' };

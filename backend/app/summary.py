@@ -1,9 +1,9 @@
-from datetime import date
-
 from . import labels, messages
+from .dates import day_of
 from .domain import HIDDEN_SHARE_MIN_PCT, SPARKLINE_MAX_POINTS, current_price, has_shares, share_pct
 from .figures import (
-    cop_resolver, cumulative, daily_snapshots, group_by_person, lttb_indices, net, person_figures, resolve_trm, returns,
+    cop_resolver, cumulative, daily_snapshots, graph_rows, group_by_person, is_live_trm, lttb_indices, net, person_figures,
+    resolve_trm, returns,
 )
 from .people import active_names, visible_names
 
@@ -32,9 +32,8 @@ def _participant(name, movs, snapshots, price, trm, share_of, active, ts):
 def build_resumen(historial, movimientos, participantes_log, trm_sent=None):
     trm = resolve_trm(trm_sent, historial)
     snapshots = daily_snapshots(historial)
-    days = {h["fecha"][:10]: h for h in snapshots}
-    cop_of = cop_resolver(days, trm)
-    ts = [date.fromisoformat(h["fecha"][:10]).toordinal() for h in snapshots]
+    cop_of = cop_resolver(snapshots, trm)
+    ts = [day_of(h["fecha"]).toordinal() for h in snapshots]
     current = snapshots[-1] if snapshots else None
     price = current_price(current)
     value = current["valor_total"] if current else 0.0
@@ -42,7 +41,7 @@ def build_resumen(historial, movimientos, participantes_log, trm_sent=None):
     contributed = net(movimientos, lambda m: m["monto"])
     net_cop = net(movimientos, cop_of)
     pct, cop_pct = returns(movimientos, price, trm)
-    fund = list(cumulative(movimientos, snapshots, cop_of))
+    fund = graph_rows(snapshots, movimientos, trm, is_live_trm(trm_sent))
 
     total_shares = sum(m["cuotas"] for m in movimientos)
     share_of = lambda cuotas: share_pct(cuotas, total_shares)
@@ -68,10 +67,8 @@ def build_resumen(historial, movimientos, participantes_log, trm_sent=None):
         "ganancia_cop": value * trm - net_cop if current else 0.0,
         "ganancia_cop_pct": cop_pct,
         "series": {
-            "aportado": _thin([usd for _, _, usd, _ in fund], ts),
-            "ganancia": _thin([h["valor_total"] - usd for h, _, usd, _ in fund], ts),
-            "ganancia_cop": _thin([h["valor_total"] * (h["trm"] or trm) - cop for h, _, _, cop in fund], ts),
-            "precio_cuota": _thin([h["precio_cuota"] for h in snapshots], ts),
+            key: _thin([row[key] for row in fund], ts)
+            for key in ("aportado", "ganancia", "ganancia_cop", "precio_cuota")
         },
         "participantes": people,
         "oculto_pct": hidden if hidden > HIDDEN_SHARE_MIN_PCT else 0.0,

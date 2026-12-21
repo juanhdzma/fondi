@@ -217,6 +217,16 @@ describe('useMovementForm', () => {
       expect(result.current.form.sharePreview).toEqual({ cuotas: 100 });
     });
 
+    it('step 3 sends the chosen date so the preview fails like the write would', async () => {
+      api.fetchMovementPreview.mockResolvedValue({ cuotas: 100 });
+      api.fetchConversionPreview.mockResolvedValue({ monto_cop: 400000, trm_aplicada: 4000, aviso: null });
+      const { result } = mount();
+      fill(result);
+      act(() => result.current.form.pick.setMode('custom'));
+      await act(() => result.current.form.goToStep(3));
+      expect(api.fetchMovementPreview).toHaveBeenCalledWith(expect.objectContaining({ fecha: '2026-06-01T10:30' }));
+    });
+
     it('a rejection from the backend keeps the step and shows its message', async () => {
       api.fetchMovementPreview.mockRejectedValueOnce(new Error('Beto tiene 10 cuotas y el retiro pide 20'));
       api.fetchConversionPreview.mockResolvedValue({ monto_cop: 400000, trm_aplicada: 4000, aviso: null });

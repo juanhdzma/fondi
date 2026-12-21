@@ -157,11 +157,11 @@ def test_a_sent_rate_wins_only_when_positive(sent, expected):
 
 def test_a_contribution_without_cop_counts_as_exactly_zero():
     aporte_sin_cop = {"tipo": "aporte", "monto_cop": 0, "monto": 10, "fecha": "2026-01-01"}
-    value = cop_resolver({}, 4000)(aporte_sin_cop)
+    value = cop_resolver([], 4000)(aporte_sin_cop)
     assert value == 0 and not isinstance(value, bool)
 
 
 def test_an_old_withdrawal_without_cop_uses_its_days_rate_then_the_fallback():
     withdrawal = {"tipo": "retiro", "monto_cop": 0, "monto": 10, "fecha": "2026-01-01T10:00"}
-    assert cop_resolver({"2026-01-01": {"trm": 4200}}, 4000)(withdrawal) == 42000
-    assert cop_resolver({}, 4000)(withdrawal) == 40000
+    assert cop_resolver([{"fecha": "2026-01-01", "trm": 4200}], 4000)(withdrawal) == 42000
+    assert cop_resolver([], 4000)(withdrawal) == 40000

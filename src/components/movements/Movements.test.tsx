@@ -25,7 +25,7 @@ beforeEach(() => {
     etiquetas_participante: { inactivo: 'inactivo', oculto: 'Oculto', activo: 'Activo' },
     periodos_movimientos: [{ valor: 'todo', etiqueta: 'Todo el historial' }, { valor: '30d', etiqueta: 'Últimos 30 días' }],
     periodo_movimientos_defecto: 'todo',
-    busqueda_max: 80,
+    nombre_max: 80,
   };
   api.fetchMovementsView.mockReset();
   api.fetchParticipantPanel.mockReset();
@@ -76,6 +76,18 @@ describe('Movements', () => {
     render(<Movements loading={false} revision={0} active />);
     fireEvent.click(await screen.findByRole('button', { name: /Ana/ }));
     expect((await screen.findByRole('alert')).textContent).toContain('Ana no es un participante conocido');
+  });
+
+  it('shows the loading card while the panel of the newly picked person is on its way, not the previous one or nothing', async () => {
+    const VIEW2 = { ...VIEW, participantes: [{ nombre: 'Ana', activo: true }, { nombre: 'Beto', activo: true }] };
+    S.meta = { ...S.meta, periodos_grafica: [{ valor: 'month', etiqueta: 'Mes', en_curso: 'Mes en curso' }], periodo_grafica_defecto: 'month' };
+    api.fetchMovementsView.mockResolvedValue(VIEW2);
+    api.fetchParticipantPanel.mockResolvedValueOnce({ nombre: 'Ana', estado: 'activo', etiqueta_estado: 'Con saldo', resumen: 'resumen', aviso: null, participacion_pct: 100, lados: [], periodos: { week: [], month: [], year: [] } }).mockReturnValueOnce(new Promise(() => {}));
+    render(<Movements loading={false} revision={0} active />);
+    fireEvent.click(await screen.findByRole('button', { name: /Ana/ }));
+    await waitFor(() => expect(api.fetchParticipantPanel).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole('button', { name: /Beto/ }));
+    expect(await screen.findByRole('status', { name: 'Cargando participante' })).toBeTruthy();
   });
 
   it('shows the empty sentence the backend chose for the filters in use', async () => {

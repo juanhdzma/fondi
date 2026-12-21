@@ -201,7 +201,7 @@ def retiro_total_solo_retiro() -> str:
 
 
 def saldo_insuficiente(persona: str, tiene: float, pide: float) -> str:
-    return f"{persona} tiene {tiene:.4f} cuotas y el retiro pide {pide:.4f}"
+    return f"{persona} tiene {_es(tiene, 4)} cuotas y el retiro pide {_es(pide, 4)}"
 
 
 def sin_cuotas_en_circulacion() -> str:

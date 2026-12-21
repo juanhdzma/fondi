@@ -8,7 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import backups, main
-from app.backups import AUTO, PREIMPORT, backup_db, seconds_until_next_auto_backup
+from app.backups import AUTO, BACKUPS_TO_KEEP, PREIMPORT, backup_db, seconds_until_next_auto_backup
 from app.db import get_conn, init_db, insert_row
 from app.main import _periodic_backup
 
@@ -22,15 +22,15 @@ def names(tmp_path, kind):
 
 
 def test_each_kind_of_backup_rotates_separately(db, tmp_path):
-    for i in range(7):
+    for i in range(BACKUPS_TO_KEEP[PREIMPORT] + 2):
         backup_db(db, PREIMPORT, now=T0 + dt.timedelta(seconds=i))
-    for i in range(7):
+    for i in range(BACKUPS_TO_KEEP[AUTO] + 2):
         backup_db(db, AUTO, now=T0 + dt.timedelta(seconds=100 + i))
 
     pre, auto = names(tmp_path, PREIMPORT), names(tmp_path, AUTO)
-    assert len(pre) == 5 and len(auto) == 5
+    assert len(pre) == BACKUPS_TO_KEEP[PREIMPORT] and len(auto) == BACKUPS_TO_KEEP[AUTO]
     assert pre[-1].split(".")[2] == "20260101T120006000000Z"
-    assert auto[-1].split(".")[2] == "20260101T120146000000Z"
+    assert auto[-1].split(".")[2] == "20260101T120155000000Z"
 
 
 def test_auto_backup_never_pushes_out_a_preimport(db, tmp_path):
@@ -255,7 +255,7 @@ def test_a_preimport_backup_never_rotates_out_the_automatic_ones(db, tmp_path):
         backup_db(db, PREIMPORT, now=T0 + dt.timedelta(seconds=100 + i))
 
     assert len(names(tmp_path, AUTO)) == 5
-    assert len(names(tmp_path, PREIMPORT)) == 5
+    assert len(names(tmp_path, PREIMPORT)) == BACKUPS_TO_KEEP[PREIMPORT]
 
 
 def test_a_legacy_bak_present_does_not_make_a_preimport_rotation_eat_automatic_backups(db, tmp_path):

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EMPTY_FUND, EMPTY_META, EMPTY_SUMMARY, S } from '../state/state';
 import { fetchAll, fetchFundPreview, fetchMovementPreview, postImportXlsx, postMovimiento } from './backend';
-import { calls, HERO, inits, json, serve, stubNetwork, trmBody } from './network-stub';
+import { calls, HERO, inits, json, serve, stubNetwork, trmBody } from '../test/network-stub';
 
 beforeEach(() => {
   vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} });

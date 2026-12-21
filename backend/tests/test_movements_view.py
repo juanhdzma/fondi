@@ -25,6 +25,8 @@ def test_a_period_includes_the_boundary_day_and_a_withdrawal_reports_its_share_o
     boundary = [{**ROWS[1], "fecha": "2026-08-27"}]
     result = build_vista(boundary, LOG, [], TODAY, periodo="30d")
     assert len(result["grupos"][0]["items"]) == 1
+    day_31 = [{**ROWS[1], "fecha": "2026-08-26"}]
+    assert build_vista(day_31, LOG, [], TODAY, periodo="30d")["grupos"] == []
 
 
 def test_search_ignores_accents_and_rounds_amounts_half_up():

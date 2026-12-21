@@ -35,3 +35,21 @@ def sin_movimientos(filtrado: bool) -> dict:
     if filtrado:
         return {"titulo": "Sin movimientos", "texto": "Ningún movimiento coincide con los filtros."}
     return {"titulo": "Sin movimientos", "texto": "Los aportes y retiros aparecerán aquí."}
+
+FIELD_LABELS = {
+    "fecha": "Fecha",
+    "persona": "Persona",
+    "nombre": "Nombre",
+    "tipo": "Tipo",
+    "accion": "Acción",
+    "monto": "Monto",
+    "monto_cop": "Monto en COP",
+    "trm": "TRM",
+    "trm_dia": "TRM del día",
+    "valor_total": "Valor del fondo",
+    "fondo": "Fondo",
+    "retiro_total": "Retiro total",
+    "q": "Búsqueda",
+    "periodo": "Período",
+    "file": "Archivo",
+}

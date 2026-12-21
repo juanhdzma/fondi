@@ -12,7 +12,7 @@ export function ParticipantsPanel({ state, status, busy }: { state: Participants
   const { open, setOpen, active, newName, setNewName, setRemoveName, toggleVisibility, add } = state;
   return (
     <motion.section className="card admin-settings" aria-label="Otras tareas" {...reveal(staggered(1))}>
-      <button type="button" className="settings-row" aria-expanded={open} aria-controls="settings-participants" onClick={() => setOpen(!open)}>
+      <button type="button" className="settings-row" aria-expanded={open} onClick={() => setOpen(!open)}>
         <Icon name="users" className="ic" />
         <span className="settings-text"><b>Participantes</b><small>{S.participantesResumen}</small></span>
         <span className={`settings-chevron${open ? ' open' : ''}`}><Icon name="chevron" className="ic" /></span>
@@ -26,7 +26,7 @@ export function ParticipantsPanel({ state, status, busy }: { state: Participants
             <div className="form-group add-participant">
               <label className="form-label" htmlFor="f-nuevo-participante">Nuevo participante</label>
               <form className="input-row" onSubmit={event => { event.preventDefault(); void add(); }}>
-                <input className="form-input input-flex" id="f-nuevo-participante" placeholder="Nombre" value={newName} onChange={event => setNewName(event.target.value)} />
+                <input className="form-input input-flex" id="f-nuevo-participante" maxLength={S.meta.nombre_max || undefined} placeholder="Nombre" value={newName} onChange={event => setNewName(event.target.value)} />
                 <button className="btn btn-green" type="submit" disabled={busy}>Agregar</button>
               </form>
             </div>

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import { EMPTY_HERO_RANGE, S } from '../../state/state';
 import { staggered, reveal } from '../../theme/motion';
-import { compactCop, COP, fmt0, fmtQuotaUsd, fmtRate, fmtRate0, fmtSigned, fmtSignedPct } from '../../utils/format';
+import { compactCop, COP, fmt0, fmtQuotaUsd, fmtRate, fmtPct, fmtRate0, fmtSigned, fmtSignedPct } from '../../utils/format';
 import { fmtDateShort } from '../../utils/dates';
 import { gainPhrase, wholeGain } from '../../utils/gain-phrase';
 import { tone, toneColor } from '../../utils/tone';
@@ -73,8 +73,8 @@ export function Summary({ loading, trmCached, onGoAdmin }: { loading: boolean; t
   const { series } = resumen;
   const totals = [
     { label: 'Aportado', value: fmt0(resumen.aportado), tone: '', pct: null, series: series.aportado, color: colors.muted },
-    { label: 'Ganancia USD', value: fmtSigned(resumen.ganancia, fmt0), tone: tone(resumen.ganancia), pct: resumen.ganancia_pct, series: series.ganancia, color: toneColor(resumen.ganancia, colors) },
-    { label: 'Ganancia COP', value: fmtSigned(resumen.ganancia_cop, COP), tone: tone(resumen.ganancia_cop), pct: resumen.ganancia_cop_pct, series: series.ganancia_cop, color: toneColor(resumen.ganancia_cop, colors) },
+    { label: 'Ganancia USD', value: fmtSigned(resumen.ganancia, fmt0), tone: tone(resumen.ganancia, fmt0), pct: resumen.ganancia_pct, series: series.ganancia, color: toneColor(resumen.ganancia, colors, fmt0) },
+    { label: 'Ganancia COP', value: fmtSigned(resumen.ganancia_cop, COP), tone: tone(resumen.ganancia_cop, COP), pct: resumen.ganancia_cop_pct, series: series.ganancia_cop, color: toneColor(resumen.ganancia_cop, colors, COP) },
     { label: 'Valor de la cuota', value: fmtQuotaUsd(resumen.precio_cuota), tone: '', pct: null, series: series.precio_cuota, color: colors.muted },
   ];
 
@@ -86,7 +86,7 @@ export function Summary({ loading, trmCached, onGoAdmin }: { loading: boolean; t
         <div className="resumen-main">
           <section className="value-tiles" aria-label="Valor del fondo">
             {values.map((item, index) => (
-              <motion.div key={item.label} className="total-tile" {...reveal(staggered(index))}>
+              <motion.div key={index} className="total-tile" {...reveal(staggered(index))}>
                 <span className="total-label">{item.label}</span>
                 <b className={`total-value${item.estimated ? ' estimated' : ''}`} role={item.valueAriaLabel ? "img" : undefined} aria-label={item.valueAriaLabel}>{item.value}</b>
                 <span className={`tile-change${item.neutral ? ' neutral' : ''}`}>{item.change !== null && <><Delta value={item.change} lead /> en {rangeLabel(range)}</>}</span>
@@ -127,7 +127,7 @@ export function Summary({ loading, trmCached, onGoAdmin }: { loading: boolean; t
                   value,
                   label: short,
                   ariaLabel: `${full}${pct === null ? '' : `, rendimiento ${fmtSignedPct(pct)}`}`,
-                  extra: pct !== null && <small className={`control-label ${tone(pct)}`}>{fmtSignedPct(pct)}</small>,
+                  extra: pct !== null && <small className={`control-label ${tone(pct, fmtPct)}`}>{fmtSignedPct(pct)}</small>,
                 };
               })}
             />

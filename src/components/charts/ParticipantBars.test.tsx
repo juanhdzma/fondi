@@ -15,6 +15,12 @@ describe('ParticipantBars', () => {
     expect(render([])).toContain('Sin historial');
   });
 
+  it('makes both horizontally scrollable regions reachable with the keyboard', () => {
+    const html = render([point({ first: true })]);
+    expect(html).toContain('tabindex="0" role="region" aria-label="Aportado y valor por período, desplazable"');
+    expect(html).toContain('tabindex="0" role="region" aria-label="Ganancia por período, desplazable"');
+  });
+
   it('prints value and net contribution under each period, and the gain in both currencies', () => {
     const html = render([point({ first: true, aporte: 1000, periodo: 0, periodo_cop: 0 }), point({ ts: 2, etiqueta: 'abr 26', aporte: -200, periodo: -30, periodo_cop: -120000, span_texto: '2 meses' })]);
     expect(html).toContain('<b>US$ 1.100</b>');

@@ -74,6 +74,7 @@ class MovimientoPreview(BaseModel):
     valor_total: float = Field(**COLUMN_BOUNDS["valor_total"], description="Valor del fondo después del movimiento.")
     retiro_total: bool = False
     trm: float | None = Field(default=None, **TRM_BOUND, description=TRM_DESCRIPTION)
+    fecha: Fecha | None = Field(default=None, description="Si viene, el preview rechaza lo mismo que rechazaría la escritura.")
 
     @model_validator(mode="after")
     def retiro_total_valido(self):

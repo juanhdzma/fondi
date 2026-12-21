@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { currentTrm, fetchFundPreview, postFondo } from '../../../api/backend';
 import type { FundPreview } from '../../../state/state';
+import { errorMessage } from '../../../utils/error-message';
 import { parseMoneyValue } from '../../../utils/money-input';
 import { SAVING } from '../shared/types';
 import type { AdminActions } from '../shared/useAdminActions';
@@ -17,10 +18,16 @@ export function useFundForm(actions: AdminActions, adminKey: string) {
 
   const [confirming, setConfirming] = useState(false);
 
-  const request = () => {
+  const request = async () => {
     if (!totalValue) return status('fund', 'Ingresa el valor del fondo', 'err');
     if (pick.error) return status('fund', pick.error, 'err');
-    if (preview.data?.aviso) return setConfirming(true);
+    try {
+      const current = await fetchFundPreview({ valor_total: totalValue });
+      preview.set(current);
+      if (current.aviso) return setConfirming(true);
+    } catch (failure) {
+      return status('fund', errorMessage(failure), 'err');
+    }
     return submit();
   };
 

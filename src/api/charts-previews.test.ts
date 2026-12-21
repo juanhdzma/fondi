@@ -87,8 +87,8 @@ describe('previews', () => {
   });
 
   it('the detail of a preview 400 arrives as the message', async () => {
-    stubNetwork(() => json({ detail: 'Ana tiene 5.0000 cuotas y el retiro pide 10.0000' }, 400));
-    await expect(fetchMovementPreview({}, undefined)).rejects.toThrow('Ana tiene 5.0000 cuotas y el retiro pide 10.0000');
+    stubNetwork(() => json({ detail: 'Ana tiene 5,0000 cuotas y el retiro pide 10,0000' }, 400));
+    await expect(fetchMovementPreview({}, undefined)).rejects.toThrow('Ana tiene 5,0000 cuotas y el retiro pide 10,0000');
   });
 
   it('fetchFundPreview sends the value in the query string', async () => {

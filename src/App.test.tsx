@@ -8,7 +8,7 @@ const api = vi.hoisted(() => ({ fetchAll: vi.fn() }));
 vi.mock('./api/backend', () => api);
 vi.mock('./components/summary/Summary', () => ({ Summary: () => <p>vista resumen</p> }));
 vi.mock('./components/movements/Movements', () => ({ Movements: () => <p>vista movimientos</p> }));
-vi.mock('./components/admin/Admin', () => ({ Admin: () => <p>vista admin</p> }));
+vi.mock('./components/admin/Admin', () => ({ Admin: ({ onRefresh }: { onRefresh: () => Promise<void> }) => <button onClick={() => onRefresh().catch(() => {})}>recargar</button> }));
 
 beforeEach(() => {
   S.fondo = EMPTY_FUND;
@@ -42,12 +42,26 @@ describe('App', () => {
     expect(api.fetchAll).toHaveBeenCalledTimes(2);
   });
 
-  it('with an error but data already loaded it keeps the views and only warns', async () => {
-    S.fondo = { ultima: { valor_total: 10 }, fecha_minima: null, frescura: null };
-    api.fetchAll.mockResolvedValue({ error: 'boom', trm: Promise.resolve(null) });
+  it('a failed reload after a good first load keeps the views mounted and only warns', async () => {
+    api.fetchAll.mockResolvedValueOnce({ error: null, trm: Promise.resolve(null) }).mockResolvedValue({ error: 'boom', trm: Promise.resolve(null) });
     render(<App />);
     expect(await screen.findByText('vista resumen')).toBeTruthy();
-    expect(screen.getAllByText(/No se pudo actualizar/).length).toBe(3);
+    fireEvent.click(screen.getByRole('tab', { name: 'Admin' }));
+    fireEvent.click(screen.getByRole('button', { name: 'recargar' }));
+    expect((await screen.findAllByText(/No se pudo actualizar/)).length).toBe(3);
+    expect(screen.getByText('vista resumen')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'recargar' })).toBeTruthy();
+  });
+
+  it('a failed reload on a still empty fund does not unmount Admin: the typed key and the saved-but-not-reloaded notice survive', async () => {
+    S.fondo = EMPTY_FUND;
+    api.fetchAll.mockResolvedValueOnce({ error: null, trm: Promise.resolve(null) }).mockResolvedValue({ error: 'boom', trm: Promise.resolve(null) });
+    render(<App />);
+    await screen.findByText('vista resumen');
+    fireEvent.click(screen.getByRole('tab', { name: 'Admin' }));
+    fireEvent.click(screen.getByRole('button', { name: 'recargar' }));
+    await waitFor(() => expect(api.fetchAll).toHaveBeenCalledTimes(2));
+    expect(screen.getByRole('button', { name: 'recargar' })).toBeTruthy();
   });
 
   it('the theme buttons switch the theme and report which one is on', async () => {

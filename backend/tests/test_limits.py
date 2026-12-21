@@ -129,3 +129,25 @@ def test_json_endpoints_cap_the_body_at_64_kb_but_the_import_keeps_its_own_limit
 
     assert r.status_code != 413
     assert MAX_IMPORT_BODY > MAX_BODY
+
+
+def test_import_checks_the_key_before_reading_the_upload(client, monkeypatch):
+    calls = []
+
+    async def spying_form(self, *args, **kwargs):
+        calls.append(1)
+        raise AssertionError("the upload must not be read before require_admin")
+
+    monkeypatch.setattr("starlette.requests.Request.form", spying_form)
+
+    r = client.post("/api/import", headers={"X-Admin-Key": "wrong"}, files={"file": ("a.xlsx", b"x" * 2_000_000, XLSX)})
+
+    assert r.status_code == 401
+    assert calls == []
+
+
+def test_import_without_a_file_answers_422_in_spanish(client):
+    r = client.post("/api/import", headers=ADMIN, data={"other": "x"})
+
+    assert r.status_code == 422
+    assert r.json()["detail"] == "Archivo: es obligatorio"

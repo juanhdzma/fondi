@@ -19,7 +19,7 @@ services:
       - proxy
     read_only: true
     tmpfs:
-      - /tmp
+      - /tmp:size=64m
     cap_drop:
       - ALL
     security_opt:
@@ -77,7 +77,7 @@ docker run --rm -v fondi_db:/data alpine chown -R 10001:10001 /data
 
 ## Backups and restore
 
-The database is the only copy of the fund's history. Two kinds of snapshots land next to it in `/data`, each keeping its own last 5:
+The database is the only copy of the fund's history. Two kinds of snapshots land next to it in `/data`, each rotating on its own (14 automatic, 5 pre-import):
 
 - `fondi.db.<timestamp>.preimport.bak`: one right before every `.xlsx` import.
 - `fondi.db.<timestamp>.auto.bak`: one every `BACKUP_INTERVAL_H` hours (default 24, `0` disables it).

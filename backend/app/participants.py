@@ -78,7 +78,7 @@ def _sides(closed, valor_actual, valor_cop, aportes, retiros, cop_invertido, gan
 def build_panel(name, historial, movimientos, log, trm_sent, today: date):
     trm = resolve_trm(trm_sent, historial)
     snapshots = daily_snapshots(historial)
-    cop_of = cop_resolver({h["fecha"][:10]: h for h in snapshots}, trm)
+    cop_of = cop_resolver(snapshots, trm)
     price = current_price(snapshots[-1] if snapshots else None)
     movs = [m for m in movimientos if m["persona"] == name]
     total = sum(m["cuotas"] for m in movimientos)

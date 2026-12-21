@@ -43,7 +43,7 @@ export function useMovementForm(actions: AdminActions, adminKey: string) {
     : null;
   const conversion = usePreview<NonNullable<typeof conversionInput>, ConversionPreview>(conversionInput, fetchConversionPreview);
   const previewInput = selectedPerson && amountUsd > 0 && (fundAfter || totalWithdrawal)
-    ? { persona: selectedPerson, tipo: type, monto: amountUsd, valor_total: totalAfter, retiro_total: totalWithdrawal, ...(todayTrm && { trm: todayTrm }) }
+    ? { persona: selectedPerson, tipo: type, monto: amountUsd, valor_total: totalAfter, retiro_total: totalWithdrawal, ...(todayTrm && { trm: todayTrm }), ...(pick.fecha && { fecha: pick.fecha }) }
     : null;
   const preview = usePreview<NonNullable<typeof previewInput>, MovementPreview>(previewInput, fetchMovementPreview);
   const sharePreview = preview.data;

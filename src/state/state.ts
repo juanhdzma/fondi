@@ -21,7 +21,7 @@ export type Meta = {
   filtro_personas_todos: { valor: string; etiqueta: string };
   etiquetas_participante: { inactivo: string; oculto: string; activo: string };
   auth_aviso: string;
-  busqueda_max: number;
+  nombre_max: number;
   retiro_total: { recibo: string; monto: string; cuotas: string };
   etiqueta_monto: string;
   rango_hero_defecto: string;
@@ -214,7 +214,7 @@ export const EMPTY_META: Meta = {
   filtro_personas_todos: { valor: '', etiqueta: '' },
   etiquetas_participante: { inactivo: '', oculto: '', activo: '' },
   auth_aviso: '',
-  busqueda_max: 0,
+  nombre_max: 0,
   retiro_total: { recibo: '', monto: '', cuotas: '' },
   etiqueta_monto: '',
   rango_hero_defecto: '',

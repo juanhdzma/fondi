@@ -14,6 +14,6 @@ describe('SelectMenu', () => {
   });
 
   it('renders before the options have loaded instead of crashing', () => {
-    expect(() => renderToStaticMarkup(<SelectMenu ariaLabel="Período" value="todo" onChange={() => {}} options={[]} />)).not.toThrow();
+    expect(renderToStaticMarkup(<SelectMenu ariaLabel="Período" value="todo" onChange={() => {}} options={[]} />)).toContain('aria-label="Período: "');
   });
 });

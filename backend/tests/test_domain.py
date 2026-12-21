@@ -57,7 +57,7 @@ def test_validate_retiro_total_only_rejects_the_flag_on_an_aporte():
 
 
 def test_validate_saldo_rejects_a_withdrawal_above_the_shares():
-    with pytest.raises(DomainError, match=r"Ana tiene 10.0000 cuotas y el retiro pide 10.5000"):
+    with pytest.raises(DomainError, match=r"Ana tiene 10,0000 cuotas y el retiro pide 10,5000"):
         validate_saldo("Ana", 10, -10.5)
 
 

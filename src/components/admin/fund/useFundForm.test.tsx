@@ -21,6 +21,8 @@ function mount() {
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 5, 1, 10, 30) });
   api.postFondo.mockClear();
+  api.fetchFundPreview.mockReset();
+  api.fetchFundPreview.mockResolvedValue({ precio_cuota: 1, cambio_pct: 0, aviso: null });
 });
 afterEach(() => {
   cleanup();
@@ -75,6 +77,29 @@ describe('useFundForm', () => {
     await act(() => result.current.form.submit());
     expect(result.current.form.confirming).toBe(false);
     expect(api.postFondo).toHaveBeenCalledWith({ valor_total: 100000, trm: null }, 'key');
+  });
+
+  it('asks the backend again on save, so typing and pressing save at once still gets the warning', async () => {
+    api.fetchFundPreview.mockResolvedValue({ precio_cuota: 100, cambio_pct: 9900, aviso: 'Confirma: la cuota sube 9900%' });
+    const { result } = mount();
+    act(() => result.current.form.setValue('100.000'));
+
+    await act(() => result.current.form.request());
+
+    expect(api.fetchFundPreview).toHaveBeenCalledWith({ valor_total: 100000 });
+    expect(result.current.form.confirming).toBe(true);
+    expect(api.postFondo).not.toHaveBeenCalled();
+  });
+
+  it('does not save when the preview fails: the log has no undo', async () => {
+    api.fetchFundPreview.mockRejectedValue(new Error('El servidor no respondió'));
+    const { result } = mount();
+    act(() => result.current.form.setValue('100.000'));
+
+    await act(() => result.current.form.request());
+
+    expect(result.current.actions.statuses.fund).toEqual({ message: 'El servidor no respondió', tone: 'err' });
+    expect(api.postFondo).not.toHaveBeenCalled();
   });
 
   it('saves straight away when the backend has nothing to warn about', async () => {

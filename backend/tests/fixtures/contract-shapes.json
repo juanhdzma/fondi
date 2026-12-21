@@ -13,11 +13,11 @@
   ],
   "meta": [
     "auth_aviso",
-    "busqueda_max",
     "etiqueta_monto",
     "etiquetas_participante",
     "filtro_personas_todos",
     "filtro_tipos_todos",
+    "nombre_max",
     "periodo_grafica_defecto",
     "periodo_movimientos_defecto",
     "periodos_grafica",

@@ -86,7 +86,7 @@ def test_domain_errors_are_a_400_with_their_message(client):
     r = client.post("/api/movimiento", headers=ADMIN, json=retiro())
 
     assert r.status_code == 400
-    assert r.json()["detail"] == "Ana tiene 0.0000 cuotas y el retiro pide 100.0000"
+    assert r.json()["detail"] == "Ana tiene 0,0000 cuotas y el retiro pide 100,0000"
 
 
 def test_domain_error_without_an_available_rate_is_a_400(client):

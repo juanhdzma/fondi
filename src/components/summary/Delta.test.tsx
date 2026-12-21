@@ -15,6 +15,12 @@ describe('Delta', () => {
     expect(html).toContain('p-delta zero');
   });
 
+  it('a change that prints as 0,00% is zero, not "Sube 0,00%"', () => {
+    const html = renderToStaticMarkup(<Delta value={0.004} />);
+    expect(html).toContain('p-delta zero');
+    expect(html).not.toContain('Sube');
+  });
+
   it('renders nothing for a missing or non-finite value', () => {
     expect(renderToStaticMarkup(<Delta value={null} />)).toBe('');
     expect(renderToStaticMarkup(<Delta value={Infinity} />)).toBe('');

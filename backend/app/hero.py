@@ -1,41 +1,24 @@
-from datetime import date
-
-from .dates import range_cutoff
-from .domain import HERO_MAX_LINE_POINTS, HERO_RANGES, period_gain_pct
-from .figures import cop_resolver, cumulative, daily_snapshots, lttb_indices, resolve_trm
+from .dates import day_of, range_cutoff
+from .catalog import HERO_RANGES
+from .domain import HERO_MAX_LINE_POINTS, period_gain_pct
+from .figures import daily_snapshots, graph_rows, is_live_trm, lttb_indices, resolve_trm
 
 POINT_FIELDS = ("fecha", "eje", "ganancia_periodo", "cambio_pct")
 DAY_MS = 86_400_000
 HALF_DAY_MS = DAY_MS // 2
 
 
-def _day(fecha):
-    return date.fromisoformat(fecha[:10])
-
-
-def range_spot(series, today):
+def range_spot(series, current):
     if len(series) < 2:
         return None
-    low, high = min(*series, today), max(*series, today)
-    return {"min": low, "max": high, "at": (today - low) / (high - low) * 100 if high > low else 50.0}
-
-
-def graph_rows(snapshots, movimientos, trm):
-    days = {h["fecha"][:10]: h for h in snapshots}
-    rows = []
-    for h, _, usd, cop in cumulative(movimientos, snapshots, cop_resolver(days, trm)):
-        row_trm = h["trm"] or trm
-        rows.append({
-            "fecha": h["fecha"], "valor": h["valor_total"], "aportado": usd, "ganancia": h["valor_total"] - usd,
-            "ganancia_cop": h["valor_total"] * row_trm - cop, "trm": row_trm, "precio_cuota": h["precio_cuota"],
-        })
-    return rows
+    low, high = min(*series, current), max(*series, current)
+    return {"min": low, "max": high, "at": (current - low) / (high - low) * 100 if high > low else 50.0}
 
 
 def filtered_with_fill(source, cutoff, today):
     if not source:
         return []
-    kept = [i for i, row in enumerate(source) if cutoff is None or _day(row["fecha"]) >= cutoff]
+    kept = [i for i, row in enumerate(source) if cutoff is None or day_of(row["fecha"]) >= cutoff]
     result = [source[i] for i in kept]
     first = kept[0] if kept else len(source)
     if first > 0:
@@ -46,7 +29,7 @@ def filtered_with_fill(source, cutoff, today):
 
 
 def _timestamp(point):
-    return _day(point["eje"]).toordinal() * DAY_MS + (0 if point["recortado"] else HALF_DAY_MS)
+    return day_of(point["eje"]).toordinal() * DAY_MS + (0 if point["recortado"] else HALF_DAY_MS)
 
 
 def downsample(points, budget=HERO_MAX_LINE_POINTS):
@@ -59,7 +42,7 @@ def downsample(points, budget=HERO_MAX_LINE_POINTS):
 def _series(rows, cutoff, today):
     points = []
     for index, row in enumerate(filtered_with_fill(rows, cutoff, today)):
-        clamped = index == 0 and cutoff is not None and _day(row["fecha"]) < cutoff
+        clamped = index == 0 and cutoff is not None and day_of(row["fecha"]) < cutoff
         points.append({**row, "eje": cutoff.isoformat() if clamped else row["fecha"][:10], "recortado": clamped})
     points = downsample(points)
     base = points[0] if points else None
@@ -75,13 +58,14 @@ def _series(rows, cutoff, today):
 
 def build_hero(historial, movimientos, today, trm_sent=None):
     trm = resolve_trm(trm_sent, historial)
-    real_trm = trm_sent is not None and trm_sent > 0
+    real_trm = is_live_trm(trm_sent)
     snapshots = daily_snapshots(historial)
-    rows = graph_rows(snapshots, movimientos, trm)
+    rows = graph_rows(snapshots, movimientos, trm, real_trm)
     current = snapshots[-1] if snapshots else None
     ranges = {}
-    for key, *_, cutoff in HERO_RANGES:
-        points = _series(rows, range_cutoff(cutoff, today), today)
+    for hero_range in HERO_RANGES:
+        key = hero_range.key
+        points = _series(rows, range_cutoff(hero_range.cutoff, today), today)
         base, end = (points[0], points[-1]) if points else (None, None)
         spots = {"usd": None, "cop": None, "trm": None}
         if current:

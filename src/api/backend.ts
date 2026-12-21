@@ -5,6 +5,7 @@ import type { ConversionPreview, Fund, TrmResponse, WriteResult, FundPreview, Fu
 
 const REQUEST_TIMEOUT_MS = 15_000;
 const IMPORT_TIMEOUT_MS = 120_000;
+const UNREADABLE_RESPONSE = 'El servidor respondió algo que no entiendo; intenta de nuevo.';
 
 const withTimeout = (ms: number, signal?: AbortSignal) =>
   signal ? AbortSignal.any([signal, AbortSignal.timeout(ms)]) : AbortSignal.timeout(ms);
@@ -13,7 +14,7 @@ export type { WriteResult };
 type Payload = Record<string, unknown>;
 
 export async function parseResponse<T = unknown>(r: Response): Promise<T> {
-  if (r.ok) return r.json();
+  if (r.ok) return r.json().catch(() => { throw new Error(UNREADABLE_RESPONSE); });
   const body = await r.json().catch(() => null);
   const detail = typeof body?.detail === 'string' ? body.detail : '';
   throw new Error(detail || `El servidor respondió con error ${r.status}`);

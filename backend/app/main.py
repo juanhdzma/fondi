@@ -33,9 +33,9 @@ async def _periodic_backup(interval_h: float, grace_s: float = BACKUP_STARTUP_GR
         await sleep(delay)
         try:
             path = await asyncio.to_thread(backup_db, db_path(), AUTO)
-            log.info("backup automatico path=%s", path)
+            log.info("backup automático path=%s", path)
         except Exception:
-            log.exception("backup automatico fallo path=%s", db_path())
+            log.exception("backup automático falló path=%s", db_path())
         delay = interval_s
 
 

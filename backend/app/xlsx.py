@@ -7,7 +7,7 @@ from openpyxl import Workbook, load_workbook
 
 from . import messages, xlsx_messages
 from .config import MAX_XLSX_COLUMNS, MAX_XLSX_ROWS, MAX_XLSX_UNCOMPRESSED_BYTES
-from .dates import normalize_fecha
+from .dates import normalize_fecha, reject_future
 from .db import TABLES
 from .domain import ENUM_COLUMNS, DomainError, check_bound, check_enum, clean_name, validate_aporte_cop
 
@@ -192,7 +192,7 @@ def _is_blank_row(raw):
 
 def _parse_cell(value, col):
     if col == "fecha":
-        return normalize_fecha(_native_fecha(value))
+        return reject_future(normalize_fecha(_native_fecha(value)))
     if col in ENUM_COLUMNS:
         return _to_enum(value, col)
     if col in NAME_COLUMNS:

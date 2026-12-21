@@ -99,3 +99,16 @@ def test_a_non_finite_number_in_the_body_is_rejected_and_stores_nothing(client, 
 @pytest.mark.parametrize("literal", ["inf", "nan", "0", "-5"])
 def test_a_non_finite_or_non_positive_rate_in_a_read_is_a_422(client, path, literal):
     assert client.get(f"{path}?trm={literal}").status_code == 422
+
+
+def test_the_import_accepts_values_exactly_at_the_cap(client):
+    row = ["2026-01-01", "Ana", "aporte", MAX_USD, 1, MAX_CUOTAS, MAX_COP, 4000]
+    history = ["2026-01-01", MAX_USD, MAX_USD, MAX_CUOTAS, 4000]
+
+    r = import_sheets(client, {"movimientos": [MOV_HEADER, row], "historial_fondo": [HIST_HEADER, history]})
+
+    assert r.status_code == 200
+
+
+def test_a_valuation_with_exactly_the_maximum_shares_is_accepted():
+    assert calcular_valuacion(1, MAX_CUOTAS).cuotas_circ == MAX_CUOTAS

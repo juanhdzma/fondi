@@ -3,7 +3,8 @@ from datetime import date
 
 from . import labels, messages
 from .dates import SHORT_MONTHS, range_cutoff, short_datetime
-from .domain import MOVEMENT_PERIOD_CUTOFFS, MOVEMENT_PERIOD_DEFAULT, MOVEMENT_TYPE_ALL
+from .catalog import MOVEMENT_PERIOD_CUTOFFS, MOVEMENT_PERIOD_DEFAULT, MOVEMENT_TYPE_ALL, check_period
+from .domain import check_enum
 from .figures import signed
 from .messages import TIPO_LABELS, half_up
 from .people import visible_names
@@ -51,6 +52,12 @@ def _matcher(query: str):
     if not amount.isdigit():
         return lambda m: text in _plain(m["persona"])
     return lambda m: text in _plain(m["persona"]) or amount in str(half_up(m["monto"]))
+
+
+def validate_vista_query(tipo, periodo):
+    if tipo != MOVEMENT_TYPE_ALL:
+        check_enum(tipo, "tipo", labels.FIELD_LABELS["tipo"])
+    check_period(periodo)
 
 
 def build_vista(movimientos, log, participantes, today: date, *, persona="", tipo=MOVEMENT_TYPE_ALL, q="", periodo="todo"):

@@ -12,7 +12,7 @@ function Entry({ movement }: { movement: MovementRow }) {
     <>
       <div className="timeline-row">
         <span className="timeline-who"><b>{movement.persona}</b> <span>· {movement.cuando}</span></span>
-        <b className={`timeline-amount ${tone(movement.monto_firmado)}`}><span className="sr-only">{movement.etiqueta_tipo} de </span>{fmtSigned(movement.monto_firmado, fmt)}</b>
+        <b className={`timeline-amount ${tone(movement.monto_firmado, fmt)}`}><span className="sr-only">{movement.etiqueta_tipo} de </span>{fmtSigned(movement.monto_firmado, fmt)}</b>
       </div>
       <div className="timeline-meta">{movement.detalle}</div>
     </>

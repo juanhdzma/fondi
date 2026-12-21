@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { S, type PanelSide, type ParticipantPanel, type Period } from '../../state/state';
 import { quickTransition, springTransition, revealWithExit, reveal } from '../../theme/motion';
-import { COP, fmt, fmt0, fmtSigned, fmtSignedPct } from '../../utils/format';
+import { COP, fmt, fmt0, fmtPct, fmtSigned, fmtSignedPct } from '../../utils/format';
 import { tone } from '../../utils/tone';
 import { ParticipantBars } from '../charts/ParticipantBars';
 import { currentPeriodPoint, toPoints, type PeriodPoint } from '../charts/period-points';
@@ -19,9 +19,9 @@ function PeriodStats({ period, points }: { period: Period; points: PeriodPoint[]
       </div>
       {point ? (
         <dl className="period-stats-grid">
-          <div><dt>Ganancia USD</dt><dd className={tone(point.periodo)}>{fmtSigned(point.periodo, fmt)}</dd></div>
-          <div><dt>Ganancia COP</dt><dd className={tone(point.periodo_cop)}>{fmtSigned(point.periodo_cop, COP)}</dd></div>
-          <div><dt>Rendimiento</dt><dd className={point.periodo_pct === null ? 'zero' : tone(point.periodo_pct)}>{point.periodo_pct === null ? '—' : fmtSignedPct(point.periodo_pct)}</dd></div>
+          <div><dt>Ganancia USD</dt><dd className={tone(point.periodo, fmt)}>{fmtSigned(point.periodo, fmt)}</dd></div>
+          <div><dt>Ganancia COP</dt><dd className={tone(point.periodo_cop, COP)}>{fmtSigned(point.periodo_cop, COP)}</dd></div>
+          <div><dt>Rendimiento</dt><dd className={point.periodo_pct === null ? 'zero' : tone(point.periodo_pct, fmtPct)}>{point.periodo_pct === null ? '—' : fmtSignedPct(point.periodo_pct)}</dd></div>
         </dl>
       ) : (
         <p className="period-stats-empty">Todavía no hay valuaciones en este período.</p>
@@ -38,7 +38,7 @@ function Side({ side }: { side: PanelSide }) {
       <b>{money(side.arriba)}</b>
       <dl>
         <div><dt>{side.etiqueta_puesto}</dt><dd>{money(side.puesto)}</dd></div>
-        <div><dt>{side.etiqueta_ganancia}</dt><dd className={tone(side.ganancia)}>{fmtSigned(side.ganancia, money)} · {fmtSignedPct(side.ganancia_pct)}</dd></div>
+        <div><dt>{side.etiqueta_ganancia}</dt><dd className={tone(side.ganancia, money)}>{fmtSigned(side.ganancia, money)} · {fmtSignedPct(side.ganancia_pct)}</dd></div>
       </dl>
     </section>
   );
@@ -84,7 +84,7 @@ export function PersonPanel({ panel, period, setPeriod }: { panel: ParticipantPa
                     onClick={() => setPeriod(value)}
                   >
                     {label}
-                    {pct !== null && <small className={tone(pct)}>{fmtSignedPct(pct)}</small>}
+                    {pct !== null && <small className={tone(pct, fmtPct)}>{fmtSignedPct(pct)}</small>}
                   </button>
                 );
               })}

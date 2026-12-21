@@ -43,6 +43,10 @@ def reject_future(fecha: str, now: dt.datetime | None = None) -> str:
     return fecha
 
 
+def day_of(fecha: str) -> dt.date:
+    return dt.date.fromisoformat(fecha[:10])
+
+
 def add_months(day: dt.date, months: int) -> dt.date:
     year, month = divmod(day.year * 12 + day.month - 1 + months, 12)
     month += 1
@@ -64,7 +68,7 @@ LONG_MONTHS = (
 
 
 def short_date(fecha: str) -> str:
-    day = dt.date.fromisoformat(fecha[:10])
+    day = day_of(fecha)
     return f"{day.day} {SHORT_MONTHS[day.month - 1]}"
 
 
@@ -78,7 +82,7 @@ def short_datetime(fecha: str) -> str:
 
 
 def freshness(fecha: str, today: dt.date) -> dict:
-    days = (today - dt.date.fromisoformat(fecha[:10])).days
+    days = (today - day_of(fecha)).days
     return {
         "texto": messages.frescura(days, short_datetime(fecha)),
         "obsoleta": days > STALE_AFTER_DAYS,

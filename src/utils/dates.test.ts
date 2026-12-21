@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { S } from '../state/state';
 import { fmtDateShort, fmtDay, greeting, localNow, todayLocal } from './dates';
 
@@ -47,8 +47,13 @@ describe('fmtDateShort', () => {
 });
 
 describe('localNow', () => {
-  it('returns the local day and the HH:MM time', () => {
-    expect(localNow()).toEqual({ day: todayLocal(), time: expect.stringMatching(/^\d{2}:\d{2}$/) });
+  it('falls back to the browser clock when the backend has not answered yet', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 5, 1, 10, 30) });
+    try {
+      expect(localNow()).toEqual({ day: '2026-06-01', time: '10:30' });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EMPTY_FUND, EMPTY_META, EMPTY_SUMMARY, S } from '../state/state';
-import { calls, FONDO, HERO, inits, json, serve, stubNetwork, TRM_URL, trmBody, type Init } from './network-stub';
+import { calls, FONDO, HERO, inits, json, serve, stubNetwork, TRM_URL, trmBody, type Init } from '../test/network-stub';
 import { exportUrl, fetchAll, fetchConversionPreview, fetchFundPreview, fetchMovementPreview, fetchTRM, parseResponse, postFondo, postImportXlsx, postMovimiento, postParticipante, verifyAdmin } from './backend';
 
 let store: Map<string, string>;
@@ -186,6 +186,10 @@ describe('parseResponse', () => {
 
   it.each([401, 413, 429, 502])('a non-JSON body with %i gets the generic message', async status => {
     await expect(parseResponse(new Response('<html>', { status }))).rejects.toThrow(`El servidor respondió con error ${status}`);
+  });
+
+  it('a 200 that is not JSON (a login page from a proxy) says so in Spanish, not with the JSON.parse message', async () => {
+    await expect(parseResponse(new Response('<html>login</html>', { status: 200 }))).rejects.toThrow('El servidor respondió algo que no entiendo; intenta de nuevo.');
   });
 });
 

@@ -4,6 +4,7 @@ import time
 import pytest
 
 from app import trm as trm_module
+from app.config import TRM_RETRY_S
 from app.domain import MAX_TRM
 from app.trm import TrmProvider
 
@@ -123,6 +124,18 @@ def test_a_failure_is_not_retried_inside_the_retry_window(remote):
     clock.now += 2
     assert provider.get() == {"trm": 4100.0, "fresca": True}
     assert len(calls) == 2
+
+
+def test_the_retry_happens_exactly_when_the_window_closes(remote):
+    calls, outcomes = remote
+    outcomes.extend([OSError("sin red"), 4100.0])
+    clock = Clock()
+    provider = TrmProvider(clock)
+    provider.get()
+    clock.now += TRM_RETRY_S - 1
+    assert provider.get() is None and len(calls) == 1
+    clock.now += 1
+    assert provider.get() == {"trm": 4100.0, "fresca": True}
 
 
 def test_concurrent_requests_share_one_upstream_call(monkeypatch):

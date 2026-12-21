@@ -72,8 +72,8 @@ export function Movements({ loading, revision, active }: { loading: boolean; rev
         )}
       </AnimatePresence>
 
-      {selectedName && panel.loading && !panel.data && (
-        <div className="card person-panel-loading" role="status" aria-busy="true" aria-label="Cargando participante">
+      {selectedName && panel.loading && panel.data?.nombre !== selectedName && (
+        <div className="card" role="status" aria-busy="true" aria-label="Cargando participante">
           <Skeleton width="100%" height={300} />
         </div>
       )}
@@ -83,7 +83,7 @@ export function Movements({ loading, revision, active }: { loading: boolean; rev
         <label className="mov-search">
           <Icon name="search" />
           <span className="sr-only">Buscar movimientos</span>
-          <input type="search" maxLength={S.meta.busqueda_max || undefined} placeholder="Buscar por nombre o monto" value={query} onChange={event => setQuery(event.target.value)} />
+          <input type="search" maxLength={S.meta.nombre_max || undefined} placeholder="Buscar por nombre o monto" value={query} onChange={event => setQuery(event.target.value)} />
         </label>
         <Segmented
           className="mov-type"

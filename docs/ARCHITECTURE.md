@@ -33,7 +33,7 @@ Business logic lives in the backend: it validates and normalizes names and dates
 | `GET /api/trm` | no | `{trm, fresca}`: the COP/USD rate from datos.gov.co, cached an hour in memory. `fresca: false` means the source failed and this is the last good rate; `502` only if there never was one. |
 | `POST /api/movimiento/conversion` | no | Body `{monto, monto_cop?, trm_dia?, trm?}`: the COP and the applied rate derived from whichever the person typed, and the warning sentence when the rate is far from today's `trm`. |
 | `POST /api/movimiento/preview` | no | Body `{persona, tipo, monto, valor_total, retiro_total, trm?}` (it runs the same `prepare_movement` as the write, so it rejects exactly what `POST /api/movimiento` rejects, including a missing TRM): the shares, prices before and after, the price change, the person's share before and after, `aviso` (nobody keeps shares) and `nota` (the burned shares of a total withdrawal), computed with `calcular_movimiento` and `validate_saldo` but never stored. Same `400` messages as the write (not an active participant, shares above the balance). |
-| `GET /api/fondo/preview?valor_total=` | no | The share price a valuation would give, its change against the current price and `primer_registro`; `400` when there is history but no shares. |
+| `GET /api/fondo/preview?valor_total=` | no | The share price a valuation would give, its change against the current price and `aviso`; `400` when there is history but no shares. |
 | `GET /api/export` | no | The three tables as `.xlsx`. Public like every read; measured with 50,000 movements and 20,000 valuations it takes about 2.3 s and 1.5 MB, so the proxy should rate-limit it. |
 | `POST /api/auth/verify` | `X-Admin-Key` | Checks the key without writing. |
 | `POST /api/movimiento` | `X-Admin-Key` | `{fecha?, persona, tipo, monto, monto_cop?, trm_dia?, retiro_total, fondo: {valor_total, trm}}`. An aporte needs `monto_cop` or `trm_dia`; without `fecha` the backend stamps the Colombian time. Inserts the movement and the valuation after it in one transaction. |
@@ -53,6 +53,12 @@ Business logic lives in the backend: it validates and normalizes names and dates
 
 ```
 index.html                 Vite shell
+LICENSE, README.md         AGPL-3.0 and the project overview
+CLAUDE.md                  Guide for Claude Code: commands, invariants and the reasons behind them
+docs/                      This documentation (ARCHITECTURE, DEPLOYMENT, DEVELOPMENT) and the README screenshots in docs/img
+docker-compose.yml         Local build and the published image on :8080, with the container hardening
+.env.example              Deploy-time variables, documented in DEPLOYMENT.md
+.github/workflows/docker.yml  Tests, image smoke test and publishing to GHCR
 public/                    Icons and theme.js (applies the saved theme before first paint)
 src/
   main.tsx, App.tsx        Entry point; data refresh, navigation, theme toggle and load errors
@@ -60,7 +66,8 @@ src/
   state/                   state.ts (in-memory snapshot, meta, avisos, TRM), config.ts (API URL, participant color count)
   theme/                   theme.ts (light/dark, cssVar, withAlpha), motion.ts (transitions and the reveal presets)
   styles/                  index.css imports one CSS file per responsibility; tokens.css has both themes
-  utils/                   Dates, money format and input, gain phrase, movement type options, participant color, error messages, tabs
+  utils/                   Dates, money format and input, gain phrase, tone, movement type options, participant color, error messages, tabs
+  test/                    network-stub.ts: the fetch stub shared by the api tests (never imported by the app); tests live next to the code as `*.test.ts(x)`
   components/
     admin/                 Admin screen: AdminLock, and one folder per task (movement/, fund/, participants/, import/) each with its form and hook; shared/ has the date picker hook, previews, the write guard and the small widgets
     charts/                Hero chart, participant bar charts, hero-series.ts (timestamps of the backend's points), ranges.ts (labels from `meta`) and period-points
@@ -87,10 +94,11 @@ backend/
     trm.py                 The exchange rate from datos.gov.co with an in-memory cache and a stale fallback
     figures.py             Shared helpers: daily snapshots, TRM resolution, COP of a movement, running totals, returns
     summary.py             The Resumen figures (`build_resumen`): participants, shares, returns and series, ported from the old frontend formulas
+    catalog.py             The movement and chart periods and the hero ranges (named tuples), and the period check
     domain.py              Every business rule: share calculation, column bounds and enums, COP of a movement, warnings (`DomainError`)
     dates.py               Date validation and normalization, the Colombian clock and `add_months`
     messages.py            Success messages in Spanish
-    labels.py              Period and "everyone" labels
+    labels.py              Period and "everyone" labels, and the field names used in validation errors
     xlsx_messages.py       The Spanish messages of the xlsx import (sheet, row and column of a failure)
     http_messages.py       Texts of the auth, size and unexpected-error responses
     errors.py              Handlers that turn validation, domain and HTTP errors into `{detail}` in Spanish
@@ -118,7 +126,7 @@ One SQLite file (`/data/fondi.db`) with three append-only tables. The backend on
 
 Invariants the code relies on:
 
-- Every read comes back `ORDER BY fecha, id`, and the frontend also sorts by date before resolving "latest".
+- Every read comes back `ORDER BY fecha, id` and the backend resolves "latest" by that order; the frontend resolves nothing.
 - A movement and the valuation right after it are inserted in one transaction.
 - A withdrawal can't take a person below zero shares (`400`), except through an import, which loads history as-is.
 - A total withdrawal (`retiro_total: true`) burns exactly the shares the person holds in the DB; `monto` is what they actually received. Below `1e-6` shares (`TOLERANCIA_CUOTAS`, sent to the frontend as `meta.tolerancia_cuotas`), a person or the fund counts as empty.
@@ -127,7 +135,7 @@ Invariants the code relies on:
 
 Import limits (numbers in [DEPLOYMENT.md](DEPLOYMENT.md#import-limits)) are checked before and while parsing (messages in Spanish, status `400` unless noted). The workbook is opened read-only so a cell declared far away can't allocate its whole range. The import also needs the required columns of each sheet, a COP amount above zero on every contribution, and valid `tipo`, `accion`, names and dates, reporting the sheet and row of the first failure.
 
-Backups are `*.auto.bak` (every `BACKUP_INTERVAL_H` hours) and `*.preimport.bak` (before each import), 5 of each, written atomically with mode `0600` on the same volume. Details in [DEPLOYMENT.md](DEPLOYMENT.md#backups-and-restore).
+Backups are `*.auto.bak` (every `BACKUP_INTERVAL_H` hours) and `*.preimport.bak` (before each import), 14 automatic and 5 pre-import, written atomically with mode `0600` on the same volume. Details in [DEPLOYMENT.md](DEPLOYMENT.md#backups-and-restore).
 
 ## Glossary
 

@@ -15,6 +15,8 @@ def db_path() -> str:
     return os.environ.get("DB_PATH", "/data/fondi.db")
 
 
+LATEST_FIRST = "fecha DESC, id DESC"
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS historial_fondo (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -98,13 +100,15 @@ def _select(conn, table, order="fecha, id", limit=""):
 
 
 # Without BEGIN each SELECT sees the latest commit: a POST between two reads would mix states.
-def begin_read(conn):
-    conn.execute("BEGIN")
+@contextmanager
+def read_conn():
+    with get_conn() as conn:
+        conn.execute("BEGIN")
+        yield conn
 
 
 def fetch_all():
-    with get_conn() as conn:
-        begin_read(conn)
+    with read_conn() as conn:
         return {table: [dict(r) for r in _select(conn, table)] for table in TABLES}
 
 
@@ -131,12 +135,12 @@ def begin_write(conn):
 
 
 def last_trm(conn):
-    row = conn.execute("SELECT trm FROM historial_fondo WHERE trm > 0 ORDER BY fecha DESC, id DESC LIMIT 1").fetchone()
+    row = conn.execute(f"SELECT trm FROM historial_fondo WHERE trm > 0 ORDER BY {LATEST_FIRST} LIMIT 1").fetchone()
     return row["trm"] if row else None
 
 
 def last_snapshot(conn):
-    row = _select(conn, "historial_fondo", "fecha DESC, id DESC", "LIMIT 1").fetchone()
+    row = _select(conn, "historial_fondo", LATEST_FIRST, "LIMIT 1").fetchone()
     return dict(row) if row else None
 
 

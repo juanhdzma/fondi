@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { COP, compactUsd, fmt, signedMoney } from '../../utils/format';
+import { COP, compactCop, compactUsd, fmt, signedMoney } from '../../utils/format';
 import { EmptyState } from '../common/States';
 import { useTheme } from '../../theme/theme';
 import { gainPhrase, wholeGain } from '../../utils/gain-phrase';
@@ -47,8 +47,8 @@ export function ParticipantBars({ name, period, points }: { name: string; period
   const syncScroll = (source: HTMLDivElement) => scrollers.current.forEach(scroller => {
     if (scroller && scroller !== source && scroller.scrollLeft !== source.scrollLeft) scroller.scrollLeft = source.scrollLeft;
   });
-  const scroller = (slot: 0 | 1, children: ReactNode) => (
-    <div className="bar-scroll" ref={element => { scrollers.current[slot] = element; }} onScroll={event => syncScroll(event.currentTarget)}>
+  const scroller = (slot: 0 | 1, label: string, children: ReactNode) => (
+    <div className="bar-scroll" tabIndex={0} role="region" aria-label={`${label}, desplazable`} ref={element => { scrollers.current[slot] = element; }} onScroll={event => syncScroll(event.currentTarget)}>
       <div className="bar-scroll-inner" style={{ '--periods': points.length } as CSSProperties}>{children}</div>
     </div>
   );
@@ -58,14 +58,14 @@ export function ParticipantBars({ name, period, points }: { name: string; period
 
   return (
     <>
-      {scroller(0, <>
+      {scroller(0, "Aportado y valor por período", <>
         <div className="chart-wrap">
           <canvas ref={totals} role="img" aria-label={`Aportado y valor de ${name} por período`} aria-describedby="chart-persona-summary" />
         </div>
         <AxisRow points={points} pad={pads[0]} render={point => point.gap ? null : (
           <>
             <b>{compactUsd(point.valor)}</b>
-            <small className={`flow ${tone(point.aporte)}`}>{point.aporte ? signedMoney(point.aporte, 'usd') : '·'}</small>
+            <small className={`flow ${tone(point.aporte, compactUsd)}`}>{point.aporte ? signedMoney(point.aporte, 'usd') : '·'}</small>
           </>
         )} />
       </>)}
@@ -75,14 +75,14 @@ export function ParticipantBars({ name, period, points }: { name: string; period
         <span><i className="sw-loss" />Pérdida</span>
       </div>
       <div className="chart-subtitle">Ganancia del período</div>
-      {scroller(1, <>
+      {scroller(1, "Ganancia por período", <>
         <div className="chart-wrap gain-wrap">
           <canvas ref={gains} role="img" aria-label={`Ganancia en dólares y pesos de ${name} por período`} aria-describedby="chart-persona-summary" />
         </div>
         <AxisRow points={points} pad={pads[1]} render={point => point.first || point.gap ? null : (
           <>
-            <b className={tone(point.periodo)}>{signedMoney(point.periodo, 'usd')}</b>
-            <small className={`cop ${tone(point.periodo_cop)}`}>{signedMoney(point.periodo_cop, 'cop')}</small>
+            <b className={tone(point.periodo, compactUsd)}>{signedMoney(point.periodo, 'usd')}</b>
+            <small className={`cop ${tone(point.periodo_cop, compactCop)}`}>{signedMoney(point.periodo_cop, 'cop')}</small>
             {point.span_texto && <small className="span">{point.span_texto}</small>}
           </>
         )} />

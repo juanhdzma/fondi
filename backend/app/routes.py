@@ -2,28 +2,28 @@ import asyncio
 import logging
 import sqlite3
 
-from fastapi import APIRouter, Depends, File, HTTPException, Path, Query, UploadFile
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
+from starlette.datastructures import UploadFile
 from fastapi.responses import Response
 
 from .auth import AdminGuard
 from . import dates, messages
 from .meta import build_meta
 from .config import MAX_IMPORT_BYTES
-from .db import begin_read, fetch_all, get_conn, last_snapshot, last_trm, participant_log, replace_all, total_cuotas
-from .domain import (
-    MOVEMENT_PERIOD_DEFAULT, MOVEMENT_TYPE_ALL, NAME_MAX_LENGTH, TRM_BOUND, USD_BOUND, build_avisos, check_choice,
-    check_enum, current_price,
-)
+from .db import fetch_all, get_conn, last_snapshot, last_trm, participant_log, read_conn, replace_all, total_cuotas
+from .errors import required_message
+from .catalog import MOVEMENT_PERIOD_DEFAULT, MOVEMENT_TYPE_ALL
+from .domain import NAME_MAX_LENGTH, TRM_BOUND, USD_BOUND, build_avisos, current_price, reference_trm
 from .movement_flow import prepare_movement
-from .movements_view import build_vista
+from .movements_view import build_vista, validate_vista_query
 from .participants import build_panel, build_participantes
-from .people import active_names, hidden_names, known_names, resolve_action
+from .people import known_names, people_counts
 from .hero import build_hero
 from .preview import preview_conversion, preview_fondo, preview_movimiento
 from .schemas import ConversionPreview, Fondo, Movimiento, MovimientoPreview, Participante, Resumen
 from .summary import build_resumen
 from .trm import TrmProvider
-from .writes import write_movement, write_participant, write_valuation
+from .writes import validate_movement_date, write_movement, write_participant, write_valuation
 from .xlsx import build_workbook, parse_workbook
 
 log = logging.getLogger("fondi")
@@ -56,15 +56,13 @@ def build_router(guard: AdminGuard, trm_provider: TrmProvider | None = None) -> 
 
     @router.get("/all")
     def get_all():
-        with get_conn() as conn:
-            begin_read(conn)
+        with read_conn() as conn:
             ultima = last_snapshot(conn)
             total = total_cuotas(conn)
             events = participant_log(conn)
-        active = set(active_names(events))
         now = dates.utc_now()
         return {
-            "participantes_resumen": messages.participantes_resumen(len(active), len(active & hidden_names(events))),
+            "participantes_resumen": messages.participantes_resumen(*people_counts(events)),
             "ahora": dates.now_local(now),
             "fondo": {
                 "ultima": {"valor_total": ultima["valor_total"]} if ultima else None,
@@ -89,22 +87,22 @@ def build_router(guard: AdminGuard, trm_provider: TrmProvider | None = None) -> 
 
     @router.post("/movimiento/preview")
     def post_movimiento_preview(m: MovimientoPreview):
-        with get_conn() as conn:
-            begin_read(conn)
+        with read_conn() as conn:
             prepared = prepare_movement(conn, m.persona, m.tipo, m.monto, m.valor_total, m.retiro_total, m.trm)
+            if m.fecha:
+                validate_movement_date(conn, m.fecha, prepared.persona)
             current = last_snapshot(conn)
         return preview_movimiento(m, prepared, current_price(current))
 
     @router.post("/movimiento/conversion")
     def post_movimiento_conversion(c: ConversionPreview):
         with get_conn() as conn:
-            reference = c.trm if c.trm is not None else last_trm(conn)
+            reference = reference_trm(c.trm, last_trm(conn))
         return preview_conversion(c.monto, c.monto_cop, c.trm_dia, reference)
 
     @router.get("/fondo/preview")
     def get_fondo_preview(valor_total: float = Query(allow_inf_nan=False, **USD_BOUND)):
-        with get_conn() as conn:
-            begin_read(conn)
+        with read_conn() as conn:
             total = total_cuotas(conn)
             current = last_snapshot(conn)
         return preview_fondo(valor_total, total, current_price(current))
@@ -132,9 +130,7 @@ def build_router(guard: AdminGuard, trm_provider: TrmProvider | None = None) -> 
         persona: str = Query(default="", max_length=NAME_MAX_LENGTH), tipo: str = MOVEMENT_TYPE_ALL,
         q: str = Query(default="", max_length=NAME_MAX_LENGTH), periodo: str = MOVEMENT_PERIOD_DEFAULT,
     ):
-        if tipo != MOVEMENT_TYPE_ALL:
-            check_enum(tipo, "tipo", "Tipo")
-        check_choice(periodo, "periodo")
+        validate_vista_query(tipo, periodo)
         data = fetch_all()
         events, movimientos = data["participantes_config"], data["movimientos"]
         people = build_participantes(data["historial_fondo"], movimientos, events)
@@ -183,8 +179,13 @@ def build_router(guard: AdminGuard, trm_provider: TrmProvider | None = None) -> 
         )
 
     @router.post("/import", dependencies=admin)
-    async def import_xlsx(file: UploadFile = File(...)):
-        content = await _read_capped(file)
+    async def import_xlsx(request: Request):
+        # Reading the form here, not as a parameter, so require_admin answers before FastAPI spools the upload to disk.
+        async with request.form() as form:
+            file = form.get("file")
+            if not isinstance(file, UploadFile):
+                raise HTTPException(status_code=422, detail=required_message("file"))
+            content = await _read_capped(file)
         parsed = await asyncio.to_thread(parse_workbook, content)
         await asyncio.to_thread(
             replace_all, parsed["historial_fondo"], parsed["movimientos"], parsed["participantes_config"],

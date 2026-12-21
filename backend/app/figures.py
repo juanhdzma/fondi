@@ -35,8 +35,12 @@ def daily_snapshots(historial):
     return list(per_day.values())
 
 
+def is_live_trm(sent):
+    return sent is not None and sent > 0
+
+
 def resolve_trm(sent, historial):
-    if sent is not None and sent > 0:
+    if is_live_trm(sent):
         return sent
     return latest_positive_trm(historial) or TRM_FALLBACK
 
@@ -56,7 +60,9 @@ def signed(m, amount):
     return -amount if m["tipo"] == "retiro" else amount
 
 
-def cop_resolver(days, trm):
+def cop_resolver(snapshots, trm):
+    days = {h["fecha"][:10]: h for h in snapshots}
+
     def cop(m):
         if m["monto_cop"] > 0:
             return m["monto_cop"]
@@ -82,6 +88,18 @@ def cumulative(movs, snapshots, cop_of):
             usd += signed(m, m["monto"])
             cop += signed(m, cop_of(m))
         yield h, shares, usd, cop
+
+
+def graph_rows(snapshots, movimientos, trm, live=False):
+    rows = []
+    last = len(snapshots) - 1
+    for index, (h, _, usd, cop) in enumerate(cumulative(movimientos, snapshots, cop_resolver(snapshots, trm))):
+        row_trm = trm if live and index == last else h["trm"] or trm
+        rows.append({
+            "fecha": h["fecha"], "valor": h["valor_total"], "aportado": usd, "ganancia": h["valor_total"] - usd,
+            "ganancia_cop": h["valor_total"] * row_trm - cop, "trm": row_trm, "precio_cuota": h["precio_cuota"],
+        })
+    return rows
 
 
 def person_totals(movs):

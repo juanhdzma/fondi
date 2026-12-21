@@ -3,7 +3,7 @@ import { Chart, type ChartDataset, type ChartOptions, type Plugin } from 'chart.
 import { compact, fmt0, fmtSigned } from '../../utils/format';
 import { gainPhrase, wholeGain } from '../../utils/gain-phrase';
 import { cssVar, useTheme, withAlpha } from '../../theme/theme';
-import { dismissTooltipOutside, crosshairHooks, xAxis } from './chart-options';
+import { CANVAS_FONT, dismissTooltipOutside, crosshairHooks, xAxis } from './chart-options';
 import { EmptyState } from '../common/States';
 import { zeroStop, type HeroPoint } from './hero-series';
 import { rangeLabel } from './ranges';
@@ -86,13 +86,13 @@ export function HeroChart({ range, points, onHover }: HeroChartProps) {
         scales: {
           x: {
             ...xAxis(ticks),
-            ticks: { display: true, color: muted, font: { size: 12 }, maxRotation: 0, autoSkip: true, autoSkipPadding: 18, callback: value => formatTimestamp(Number(value)) },
+            ticks: { display: true, color: muted, font: { size: 12, family: CANVAS_FONT }, maxRotation: 0, autoSkip: true, autoSkipPadding: 18, callback: value => formatTimestamp(Number(value)) },
           },
           y: {
             position: 'left',
             suggestedMin: low < 0 ? low - pad : 0,
             suggestedMax: high > 0 ? high + pad : low < 0 ? 0 : 1,
-            ticks: { color: muted, font: { size: 12 }, maxTicksLimit: 5, callback: value => value === 0 ? '0' : fmtSigned(Number(value), compact) },
+            ticks: { color: muted, font: { size: 12, family: CANVAS_FONT }, maxTicksLimit: 5, callback: value => value === 0 ? '0' : fmtSigned(Number(value), compact) },
             grid: { color: context => context.tick?.value === 0 ? withAlpha(muted, 0.55) : cssVar('--line') },
             border: { display: false },
           },

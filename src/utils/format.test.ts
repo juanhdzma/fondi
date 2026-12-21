@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COP, compact, compactCop, compactUsd, fmt, fmt0, fmtN, fmtN0, fmtQuota, fmtRate, fmtRate0, fmtShare, fmtSigned, fmtSignedPct, fmtQuotaUsd, signStr } from './format';
+import { COP, compact, compactCop, compactUsd, fmt, fmt0, fmtN, fmtQuota, fmtRate, fmtRate0, fmtShare, fmtSigned, fmtSignedPct, fmtQuotaUsd, isShownZero } from './format';
 
 describe('money formatting', () => {
   it('prefixes USD amounts with US$', () => {
@@ -55,12 +55,12 @@ describe('plain numbers', () => {
     expect(fmtShare(66.6)).toBe('67%');
   });
 
-  it('fmtN and fmtN0 turn null and undefined into 0', () => {
+  it('fmtN and fmtRate0 turn null and undefined into 0', () => {
     expect(fmtN(null)).toBe('0,00');
     expect(fmtN(undefined)).toBe('0,00');
-    expect(fmtN0(null)).toBe('0');
+    expect(fmtRate0(null)).toBe('$ 0');
     expect(fmtN(1234.5)).toBe('1.234,50');
-    expect(fmtN0('1234.6' as unknown as number)).toBe('1.235');
+    expect(fmtRate0('1234.6' as unknown as number)).toBe('$ 1.235');
   });
 
   it('fmtQuota always shows four decimals', () => {
@@ -68,10 +68,17 @@ describe('plain numbers', () => {
     expect(fmtQuota(2)).toBe('2,0000');
   });
 
-  it('signStr treats zero as positive and uses the true minus sign', () => {
-    expect(signStr(0)).toBe('+');
-    expect(signStr(0.0001)).toBe('+');
-    expect(signStr(-0.0001)).toBe('−');
+  it('a value that prints as zero has no minus sign, however small and negative', () => {
+    expect(fmtSigned(-0.3, fmt0)).toBe('+US$ 0');
+    expect(fmtSignedPct(-0.004)).toBe('+0,00%');
+    expect(fmtSigned(-0.6, fmt0)).toBe('−US$ 1');
+    expect(fmtSignedPct(-0.006)).toBe('−0,01%');
+  });
+
+  it('isShownZero looks at what is printed, not at the raw value', () => {
+    expect(isShownZero(0.004, fmtN)).toBe(true);
+    expect(isShownZero(0.006, fmtN)).toBe(false);
+    expect(isShownZero(-0.4, fmt0)).toBe(true);
   });
 });
 
