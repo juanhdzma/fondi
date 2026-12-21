@@ -152,3 +152,69 @@ def test_a_blocked_client_gets_retry_after_in_seconds(monkeypatch):
     with pytest.raises(HTTPException) as blocked:
         guard.require_admin(SimpleNamespace(client=SimpleNamespace(host="10.6.0.1"), headers={}), "wrong")
     assert 0 < int(blocked.value.headers["Retry-After"]) <= config.AUTH_WINDOW_S
+
+
+@pytest.mark.parametrize("raw,key", [
+    ("203.0.113.9:51234", "203.0.113.9"),
+    ("[2001:db8::1]:443", "2001:db8::/64"),
+    ("not an address", "desconocida"),
+])
+def test_a_forwarded_address_with_a_port_counts_as_the_client_not_the_connection(raw, key):
+    from app.auth import rate_limit_key
+
+    assert rate_limit_key(raw) == key
+
+
+def block(guard, ip):
+    for _ in range(config.AUTH_MAX_FAILS):
+        fail_once(guard, ip)
+
+
+def blocked_retry_after(guard, ip):
+    with pytest.raises(HTTPException) as blocked:
+        guard.require_admin(SimpleNamespace(client=SimpleNamespace(host=ip), headers={}), "wrong")
+    assert blocked.value.status_code == 429
+    return int(blocked.value.headers["Retry-After"])
+
+
+def test_retry_after_counts_down_the_rest_of_the_window(monkeypatch, clock):
+    monkeypatch.setenv("ADMIN_PASSWORD", "s3cret")
+    guard = AdminGuard(load_settings())
+    block(guard, "10.5.0.1")
+
+    assert blocked_retry_after(guard, "10.5.0.1") == config.AUTH_WINDOW_S
+    clock[0] += 100
+    assert blocked_retry_after(guard, "10.5.0.1") == config.AUTH_WINDOW_S - 100
+    clock[0] += config.AUTH_WINDOW_S - 101
+    assert blocked_retry_after(guard, "10.5.0.1") == 1
+
+
+def test_a_tracked_client_keeps_its_own_counter_when_the_map_is_full_and_everyone_is_blocked(monkeypatch):
+    from app import auth
+
+    monkeypatch.setattr(auth, "AUTH_MAX_TRACKED", 3)
+    monkeypatch.setenv("ADMIN_PASSWORD", "s3cret")
+    guard = AdminGuard(load_settings())
+    for ip in ("10.4.0.1", "10.4.0.2", "10.4.0.3"):
+        block(guard, ip)
+
+    blocked_retry_after(guard, "10.4.0.2")
+
+    assert guard._overflow == (0, 0.0)
+    assert sorted(guard._fails) == ["10.4.0.1", "10.4.0.2", "10.4.0.3"]
+
+
+def test_once_the_window_passes_a_newcomer_is_tracked_again_instead_of_sharing_the_overflow(monkeypatch, clock):
+    from app import auth
+
+    monkeypatch.setattr(auth, "AUTH_MAX_TRACKED", 2)
+    monkeypatch.setenv("ADMIN_PASSWORD", "s3cret")
+    guard = AdminGuard(load_settings())
+    block(guard, "10.3.0.1")
+    block(guard, "10.3.0.2")
+    clock[0] += config.AUTH_WINDOW_S + 1
+
+    fail_once(guard, "10.3.0.9")
+
+    assert list(guard._fails) == ["10.3.0.9"]
+    assert guard._overflow == (0, 0.0)

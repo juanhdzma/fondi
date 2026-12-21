@@ -1,6 +1,6 @@
 import pytest
 
-from app.idempotency import Idempotency
+from app.idempotency import IDEMPOTENCY_REUSE_S, Idempotency
 
 from .helpers import ADMIN, aporte, db_rows
 
@@ -77,9 +77,33 @@ def test_entries_expire_and_the_store_is_bounded(monkeypatch):
         calls.append(1)
         return {"n": len(calls)}
 
-    assert store.run("s", "a", write) == store.run("s", "a", write) == {"n": 1}
+    assert store.run("s", "a", "body", write) == store.run("s", "a", "body", write) == {"n": 1}
     now[0] += 11
-    assert store.run("s", "a", write) == {"n": 2}
-    store.run("s", "b", write)
-    store.run("s", "c", write)
-    assert store.run("s", "a", write) == {"n": 5}
+    assert store.run("s", "a", "body", write) == {"n": 2}
+    store.run("s", "b", "body", write)
+    store.run("s", "c", "body", write)
+    assert store.run("s", "a", "body", write) == {"n": 5}
+
+
+def test_the_same_key_with_other_data_is_refused_and_writes_nothing(client):
+    post(client, aporte(monto=100))
+    again = post(client, aporte(monto=500, fondo={"valor_total": 600, "trm": 3300}))
+
+    assert again.status_code == 409
+    assert again.json()["detail"].startswith("Esa clave de guardado ya se usó con otros datos")
+    assert [row["monto"] for row in db_rows("movimientos")] == [100]
+
+
+@pytest.mark.parametrize("path, first, second", [
+    ("/api/fondo", {"fecha": "2026-02-01T00:00", "valor_total": 100, "trm": 4000}, {"fecha": "2026-02-01T00:00", "valor_total": 150, "trm": 4000}),
+    ("/api/participante", {"fecha": "2026-02-01T00:00", "nombre": "Nuevo", "accion": "agregar"}, {"fecha": "2026-02-01T00:00", "nombre": "Otro2", "accion": "agregar"}),
+])
+def test_the_body_check_covers_valuations_and_participants(client, path, first, second):
+    client.post("/api/movimiento", headers=ADMIN, json=aporte(monto=100))
+
+    assert client.post(path, headers={**ADMIN, **KEY}, json=first).status_code == 201
+    assert client.post(path, headers={**ADMIN, **KEY}, json=second).status_code == 409
+
+
+def test_the_ttl_reaches_the_ui_through_meta(client):
+    assert client.get("/api/all").json()["meta"]["idempotencia_reuso_s"] == IDEMPOTENCY_REUSE_S

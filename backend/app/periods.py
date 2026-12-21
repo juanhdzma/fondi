@@ -3,7 +3,7 @@ from datetime import date, timedelta
 from . import labels, panel_messages
 from .dates import LONG_MONTHS, SHORT_MONTHS, add_months, day_of, short_date
 from .catalog import CHART_PERIODS
-from .domain import money_gain, period_gain_pct
+from .gains import money_gain, period_gain_pct
 
 PUBLIC_POINT_FIELDS = (
     "valor", "invertido", "inicio", "etiqueta", "etiqueta_larga", "etiqueta_actual", "span_texto",

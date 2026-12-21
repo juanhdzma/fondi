@@ -1,4 +1,3 @@
-import math
 import unicodedata
 from dataclasses import dataclass
 
@@ -16,6 +15,7 @@ PRECIO_BASE = 1.0
 MIN_USD = 0.01
 MAX_USD = 1e12
 MAX_COP = 1e16
+MIN_TRM = 1e-2
 MAX_TRM = 1e9
 MAX_CUOTAS = 1e15
 TRM_FALLBACK = 1.0
@@ -41,7 +41,7 @@ ENUM_COLUMNS = {"tipo": TIPOS, "accion": ACCIONES}
 POSITIVE = {"gt": 0}
 NON_NEGATIVE = {"ge": 0}
 AMOUNT_BOUND = {"ge": MIN_USD, "le": MAX_USD}
-TRM_BOUND = {**POSITIVE, "le": MAX_TRM}
+TRM_BOUND = {"ge": MIN_TRM, "le": MAX_TRM}
 # Same table for the API (Field) and the xlsx import. `trm` here is the import's: the API requires
 # > 0 when present, but an old xlsx can carry rows with 0.
 COLUMN_BOUNDS = {
@@ -56,8 +56,10 @@ COLUMN_BOUNDS = {
     "trm_dia": {**NON_NEGATIVE, "le": MAX_TRM},
 }
 
-GAIN_NOISE_USD = 1e-9
-GAIN_NOISE_COP = 1e-6
+# A rate column may hold 0 (an old row without one) but never a denormal: dividing by it overflows to inf
+# and every read that computes a rate change answers 500.
+RATE_COLUMNS = ("trm", "trm_dia")
+
 NAME_MAX_LENGTH = 80
 AVISO_CUOTAS_DIFERENCIA = 0.01
 STALE_AFTER_DAYS = 7
@@ -86,6 +88,8 @@ def check_bound(value: float, column: str) -> None:
         raise DomainError(messages.must_be_at_least(bound["ge"]))
     if "le" in bound and not value <= bound["le"]:
         raise DomainError(messages.must_be_at_most(bound["le"]))
+    if column in RATE_COLUMNS and 0 < value < MIN_TRM:
+        raise DomainError(messages.must_be_at_least(MIN_TRM))
 
 
 def check_enum(value: str, column: str, label: str | None = None) -> str:
@@ -160,8 +164,16 @@ def validate_retiro_total(tipo: str, retiro_total: bool) -> None:
         raise DomainError(messages.retiro_total_solo_retiro())
 
 
+# What a total withdrawal pays and what stays in the fund: one rule for the suggestion and its validation.
+def retiro_total_sugerido(cuotas: float, precio: float, valor_fondo: float) -> tuple[float, float]:
+    received = max(cuotas * precio, MIN_USD)
+    return received, max(0, valor_fondo - received)
+
+
 def validate_retiro_total_monto(monto: float, cuotas: float, precio: float) -> None:
-    expected = cuotas * precio
+    if not has_shares(cuotas):
+        raise DomainError(messages.sin_cuotas_para_retirar())
+    expected = retiro_total_sugerido(cuotas, precio, 0)[0]
     if abs(monto - expected) > max(RETIRO_TOTAL_TOLERANCE_MIN, expected * RETIRO_TOTAL_TOLERANCE):
         raise DomainError(messages.retiro_total_monto_desactualizado(expected, monto))
 
@@ -235,6 +247,7 @@ def cop_del_movimiento(tipo: str, monto: float, monto_cop: float, trm_dia: float
     cop, rate = _cop_and_rate(tipo, monto, monto_cop, trm_dia, trm)
     _check_derived(cop, "monto_cop")
     _check_derived(rate, "trm_dia")
+    validate_aporte_cop(tipo, cop)
     return cop, rate
 
 
@@ -270,25 +283,3 @@ def share_pct(part: float, total: float) -> float:
 
 def current_price(snapshot: dict | None) -> float:
     return snapshot["precio_cuota"] if snapshot else PRECIO_BASE
-
-
-# Gains are differences of large floats: the residue (~1e-13) must not decide a sign, a label or a percentage.
-def money_gain(value: float, cop: bool = False) -> float:
-    return 0.0 if abs(value) < (GAIN_NOISE_COP if cop else GAIN_NOISE_USD) else value
-
-
-def pct_of(gain: float, capital: float, default: float | None = None):
-    pct = gain / capital * 100 if capital > 0 else default
-    return pct if pct is None or math.isfinite(pct) else default
-
-
-def period_gain_pct(start_gain: float, end_gain: float, end_value: float):
-    gained = end_gain - start_gain
-    return pct_of(gained, end_value - gained)
-
-
-# Gain over everything contributed, so its sign always matches the gain; the whole-history figure.
-def returns(movs: list[dict], gain: float, gain_cop: float) -> tuple[float, float]:
-    aportes = [m for m in movs if m["tipo"] == APORTE]
-    capital, capital_cop = sum(m["monto"] for m in aportes), sum(m["monto_cop"] for m in aportes)
-    return pct_of(gain, capital) or 0.0, pct_of(gain_cop, capital_cop) or 0.0

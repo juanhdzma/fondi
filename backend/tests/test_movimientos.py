@@ -233,3 +233,29 @@ def test_amounts_under_one_dollar_preview_and_save_without_a_server_error(client
 
     assert (preview.status_code, saved.status_code) == (200, 201)
     assert db_rows("movimientos")[0]["cuotas"] == pytest.approx(amount)
+
+
+def test_a_total_withdrawal_by_someone_without_shares_names_the_real_problem(client):
+    r = _mov(client, "2026-01-02T10:00", "Beto", "retiro", 50, 0, retiro_total=True)
+
+    assert r.status_code == 400
+    assert r.json()["detail"] == "No tiene cuotas para retirar"
+
+
+@pytest.mark.parametrize("sent,expected", [
+    ({"monto_cop": 400000, "trm_dia": 0}, 4000.0),
+    ({"monto_cop": 0, "trm_dia": 4100}, 4100.0),
+])
+def test_the_first_valuation_takes_its_rate_from_the_contribution_when_the_browser_has_none(client, sent, expected):
+    body = aporte(monto=100, fondo={"valor_total": 100}, **sent)
+
+    assert client.post("/api/movimiento", headers=ADMIN, json=body).status_code == 201
+    assert db_rows("historial_fondo")[0]["trm"] == expected
+    assert db_rows("movimientos")[0]["trm_dia"] == expected
+
+
+def test_a_first_contribution_with_no_rate_anywhere_asks_for_one(client):
+    body = aporte(monto=100, fondo={"valor_total": 100}, monto_cop=0, trm_dia=0)
+
+    assert client.post("/api/movimiento", headers=ADMIN, json=body).status_code in (400, 422)
+    assert db_rows("historial_fondo") == []

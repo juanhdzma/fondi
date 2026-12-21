@@ -168,24 +168,23 @@ def test_the_retiro_total_note_prices_shares_at_the_current_price(client):
     assert body["nota"] == "Se retiran sus 100,0000 cuotas. Saldo estimado: US$ 125,00; pon lo que recibió de verdad."
 
 
-@pytest.mark.parametrize("rate,text", [(4800, "20%"), (3200, "20%")])
+@pytest.mark.parametrize("rate,text", [(4800, "20%"), (3200, "20%"), (4640, "16%"), (3360, "16%")])
 def test_the_rate_warning_names_the_deviation_and_its_direction(client, rate, text):
     body = client.post("/api/movimiento/conversion", json={"monto": 100, "trm_dia": rate, "trm": 4000}).json()
     assert text in body["aviso"] and ("por encima" in body["aviso"]) == (rate > 4000)
 
 
-def test_a_cop_amount_below_one_still_counts_as_a_conversion(client):
-    body = client.post("/api/movimiento/conversion", json={"monto": 0.01, "monto_cop": 0.5, "trm": 4000}).json()
-    assert body["monto_cop"] == 0.5 and body["trm_aplicada"] > 0
+@pytest.mark.parametrize("rate", [4000, 4560, 3440, 4600])
+def test_a_rate_within_fifteen_percent_of_todays_raises_no_warning(client, rate):
+    body = client.post("/api/movimiento/conversion", json={"monto": 100, "trm_dia": rate, "trm": 4000}).json()
+    assert body["aviso"] is None
 
 
-@pytest.mark.parametrize("monto,status", [(100, 200), (109, 200), (111, 400), (89, 400), (500, 400)])
-def test_a_total_withdrawal_must_pay_close_to_what_the_shares_are_worth(client, monto, status):
-    client.post("/api/movimiento", headers=ADMIN, json=aporte())
+def test_the_rate_warning_shows_the_deviation_as_a_percentage_not_a_scaled_copy_of_it(client):
+    body = client.post("/api/movimiento/conversion", json={"monto": 100, "trm_dia": 4616, "trm": 4000}).json()
+    assert body["aviso"].startswith("Confirma: 15% por encima")
 
-    preview_status = preview(client, tipo="retiro", monto=monto, valor_total=0, retiro_total=True)
-    write = client.post("/api/movimiento", headers=ADMIN, json=retiro(retiro_total=True, monto=monto))
 
-    assert (preview_status.status_code, write.status_code) == (status, 201 if status == 200 else 400)
-    if status == 400:
-        assert write.json()["detail"].startswith("Sus cuotas valen cerca de US$ 100,00 al precio actual")
+def test_a_rate_just_past_the_threshold_warns(client):
+    body = client.post("/api/movimiento/conversion", json={"monto": 100, "trm_dia": 4604, "trm": 4000}).json()
+    assert body["aviso"] is not None

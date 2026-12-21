@@ -63,3 +63,9 @@ def test_an_unknown_log_level_stops_the_start_with_a_clear_message(monkeypatch):
     monkeypatch.setenv("LOG_LEVEL", "verbose")
     with pytest.raises(ValueError, match="LOG_LEVEL debe ser uno de"):
         load_settings()
+
+
+def test_the_password_never_shows_in_the_settings_repr(monkeypatch):
+    monkeypatch.setenv("ADMIN_PASSWORD", "s3cret-value")
+
+    assert "s3cret-value" not in repr(load_settings())

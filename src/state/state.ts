@@ -22,6 +22,7 @@ export type Meta = {
   etiquetas_participante: { inactivo: string; oculto: string; activo: string };
   auth_aviso: string;
   nombre_max: number;
+  idempotencia_reuso_s: number;
   retiro_total: { recibo: string; monto: string; cuotas: string };
   etiqueta_monto: string;
   rango_hero_defecto: string;
@@ -219,6 +220,7 @@ export const EMPTY_META: Meta = {
   etiquetas_participante: { inactivo: '', oculto: '', activo: '' },
   auth_aviso: '',
   nombre_max: 0,
+  idempotencia_reuso_s: 0,
   retiro_total: { recibo: '', monto: '', cuotas: '' },
   etiqueta_monto: '',
   rango_hero_defecto: '',
@@ -231,7 +233,6 @@ export const EMPTY_META: Meta = {
 
 export const S: {
   trm: number | null;
-  trmReal: boolean;
   ahora: string;
   fondo: Fund;
   hero: Record<string, HeroRange>;
@@ -242,7 +243,6 @@ export const S: {
   resumen: FundSummary;
 } = {
   trm: null,
-  trmReal: false,
   ahora: '',
   fondo: EMPTY_FUND,
   hero: {},

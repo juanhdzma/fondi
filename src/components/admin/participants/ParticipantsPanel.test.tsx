@@ -31,6 +31,12 @@ describe('ParticipantsPanel', () => {
     expect(html).toContain('Nuevo participante');
   });
 
+  it('the toggle points at the panel it opens', () => {
+    const html = renderToStaticMarkup(<ParticipantsPanel state={state()} busy={false} />);
+    expect(html).toContain('aria-controls="settings-participants"');
+    expect(html).toContain('id="settings-participants"');
+  });
+
   it('invites to add the first participant when there are none', () => {
     expect(renderToStaticMarkup(<ParticipantsPanel state={state({ active: [] })} busy={false} />)).toContain('Sin participantes — agrega el primero abajo.');
   });

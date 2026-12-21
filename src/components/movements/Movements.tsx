@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { fetchMovementsView, fetchParticipantPanel } from '../../api/backend';
 import { typeFilterOptions } from '../../utils/movement-types';
@@ -35,9 +35,10 @@ export function Movements({ loading, revision, active }: { loading: boolean; rev
     active,
     JSON.stringify([selected, typeChoice, searchText, periodChoice]),
   );
-  const knownChips = useRef<MovementsView['participantes']>([]);
-  if (view.data) knownChips.current = view.data.participantes;
-  const chips = knownChips.current;
+  const [chips, setChips] = useState<MovementsView['participantes']>([]);
+  useEffect(() => {
+    if (view.data) setChips(view.data.participantes);
+  }, [view.data]);
   const selectedName = chips.some(chip => chip.nombre === selected) ? selected : '';
   useEffect(() => {
     if (selected && view.data && !view.data.participantes.some(chip => chip.nombre === selected)) setSelected('');

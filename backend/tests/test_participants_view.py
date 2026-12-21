@@ -145,3 +145,16 @@ def test_the_total_withdrawal_offered_for_dust_shares_is_one_the_write_accepts(c
 
     body = {"persona": "Ana", "tipo": "retiro", "monto": offered["monto"], "valor_total": offered["valor_total_despues"], "retiro_total": True}
     assert client.post("/api/movimiento/preview", json=body).status_code == 200
+
+
+@pytest.mark.team
+def test_dust_shares_do_not_decide_the_position_of_closed_people(client):
+    with get_conn() as conn:
+        for name, dust in (("Ana", -4e-14), ("Beto", 5e-14)):
+            insert_row(conn, "movimientos", {
+                "fecha": "2026-01-10", "persona": name, "tipo": "aporte", "monto": 1, "precio_cuota_dia": 1,
+                "cuotas": dust, "monto_cop": 4000, "trm_dia": 4000,
+            })
+    position = {p["nombre"]: p["posicion"] for p in client.get("/api/participantes").json()}
+
+    assert position["Ana"] < position["Beto"]

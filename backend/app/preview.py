@@ -1,5 +1,6 @@
 from . import messages
-from .domain import APORTE, FUND_CHANGE_NOTICE_PCT, TRM_DESVIACION_AVISO, calcular_valuacion, cop_del_movimiento, pct_of, share_pct
+from .domain import APORTE, FUND_CHANGE_NOTICE_PCT, TRM_DESVIACION_AVISO, calcular_valuacion, cop_del_movimiento, share_pct
+from .gains import pct_of
 
 
 def change_pct(new, current):

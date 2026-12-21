@@ -26,6 +26,7 @@ beforeEach(() => {
     periodos_movimientos: [{ valor: 'todo', etiqueta: 'Todo el historial' }, { valor: '30d', etiqueta: 'Últimos 30 días' }],
     periodo_movimientos_defecto: 'todo',
     nombre_max: 80,
+    idempotencia_reuso_s: 540,
   };
   api.fetchMovementsView.mockReset();
   api.fetchParticipantPanel.mockReset();

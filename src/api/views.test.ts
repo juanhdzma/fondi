@@ -5,7 +5,6 @@ import { currentTrm, fetchAll, fetchMovementsView, fetchParticipantPanel } from 
 
 beforeEach(() => {
   S.trm = null;
-  S.trmReal = false;
   S.meta = { ...EMPTY_META };
   S.participantes = [];
 });
@@ -37,7 +36,6 @@ describe('participants and views computed by the backend', () => {
     expect(calls[0]).toMatch(/\/api\/participantes\/Ana%2F%C3%91u$/);
 
     S.trm = 3950;
-    S.trmReal = true;
     await fetchParticipantPanel('Ana');
     expect(calls[1]).toMatch(/\/api\/participantes\/Ana\?trm=3950$/);
   });
@@ -58,11 +56,10 @@ describe('participants and views computed by the backend', () => {
 });
 
 describe('currentTrm', () => {
-  it('is the rate only when it is real, never the emergency value', () => {
-    S.trm = 4000;
-    S.trmReal = false;
+  it('is the rate the browser holds, or null', () => {
+    S.trm = null;
     expect(currentTrm()).toBeNull();
-    S.trmReal = true;
+    S.trm = 4000;
     expect(currentTrm()).toBe(4000);
   });
 });

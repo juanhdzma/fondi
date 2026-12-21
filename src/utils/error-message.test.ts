@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { errorMessage, writeErrorMessage } from './error-message';
+import { UnknownOutcomeError, errorMessage, writeErrorMessage } from './error-message';
 
 describe('errorMessage', () => {
   it('uses the message of an Error', () => expect(errorMessage(new Error('Clave incorrecta'))).toBe('Clave incorrecta'));
@@ -18,11 +18,16 @@ describe('errorMessage', () => {
 });
 
 describe('writeErrorMessage', () => {
-  it('a network failure on a write says it may have been saved and that retrying does not duplicate', () => {
-    for (const failure of [new TypeError('Failed to fetch'), new DOMException('timed out', 'TimeoutError')]) {
-      expect(writeErrorMessage(failure)).toContain('No supe si se guardó');
-      expect(writeErrorMessage(failure)).toContain('no se duplica');
-    }
+  it('an unknown outcome says it may have been saved and that repeating it does not duplicate', () => {
+    const message = writeErrorMessage(new UnknownOutcomeError('timed out'));
+    expect(message).toContain('No supe si se guardó');
+    expect(message).toContain('no se duplica');
+    expect(message).not.toContain('Guardar');
+  });
+
+  it('a network failure on a write without a key (the import) is just a connection error', () => {
+    expect(writeErrorMessage(new TypeError('Failed to fetch'))).toBe('No pude conectar con el servidor; revisa tu conexión.');
+    expect(writeErrorMessage(new DOMException('timed out', 'TimeoutError'))).not.toContain('No supe');
   });
 
   it('any other error keeps its own message', () => {

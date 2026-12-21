@@ -81,7 +81,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     logging.basicConfig(level=settings.log_level, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 
     docs = {} if settings.enable_docs else {"docs_url": None, "redoc_url": None, "openapi_url": None}
-    app = FastAPI(title="fondi-backend", lifespan=_make_lifespan(settings), **docs)
+    app = FastAPI(title="fondi-backend", lifespan=_make_lifespan(settings), redirect_slashes=False, **docs)
     app.add_middleware(
         BodySizeLimit, max_bytes=JSON_BODY_MAX_BYTES, per_path={"/api/import": MAX_IMPORT_BYTES + REQUEST_BODY_MARGIN_BYTES},
     )

@@ -11,6 +11,10 @@ BOGOTA = dt.timezone(dt.timedelta(hours=-5))
 _FECHA = re.compile(r"(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2}(?::\d{2})?))?", re.ASCII)
 
 
+def by_fecha(rows):
+    return sorted(rows, key=lambda row: row["fecha"])
+
+
 # Seconds equal to :00 and a midnight time are dropped so the same instant is always the same text: the
 # stored text is what ORDER BY and the not-before check compare.
 def normalize_fecha(value: str) -> str:

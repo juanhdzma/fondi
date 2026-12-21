@@ -6,7 +6,7 @@ import { fmtDateShort } from '../../../utils/dates';
 import { fmtN } from '../../../utils/format';
 import { movementTypeInfo } from '../../../utils/movement-types';
 import { parseMoneyValue } from '../../../utils/money-input';
-import { buildMovementPayload, missingAmount } from './movement-payload';
+import { buildMovementPayload, conversionFields, missingAmount } from './movement-payload';
 import { SAVING, type ConversionMode } from '../shared/types';
 import type { AdminActions } from '../shared/useAdminActions';
 import { usePreview } from '../shared/usePreview';
@@ -38,7 +38,7 @@ export function useMovementForm(actions: AdminActions, adminKey: string) {
   const totalAfter = parseMoneyValue(fundAfter);
   const todayTrm = currentTrm();
 
-  const typedConversion = conversionMode === 'cop' ? { monto_cop: amountCop } : { trm_dia: manualRate };
+  const typedConversion = conversionFields(conversionMode, amountCop, manualRate);
   const conversionInput = needsConversion && amountUsd > 0 && (conversionMode === 'cop' ? amountCop > 0 : manualRate > 0)
     ? { monto: amountUsd, ...typedConversion, ...(todayTrm && { trm: todayTrm }) }
     : null;

@@ -24,7 +24,6 @@ const range = (gain: number) => ({
 
 beforeEach(() => {
   S.trm = 4000;
-  S.trmReal = true;
   S.meta = { ...EMPTY_META, rango_hero_defecto: '1M', rangos_hero: [
     { valor: '1M', nombre: '1 mes', corto: '1M', etiqueta: '1 mes', frase: 'En el último mes' },
     { valor: 'todo', nombre: 'Todo', corto: 'Todo', etiqueta: 'todo el período', frase: 'Desde el inicio' },

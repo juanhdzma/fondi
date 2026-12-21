@@ -17,6 +17,7 @@
     "etiquetas_participante",
     "filtro_personas_todos",
     "filtro_tipos_todos",
+    "idempotencia_reuso_s",
     "nombre_max",
     "periodo_grafica_defecto",
     "periodo_movimientos_defecto",

@@ -113,11 +113,26 @@ describe('useMovementForm steps', () => {
     expect(result.current.form.whenLabel.endsWith(', 00:00')).toBe(true);
   });
 
-  it('does not ask for the conversion while the dollar amount is empty', async () => {
-    api.fetchConversionPreview.mockClear();
+  it('does not ask for the conversion while the dollar amount is empty, and asks once it is typed and the typing pauses', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], now: new Date(2026, 5, 1, 10, 30) });
+    api.fetchConversionPreview.mockResolvedValue({ monto_cop: 400000, trm_aplicada: 4000, aviso: null });
     const { result } = mount();
     act(() => result.current.form.setCop('400000'));
-    await new Promise(resolve => setTimeout(resolve, 300));
+    await act(async () => { await vi.advanceTimersByTimeAsync(500); });
+    expect(api.fetchConversionPreview).not.toHaveBeenCalled();
+
+    act(() => result.current.form.setUsd('100'));
+    await act(async () => { await vi.advanceTimersByTimeAsync(249); });
+    expect(api.fetchConversionPreview).not.toHaveBeenCalled();
+    await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+    expect(api.fetchConversionPreview).toHaveBeenCalledTimes(1);
+  });
+
+  it('a zero COP amount in COP mode does not ask for the conversion', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], now: new Date(2026, 5, 1, 10, 30) });
+    const { result } = mount();
+    act(() => { result.current.form.setUsd('100'); result.current.form.setCop('0'); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(500); });
     expect(api.fetchConversionPreview).not.toHaveBeenCalled();
   });
 

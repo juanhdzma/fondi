@@ -153,3 +153,60 @@ def test_a_derived_share_price_above_the_cap_is_rejected_like_the_import_would(c
         calcular_movimiento("aporte", 1, 1e12, 2e-6)
     with pytest.raises(DomainError, match="Precio de la cuota: debe ser menor o igual"):
         calcular_movimiento("retiro", 1, 1e12, 2e-6 + 1e-6, cuotas_retiro_total=1e-6 + 1e-9)
+
+
+@pytest.mark.parametrize("trm", [5e-324, 1e-300, 0.005])
+def test_a_rate_below_the_floor_is_rejected_so_no_read_can_divide_into_inf(client, trm):
+    assert client.post("/api/fondo", headers=ADMIN, json={"valor_total": 100, "trm": trm}).status_code == 422
+    r = client.post("/api/movimiento", headers=ADMIN, json=aporte(fondo={"valor_total": 100, "trm": trm}))
+    assert r.status_code == 422 and "mayor o igual a 0,01" in r.json()["detail"]
+    assert client.get(f"/api/grafica/hero?trm={trm}").status_code == 422
+    assert_nothing_saved()
+
+
+def test_a_denormal_rate_in_an_imported_valuation_cannot_break_the_hero(client):
+    from app.db import get_conn, insert_row
+
+    with get_conn() as conn:
+        insert_row(conn, "historial_fondo", {"fecha": "2026-01-01", "valor_total": 100, "precio_cuota": 1, "cuotas_circ": 100, "trm": 5e-324})
+        insert_row(conn, "historial_fondo", {"fecha": "2026-01-02", "valor_total": 110, "precio_cuota": 1.1, "cuotas_circ": 100, "trm": 4000})
+
+    r = client.get("/api/grafica/hero?trm=4000")
+
+    assert r.status_code == 200
+    assert r.json()["rangos"]["todo"]["cambio_trm_pct"] is None
+
+
+def test_the_import_accepts_a_zero_rate_but_not_a_denormal_one(client):
+    ok = import_sheets(client, {"historial_fondo": [HIST_HEADER, ["2026-01-01", 100, 1, 100, 0]]})
+    assert ok.status_code == 200
+    assert_rechazado(client, {"historial_fondo": [HIST_HEADER, ["2026-01-01", 100, 1, 100, 5e-324]]}, "mayor o igual a 0,01")
+
+
+def test_a_contribution_whose_derived_cop_underflows_to_zero_is_rejected():
+    with pytest.raises(DomainError, match="TRM del día: debe ser mayor o igual a 0,01"):
+        cop_del_movimiento("aporte", 0.01, 0, 5e-324, 4000)
+
+
+def test_the_derived_cop_rule_is_the_same_one_the_import_applies(client):
+    r = client.post("/api/movimiento", headers=ADMIN, json=aporte(monto=0.01, monto_cop=0, trm_dia=5e-324, fondo={"valor_total": 0.01, "trm": 4000}))
+    assert r.status_code == 400
+    assert_nothing_saved()
+
+
+@pytest.mark.parametrize("name,limit", [("MAX_USD", 1e12), ("MAX_COP", 1e16), ("MAX_CUOTAS", 1e15), ("MAX_TRM", 1e9)])
+def test_the_caps_keep_their_documented_values(name, limit):
+    import app.domain as domain
+
+    assert getattr(domain, name) == limit
+
+
+@pytest.mark.parametrize("field,edge", [("monto", 1e12), ("monto_cop", 1e16)])
+def test_a_value_just_above_the_literal_cap_is_rejected(client, field, edge):
+    r = client.post("/api/movimiento", headers=ADMIN, json=aporte(**{field: edge * 1.000001}, fondo={"valor_total": 100, "trm": 3300}))
+    assert r.status_code == 422
+
+
+def test_a_contribution_that_derives_no_cop_at_all_is_refused_by_the_domain_like_the_import_would():
+    with pytest.raises(DomainError, match="Un aporte necesita un monto en COP mayor que 0"):
+        cop_del_movimiento("aporte", 0.01, 0, 0, 4000)

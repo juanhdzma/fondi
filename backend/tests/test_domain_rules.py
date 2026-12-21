@@ -6,8 +6,9 @@ from app.domain import (
     COP_COHERENCE_MIN,
     ACCIONES, AVISO_CUOTAS_DIFERENCIA, COLUMN_BOUNDS, ENUM_COLUMNS, PRECIO_BASE, TIPO_FLAGS, TIPOS,
     TOLERANCIA_CUOTAS, DomainError, build_avisos, check_bound, check_enum, clean_name, cop_del_movimiento,
-    current_price, has_shares, money_gain, period_gain_pct, share_pct,
+    current_price, has_shares, share_pct,
 )
+from app.gains import money_gain, period_gain_pct
 from app.figures import cop_resolver, daily_snapshots, resolve_trm
 from app.messages import TIPO_LABELS, _PARTICIPANTE
 from app.rates import resolve_write_trm
@@ -213,7 +214,51 @@ def test_the_latest_positive_rate_is_the_same_in_sql_and_in_python(db):
 
 
 def test_money_gain_zeroes_noise_but_keeps_the_first_real_amount():
-    from app.domain import GAIN_NOISE_COP, GAIN_NOISE_USD
+    from app.gains import GAIN_NOISE_COP, GAIN_NOISE_USD
 
     assert money_gain(GAIN_NOISE_USD / 2) == 0 and money_gain(GAIN_NOISE_USD) == GAIN_NOISE_USD
     assert money_gain(GAIN_NOISE_COP / 2, cop=True) == 0 and money_gain(GAIN_NOISE_COP, cop=True) == GAIN_NOISE_COP
+
+
+@pytest.mark.parametrize("cuotas,precio,valor,expected", [
+    (10, 5, 100, (50, 50)),
+    (0.001, 5, 100, (0.01, 99.99)),
+    (10, 5, 20, (50, 0)),
+])
+def test_the_total_withdrawal_suggestion_pays_the_shares_and_leaves_the_rest(cuotas, precio, valor, expected):
+    from app.domain import retiro_total_sugerido
+
+    assert retiro_total_sugerido(cuotas, precio, valor) == pytest.approx(expected)
+
+
+def test_the_suggested_total_withdrawal_is_always_accepted_by_its_validation():
+    from app.domain import retiro_total_sugerido, validate_retiro_total_monto
+
+    for cuotas, precio in ((0.001, 5), (3, 0.002), (1234.5, 1.77)):
+        validate_retiro_total_monto(retiro_total_sugerido(cuotas, precio, 1e6)[0], cuotas, precio)
+
+
+def test_a_total_withdrawal_without_shares_says_so_before_judging_the_amount():
+    from app.domain import validate_retiro_total_monto
+
+    with pytest.raises(DomainError, match="No tiene cuotas para retirar"):
+        validate_retiro_total_monto(50, 0, 1)
+
+
+def test_the_exact_negative_tolerance_is_still_a_valid_balance():
+    from app.domain import validate_saldo
+
+    validate_saldo("Ana", 1.0, -(1.0 + TOLERANCIA_CUOTAS))
+    with pytest.raises(DomainError):
+        validate_saldo("Ana", 1.0, -(1.0 + 2 * TOLERANCIA_CUOTAS))
+
+
+@pytest.mark.parametrize("monto,ok", [(110.0, True), (90.0, True), (110.01, False), (89.99, False)])
+def test_the_total_withdrawal_tolerance_is_inclusive_at_ten_percent(monto, ok):
+    from app.domain import validate_retiro_total_monto
+
+    if ok:
+        validate_retiro_total_monto(monto, 100, 1)
+    else:
+        with pytest.raises(DomainError):
+            validate_retiro_total_monto(monto, 100, 1)

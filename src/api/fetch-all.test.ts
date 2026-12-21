@@ -6,7 +6,6 @@ import { calls, HERO, inits, json, serve, stubNetwork, trmBody } from '../test/n
 beforeEach(() => {
   vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} });
   S.trm = null;
-  S.trmReal = false;
   S.meta = { ...EMPTY_META };
   S.resumen = EMPTY_SUMMARY;
   S.fondo = EMPTY_FUND;
@@ -97,7 +96,6 @@ describe('fetchAll and the summary', () => {
   it('does not ask twice when the settled rate is the one already in use', async () => {
     serve({ trm: trmBody(3950), resumen });
     S.trm = 3950;
-    S.trmReal = true;
     const result = await fetchAll();
     await result.trm;
     await Promise.resolve();
@@ -113,7 +111,6 @@ describe('fetchAll and the summary', () => {
   it('after a save it reuses the real rate it already has', async () => {
     serve({ resumen });
     S.trm = 3950;
-    S.trmReal = true;
     await fetchAll({ trm: false });
     expect(resumenCall()).toMatch(/\?trm=3950$/);
   });
@@ -133,7 +130,7 @@ describe('fetchAll after a failed load', () => {
     });
     const { error, trm } = await fetchAll();
     await trm;
-    await new Promise(resolve => setTimeout(resolve, 20));
+    for (let turn = 0; turn < 5; turn++) await Promise.resolve();
     expect(error).toBeTruthy();
     expect(calls.filter(url => url.includes('/api/resumen'))).toHaveLength(1);
   });

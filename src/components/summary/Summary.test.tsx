@@ -14,7 +14,6 @@ beforeEach(() => {
   vi.stubGlobal('document', { documentElement: {} });
   vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => '#123456' }));
   S.trm = 4000;
-  S.trmReal = true;
   S.meta = { ...EMPTY_META, rango_hero_defecto: '1M', rangos_hero: [
     { valor: '1M', nombre: '1 mes', corto: '1M', etiqueta: '1 mes', frase: 'En el último mes' },
     { valor: 'todo', nombre: 'Todo', corto: 'Todo', etiqueta: 'todo el período', frase: 'Desde el inicio' },
@@ -75,8 +74,7 @@ describe('Summary', () => {
   });
 
   it('shows the rate the figures were computed with, not the browser fallback, when it comes from the last valuation', () => {
-    S.trmReal = false;
-    S.trm = 4000;
+    S.trm = null;
     S.resumen = { ...summary, trm: 4200, trm_origen: 'valuacion' };
     const html = render();
     expect(html).toContain('TRM de la última valuación');

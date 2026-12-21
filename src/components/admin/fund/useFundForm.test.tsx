@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { UnknownOutcomeError } from '../../../utils/error-message';
 import { useAdminActions } from '../shared/useAdminActions';
 import { useFundForm } from './useFundForm';
 
@@ -70,7 +71,7 @@ describe('useFundForm', () => {
   });
 
   it('a network failure on the save says it may already be stored', async () => {
-    api.postFondo.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    api.postFondo.mockRejectedValueOnce(new UnknownOutcomeError('No pude conectar'));
     const { result } = mount();
     act(() => result.current.form.setValue('1.250'));
     await act(() => result.current.form.request());

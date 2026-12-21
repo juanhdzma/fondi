@@ -1,7 +1,10 @@
 import logging
 
+from urllib.parse import urlsplit
+
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+
 from starlette.datastructures import Headers, MutableHeaders
 
 from . import http_messages
@@ -78,17 +81,25 @@ class SecurityHeaders:
         await self.app(scope, receive, send_with_headers)
 
 
+# Lower case, without port, brackets or the trailing dot: "Fondi.lan.:8080" and "[::1]:8000" are valid Host values.
+def host_name(header: str) -> str:
+    try:
+        return (urlsplit(f"//{header}").hostname or "").rstrip(".")
+    except ValueError:
+        return ""
+
+
 # Starlette's TrustedHostMiddleware answers 400 in plain English text: the contract is {"detail": <Spanish>}.
 class AllowedHosts:
     def __init__(self, app, hosts: list[str]):
         self.app = app
-        self.hosts = hosts
+        self.hosts = [host_name(host) for host in hosts]
 
     def _allowed(self, host: str) -> bool:
         return any(host == allowed or (allowed.startswith("*.") and host.endswith(allowed[1:])) for allowed in self.hosts)
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] == "http" and not self._allowed(Headers(scope=scope).get("host", "").split(":")[0]):
+        if scope["type"] == "http" and not self._allowed(host_name(Headers(scope=scope).get("host", ""))):
             response = JSONResponse({"detail": http_messages.HOST_NOT_ALLOWED}, status_code=400)
             return await response(scope, receive, send)
         await self.app(scope, receive, send)

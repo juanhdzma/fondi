@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { S } from '../state/state';
 import { inits, json, serve, stubNetwork } from '../test/network-stub';
+import { UnknownOutcomeError } from '../utils/error-message';
 import { fetchTRM, postFondo, postMovimiento, postParticipante, verifyAdmin } from './backend';
 
 let store: Map<string, string>;
@@ -12,7 +13,6 @@ beforeEach(() => {
     setItem: (key: string, value: string) => store.set(key, value),
   });
   S.trm = null;
-  S.trmReal = false;
 });
 
 afterEach(() => {
@@ -26,27 +26,57 @@ describe('the cached rate', () => {
   it('is used while it is younger than a week', async () => {
     store.set('fondi:last-trm', JSON.stringify({ trm: 4321, at: Date.now() - 6 * 24 * 3600 * 1000 }));
     failTrm();
-    expect(await fetchTRM()).toEqual({ cached: true, real: true });
+    expect(await fetchTRM()).toEqual({ cached: true });
     expect(S.trm).toBe(4321);
   });
 
-  it('is dropped at a week and the browser falls back to the estimated 4000', async () => {
+  it('is dropped at a week and the browser has no rate of its own', async () => {
     store.set('fondi:last-trm', JSON.stringify({ trm: 4321, at: Date.now() - 7 * 24 * 3600 * 1000 - 1000 }));
     failTrm();
-    expect(await fetchTRM()).toEqual({ cached: true, real: false });
-    expect(S.trm).toBe(4000);
-    expect(S.trmReal).toBe(false);
+    expect(await fetchTRM()).toEqual({ cached: true });
+    expect(S.trm).toBeNull();
+  });
+
+  it.each([[0], [-5]])('a cached rate of %i is never used', async trm => {
+    store.set('fondi:last-trm', JSON.stringify({ trm, at: Date.now() }));
+    failTrm();
+    await fetchTRM();
+    expect(S.trm).toBeNull();
+  });
+
+  it('a rate exactly a week old is still used and one millisecond older is not', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 5, 20) });
+    store.set('fondi:last-trm', JSON.stringify({ trm: 4321, at: Date.now() - 7 * 24 * 3600 * 1000 }));
+    failTrm();
+    await fetchTRM();
+    expect(S.trm).toBe(4321);
+
+    store.set('fondi:last-trm', JSON.stringify({ trm: 4321, at: Date.now() - 7 * 24 * 3600 * 1000 - 1 }));
+    await fetchTRM();
+    expect(S.trm).toBeNull();
   });
 
   it('an entry without a date is ignored', async () => {
     store.set('fondi:last-trm', JSON.stringify({ trm: 4321 }));
     failTrm();
-    expect((await fetchTRM()).real).toBe(false);
+    await fetchTRM();
+    expect(S.trm).toBeNull();
   });
 });
 
 describe('idempotent writes', () => {
   const keyOf = (index: number) => inits[index].headers['Idempotency-Key'];
+  const dropFirst = (second: () => Response | Promise<Response> = () => json({ ok: true }, 201)) => {
+    let attempt = 0;
+    stubNetwork(() => {
+      if (++attempt === 1) throw new TypeError('Failed to fetch');
+      return second();
+    });
+  };
+
+  beforeEach(() => {
+    S.meta = { ...S.meta, idempotencia_reuso_s: 540 };
+  });
 
   it.each([
     ['postMovimiento', () => postMovimiento({ a: 1 }, 'k')],
@@ -59,36 +89,60 @@ describe('idempotent writes', () => {
   });
 
   it('retrying the same payload after the connection dropped reuses the key, so the backend does not insert twice', async () => {
-    let attempt = 0;
-    stubNetwork(() => {
-      if (++attempt === 1) throw new TypeError('Failed to fetch');
-      return json({ ok: true }, 201);
-    });
+    dropFirst();
 
-    await expect(postMovimiento({ monto: 5 }, 'k')).rejects.toThrow(TypeError);
+    await expect(postMovimiento({ monto: 5 }, 'k')).rejects.toBeInstanceOf(UnknownOutcomeError);
     await postMovimiento({ monto: 5 }, 'k');
 
     expect(keyOf(1)).toBe(keyOf(0));
   });
 
-  it('any HTTP answer closes the attempt: the next identical save is a new write with a new key', async () => {
-    stubNetwork(() => json({ ok: true }, 201));
-    await postMovimiento({ monto: 5 }, 'k');
-    await postMovimiento({ monto: 5 }, 'k');
-    expect(keyOf(1)).not.toBe(keyOf(0));
+  it.each([502, 503, 504])('a %i may come from a proxy after the backend wrote: the retry keeps the key', async status => {
+    let attempt = 0;
+    stubNetwork(() => (++attempt === 1 ? json({ detail: 'Bad gateway' }, status) : json({ ok: true }, 201)));
 
+    await expect(postFondo({ v: 1 }, 'k')).rejects.toBeInstanceOf(UnknownOutcomeError);
+    await postFondo({ v: 1 }, 'k');
+
+    expect(keyOf(1)).toBe(keyOf(0));
+  });
+
+  it('a 2xx whose body cannot be read is an unknown outcome too: the retry keeps the key', async () => {
+    let attempt = 0;
+    stubNetwork(() => (++attempt === 1 ? new Response('not json', { status: 201 }) : json({ ok: true }, 201)));
+
+    await expect(postMovimiento({ monto: 5 }, 'k')).rejects.toBeInstanceOf(UnknownOutcomeError);
+    await postMovimiento({ monto: 5 }, 'k');
+
+    expect(keyOf(1)).toBe(keyOf(0));
+  });
+
+  it('a 4xx refusal closes the attempt: nothing was written, so the corrected retry is a new write', async () => {
     stubNetwork(() => json({ detail: 'Monto: inválido' }, 400));
-    await expect(postFondo({ v: 1 }, 'k')).rejects.toThrow();
+    await expect(postFondo({ v: 1 }, 'k')).rejects.toThrow('Monto: inválido');
     await expect(postFondo({ v: 1 }, 'k')).rejects.toThrow();
     expect(keyOf(1)).not.toBe(keyOf(0));
   });
 
+  it('a readable success closes the attempt', async () => {
+    stubNetwork(() => json({ ok: true }, 201));
+    await postMovimiento({ monto: 5 }, 'k');
+    await postMovimiento({ monto: 5 }, 'k');
+    expect(keyOf(1)).not.toBe(keyOf(0));
+  });
+
+  it('a success on a path drops the old failed attempts there, so an identical save later is not a silent no-op', async () => {
+    dropFirst();
+    await expect(postParticipante({ nombre: 'Ana', accion: 'ocultar' }, 'k')).rejects.toThrow();
+    stubNetwork(() => json({ ok: true }, 201));
+    await postParticipante({ nombre: 'Ana', accion: 'mostrar' }, 'k');
+    await postParticipante({ nombre: 'Ana', accion: 'ocultar' }, 'k');
+
+    expect(keyOf(1)).not.toBe(keyOf(0));
+  });
+
   it('a different payload never reuses the key of a dropped attempt', async () => {
-    let attempt = 0;
-    stubNetwork(() => {
-      if (++attempt === 1) throw new TypeError('Failed to fetch');
-      return json({ ok: true }, 201);
-    });
+    dropFirst();
 
     await expect(postMovimiento({ monto: 5 }, 'k')).rejects.toThrow();
     await postMovimiento({ monto: 6 }, 'k');
@@ -96,25 +150,31 @@ describe('idempotent writes', () => {
     expect(keyOf(1)).not.toBe(keyOf(0));
   });
 
-  it('a key older than the backend remembers is replaced', async () => {
-    vi.useFakeTimers();
-    let attempt = 0;
-    stubNetwork(() => {
-      if (++attempt === 1) throw new TypeError('Failed to fetch');
-      return json({ ok: true }, 201);
-    });
-
+  it('the key is kept for the window the backend announces and replaced after it', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    dropFirst();
     await expect(postMovimiento({ monto: 5 }, 'k')).rejects.toThrow();
-    vi.advanceTimersByTime(10 * 60 * 1000);
+    const kept = keyOf(0);
+    vi.advanceTimersByTime(540_000 - 1);
+    stubNetwork(() => json({ ok: true }, 201));
     await postMovimiento({ monto: 5 }, 'k');
-    vi.useRealTimers();
+    expect(keyOf(0)).toBe(kept);
 
-    expect(keyOf(1)).not.toBe(keyOf(0));
+    dropFirst();
+    await expect(postMovimiento({ monto: 7 }, 'k')).rejects.toThrow();
+    const expired = keyOf(0);
+    vi.advanceTimersByTime(540_000);
+    stubNetwork(() => json({ ok: true }, 201));
+    await postMovimiento({ monto: 7 }, 'k');
+    expect(keyOf(0)).not.toBe(expired);
   });
 
-  it('verifyAdmin and the import send no key', async () => {
+  it('verifyAdmin and the import send no key and keep their plain errors', async () => {
     stubNetwork(() => json({ ok: true }));
     await verifyAdmin('k');
     expect(inits[0].headers).not.toHaveProperty('Idempotency-Key');
+
+    stubNetwork(() => { throw new TypeError('Failed to fetch'); });
+    await expect(verifyAdmin('k')).rejects.toBeInstanceOf(TypeError);
   });
 });

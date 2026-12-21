@@ -12,7 +12,6 @@ beforeEach(() => {
     setItem: (key: string, value: string) => store.set(key, value),
   });
   S.trm = null;
-  S.trmReal = false;
   S.meta = { ...EMPTY_META };
   S.avisos = [];
   S.resumen = EMPTY_SUMMARY;
@@ -25,15 +24,14 @@ afterEach(() => vi.unstubAllGlobals());
 describe('fetchTRM', () => {
   it('stores the rate from the backend as real and caches it', async () => {
     serve({ trm: trmBody(4123.45) });
-    expect(await fetchTRM()).toEqual({ cached: false, real: true });
+    expect(await fetchTRM()).toEqual({ cached: false });
     expect(S.trm).toBe(4123.45);
-    expect(S.trmReal).toBe(true);
     expect(JSON.parse(store.get('fondi:last-trm') ?? '')).toMatchObject({ trm: 4123.45, at: expect.any(Number) });
   });
 
   it('an expired rate from the backend stays real but is flagged as cached', async () => {
     serve({ trm: trmBody(4000, false) });
-    expect(await fetchTRM()).toEqual({ cached: true, real: true });
+    expect(await fetchTRM()).toEqual({ cached: true });
   });
 
   it('an expired rate from the backend is not cached: the week clock must not restart', async () => {
@@ -48,21 +46,19 @@ describe('fetchTRM', () => {
   ])('%s with a cache: uses the cache and stays real', async (_, handler) => {
     store.set('fondi:last-trm', JSON.stringify({ trm: 3999, at: Date.now() }));
     stubNetwork(handler);
-    expect(await fetchTRM()).toEqual({ cached: true, real: true });
+    expect(await fetchTRM()).toEqual({ cached: true });
     expect(S.trm).toBe(3999);
-    expect(S.trmReal).toBe(true);
   });
 
   it.each([
     ['older than a week', JSON.stringify({ trm: 3999, at: Date.now() - 8 * 24 * 3600 * 1000 })],
     ['saved before it carried a date', '3999'],
     ['corrupt', '{no'],
-  ])('a cached rate %s is not used as today\'s: falls back to 4000, not real', async (_, saved) => {
+  ])('a cached rate %s is not used as today\'s: the browser has no rate', async (_, saved) => {
     store.set('fondi:last-trm', saved);
     stubNetwork(() => json({}, 502));
-    expect(await fetchTRM()).toEqual({ cached: true, real: false });
-    expect(S.trm).toBe(4000);
-    expect(S.trmReal).toBe(false);
+    expect(await fetchTRM()).toEqual({ cached: true });
+    expect(S.trm).toBeNull();
   });
 
   it('asks the backend for the rate with a timeout longer than the backend one', async () => {
@@ -75,11 +71,10 @@ describe('fetchTRM', () => {
     timeout.mockRestore();
   });
 
-  it('without a cache: falls back to 4000, not real and not persisted', async () => {
+  it('without a cache: the browser holds no rate and persists nothing', async () => {
     stubNetwork(() => json({}, 502));
-    expect(await fetchTRM()).toEqual({ cached: true, real: false });
-    expect(S.trm).toBe(4000);
-    expect(S.trmReal).toBe(false);
+    expect(await fetchTRM()).toEqual({ cached: true });
+    expect(S.trm).toBeNull();
     expect(store.has('fondi:last-trm')).toBe(false);
   });
 
@@ -106,7 +101,7 @@ describe('fetchAll', () => {
     serve({ all: { meta, avisos } });
     const result = await fetchAll();
     expect(calls.some(url => url.includes(TRM_URL))).toBe(true);
-    expect((await result.trm)?.real).toBe(true);
+    expect(await result.trm).not.toBeNull();
     expect(S.meta.auth_aviso).toBe('Tras 10 intentos fallidos...');
     expect(S.avisos).toHaveLength(1);
     expect(S.fondo).toEqual(FONDO);
@@ -131,7 +126,7 @@ describe('fetchAll with errors', () => {
     stubNetwork(url => (url.includes(TRM_URL) ? trmBody(4100) : json({}, 500)));
     const result = await fetchAll();
     expect(result.error).toBe('El servidor respondió con error 500');
-    expect((await result.trm)?.real).toBe(true);
+    expect(await result.trm).not.toBeNull();
     expect(S.trm).toBe(4100);
   });
 

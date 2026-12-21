@@ -1,6 +1,6 @@
 # Deployment
 
-Fondi ships as one image, `ghcr.io/juanhdzma/fondi:latest`, published by `.github/workflows/docker.yml` on a push to `main` that touches app files and passes the whole pipeline (see [CI](#ci)). The image is public, so pulling it needs no login. One `uvicorn` process serves the frontend and the API on port 8000; the SQLite database lives in `/data`.
+Fondi ships as one image, `ghcr.io/juanhdzma/fondi:latest`, published by `.github/workflows/docker.yml` on a push to `main` that touches app files and passes the whole pipeline (see [CI](#ci)). The image is public, so pulling it needs no login. One `uvicorn` process serves the frontend and the API on port 8000 (`--workers 1` is explicit: the login rate limit and the idempotency keys live in that process's memory, so a second worker would give each its own counters and a retry landing on the other one would insert twice); the SQLite database lives in `/data`.
 
 ## Portainer stack behind a reverse proxy
 
@@ -43,7 +43,7 @@ volumes:
 ```
 
 - The `proxy` network must already exist, and the proxy must route to container port **8000**.
-- The container needs outbound HTTPS to `www.datos.gov.co` for the exchange rate (`GET /api/trm`, cached for an hour). Without it the app still works: the browser falls back to the last rate it saved, or 4000.
+- The container needs outbound HTTPS to `www.datos.gov.co` for the exchange rate (`GET /api/trm`, cached for an hour). Without it the app still works: the browser falls back to the last rate it saved, or sends none and the backend uses the last valuation's.
 - `TRUST_PROXY=1` makes the login rate limit count real clients from the last address in `X-Forwarded-For`, the one the proxy appends. Without it, every request carries the proxy's IP and one wrong password locks out everyone. Never set it when the port is exposed directly: the header is then client-supplied and anyone can skip the limit. With two proxies chained (for example a tunnel in front of Traefik) the last address is the inner proxy, so everyone shares one counter again and ten wrong passwords lock out the admin for five minutes: keep a single proxy hop in front of the app or accept that lockout. The app cannot tell that it sits behind a proxy, so it does not warn when `TRUST_PROXY` is off there: if the admin is locked out after a few wrong keys while nobody else tried, the proxy's address is being counted and the variable is missing. The counters are purged once per window (5 minutes), so a restart or a wait clears a lockout.
 - `name: fondi_db` pins the volume name. Without it Compose prefixes the stack name (`fondi_fondi-db`), so renaming the stack creates a new, empty volume: the app comes up healthy showing a fund of zero while the history sits in the old volume. The plain `docker run -v fondi-db:/data` from the README uses a different volume than this stack; pick one.
 
@@ -137,7 +137,7 @@ The login rate limit is 10 failures per 5 minutes per client; IPv6 clients are c
 
 ## Rolling back
 
-Every published build is tagged `latest` and with its commit (`ghcr.io/<user>/fondi:<sha>`). To go back, point the compose image at the previous `<sha>` and recreate the container; the volume is untouched. A restored image does not undo writes made by the newer one: the log is append-only, so keep the pre-import backup if the schema or the import rules changed between the two. GHCR keeps every version (about two per push); prune old ones by hand from the package page when the list gets long.
+Every published build is tagged `latest` and with its commit (`ghcr.io/<user>/fondi:<sha>`). To go back, point the compose image at the previous `<sha>` and recreate the container; the volume is untouched. A restored image does not undo writes made by the newer one: the log is append-only, so keep the pre-import backup if the schema or the import rules changed between the two. GHCR keeps one version per push (`latest` and the commit tag are the same image); prune old ones by hand from the package page when the list gets long.
 
 ## CI
 

@@ -1,7 +1,7 @@
 import logging
 import math
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 DEFAULT_ADMIN_PASSWORD = "admin"
 MAX_IMPORT_BYTES = 5 * 1024 * 1024
@@ -40,7 +40,7 @@ PERMISSIONS_POLICY = "camera=(), microphone=(), geolocation=()"
 
 @dataclass(frozen=True)
 class Settings:
-    admin_password: str
+    admin_password: str = field(repr=False)
     static_dir: str
     serve_static: bool
     allowed_origins: list[str]

@@ -75,8 +75,9 @@ def test_unknown_enum_values_list_the_valid_options(client, column, value):
 
 
 @pytest.mark.parametrize("sheet", ["historial_fondo", "movimientos"])
-def test_a_future_date_is_rejected_with_its_sheet_and_row(client, sheet):
-    tomorrow = (dt.date.today() + dt.timedelta(days=2)).isoformat()
+def test_a_future_date_is_rejected_with_its_sheet_and_row(client, sheet, today):
+    today("2026-06-15")
+    tomorrow = "2026-06-15T12:01"
     row = ([tomorrow, *HISTORIAL_ROW[1:]], HIST_HEADER) if sheet == "historial_fondo" else ([tomorrow, *RETIRO_ROW[1:]], MOV_HEADER)
 
     assert_rechazado(client, {sheet: [row[1], row[0]]}, f"{sheet} fila 2", "'fecha' no puede ser una fecha futura")
@@ -97,3 +98,9 @@ def test_a_row_whose_shares_have_the_wrong_sign_for_its_type_is_rejected(client,
 @pytest.mark.parametrize("tipo, cuotas", [("retiro", 0), ("retiro", -5), ("aporte", 0), ("aporte", 5)])
 def test_the_matching_or_zero_sign_is_accepted(client, tipo, cuotas):
     assert import_sheets(client, mov_sheet(["2026-01-01", "Ana", tipo, 10, 1, cuotas, 4000, 4000])).status_code == 200
+
+
+def test_the_current_minute_is_accepted_and_the_next_one_is_not(client, today):
+    today("2026-06-15")
+    assert import_sheets(client, {"historial_fondo": [HIST_HEADER, ["2026-06-15T12:00", *HISTORIAL_ROW[1:]]]}).status_code == 200
+    assert_rechazado(client, {"historial_fondo": [HIST_HEADER, ["2026-06-15T12:01", *HISTORIAL_ROW[1:]]]}, "'fecha' no puede ser una fecha futura")

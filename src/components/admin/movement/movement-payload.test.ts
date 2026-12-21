@@ -1,10 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { buildMovementPayload, missingAmount } from './movement-payload';
+import { buildMovementPayload, conversionFields, missingAmount } from './movement-payload';
 
 const base = {
   fecha: '2026-06-01T10:00', person: 'Ana', type: 'aporte', needsConversion: true, amountUsd: 100, conversionMode: 'cop' as const,
   amountCop: 400000, manualRate: 0, fundAfter: 1100, trm: 4000, totalWithdrawal: false,
 };
+
+describe('conversionFields', () => {
+  it('names only the side the person typed', () => {
+    expect(conversionFields('cop', 400000, 4100)).toEqual({ monto_cop: 400000 });
+    expect(conversionFields('trm', 400000, 4100)).toEqual({ trm_dia: 4100 });
+  });
+});
 
 describe('buildMovementPayload', () => {
   it('sends only what the person typed: the COP paid', () => {

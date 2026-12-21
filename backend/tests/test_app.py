@@ -122,3 +122,7 @@ def test_a_host_outside_the_allowed_list_is_rejected_and_loopback_still_answers(
 
 def test_every_host_is_accepted_when_none_is_listed(client):
     assert client.get("/api/health", headers={"Host": "anything.example"}).status_code == 200
+
+
+def test_head_on_health_answers_for_uptime_monitors(client):
+    assert client.head("/api/health").status_code == 200

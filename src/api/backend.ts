@@ -1,6 +1,6 @@
 import { API_BASE_URL } from '../state/config';
 import { S } from '../state/state';
-import { errorMessage } from '../utils/error-message';
+import { UnknownOutcomeError, errorMessage } from '../utils/error-message';
 import type { ConversionPreview, Fund, TrmResponse, WriteResult, FundPreview, FundSummary, HeroRange, Meta, MovementPreview, MovementsView, Notice, Participant, ParticipantPanel } from '../state/state';
 
 const REQUEST_TIMEOUT_MS = 15_000;
@@ -24,29 +24,55 @@ export async function parseResponse<T = unknown>(r: Response): Promise<T> {
 
 const randomKey = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
 
-// A save whose answer never arrived (timeout, dropped connection) may have been written: the retry of the same
-// payload reuses its key and the backend answers the stored result instead of inserting twice. Any HTTP
-// answer closes the attempt. crypto.randomUUID is not used: it does not exist over plain http on a LAN.
-const IDEMPOTENCY_REUSE_MS = 9 * 60 * 1000;
+// A save whose answer never arrived (dropped connection, timeout, 5xx, unreadable 2xx body) may have been
+// written: the retry of the same payload reuses its key and the backend answers the stored result instead of
+// inserting twice. Only an answer that settles it (a readable 2xx, or a 4xx refusal) closes the attempt, and a
+// success on a path closes the other open attempts there: an old failed save must not turn a later identical
+// one into a silent no-op. crypto.randomUUID is not used: it does not exist over plain http on a LAN.
 const attempts = new Map<string, { key: string; at: number }>();
+
+function attemptFor(fingerprint: string) {
+  const previous = attempts.get(fingerprint);
+  const reusable = previous && Date.now() - previous.at < S.meta.idempotencia_reuso_s * 1000;
+  const attempt = reusable ? previous : { key: randomKey(), at: Date.now() };
+  attempts.set(fingerprint, attempt);
+  return attempt;
+}
+
+const closeAttempts = (path: string) => {
+  for (const fingerprint of attempts.keys()) if (fingerprint.startsWith(`${path}\n`)) attempts.delete(fingerprint);
+};
+
+const unknownOutcome = (error: unknown) => new UnknownOutcomeError(errorMessage(error), { cause: error });
 
 async function postJSON(path: string, body: Payload, adminKey: string, idempotent = false): Promise<WriteResult> {
   const fingerprint = `${path}\n${JSON.stringify(body)}`;
-  const previous = attempts.get(fingerprint);
-  const attempt = previous && Date.now() - previous.at < IDEMPOTENCY_REUSE_MS ? previous : { key: randomKey(), at: Date.now() };
-  if (idempotent) attempts.set(fingerprint, attempt);
-  const r = await fetch(`${API_BASE_URL}${path}`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-Admin-Key': adminHeader(adminKey),
-      ...(idempotent && { 'Idempotency-Key': attempt.key }),
-    },
-    body: JSON.stringify(body),
-    signal: withTimeout(REQUEST_TIMEOUT_MS),
-  });
-  attempts.delete(fingerprint);
-  return parseResponse(r);
+  const key = idempotent ? attemptFor(fingerprint).key : '';
+  let r: Response;
+  try {
+    r = await fetch(`${API_BASE_URL}${path}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Admin-Key': adminHeader(adminKey),
+        ...(key && { 'Idempotency-Key': key }),
+      },
+      body: JSON.stringify(body),
+      signal: withTimeout(REQUEST_TIMEOUT_MS),
+    });
+  } catch (error) {
+    throw idempotent ? unknownOutcome(error) : error;
+  }
+  try {
+    const result = await parseResponse<WriteResult>(r);
+    if (idempotent) closeAttempts(path);
+    return result;
+  } catch (error) {
+    if (!idempotent) throw error;
+    if (r.ok || r.status >= 500) throw unknownOutcome(error);
+    attempts.delete(fingerprint);
+    throw error;
+  }
 }
 
 export function postMovimiento(payload: Payload, adminKey: string) {
@@ -82,7 +108,6 @@ export async function postImportXlsx(file: File, adminKey: string): Promise<Writ
 }
 
 const TRM_TIMEOUT_MS = 6000;
-const FALLBACK_TRM = 4000;
 const TRM_CACHE_KEY = 'fondi:last-trm';
 
 const TRM_CACHE_MAX_AGE_MS = 7 * 24 * 3600 * 1000;
@@ -100,14 +125,12 @@ export async function fetchTRM() {
   try {
     const { trm, fresca } = await getJSON<TrmResponse>('/api/trm', {}, AbortSignal.timeout(TRM_TIMEOUT_MS));
     S.trm = trm;
-    S.trmReal = true;
     if (fresca) try { localStorage.setItem(TRM_CACHE_KEY, JSON.stringify({ trm, at: Date.now() })); } catch {}
-    return { cached: !fresca, real: true };
+    return { cached: !fresca };
   } catch {
     const cached = lastTrm();
-    S.trm = cached || FALLBACK_TRM;
-    S.trmReal = cached !== null;
-    return { cached: true, real: S.trmReal };
+    S.trm = cached;
+    return { cached: true };
   }
 }
 
@@ -121,7 +144,7 @@ function queryString(params: Record<string, string | number | undefined>) {
 const getJSON = <T>(path: string, params: Record<string, string | number | undefined> = {}, signal?: AbortSignal) =>
   fetch(`${API_BASE_URL}${path}${queryString(params)}`, { signal: withTimeout(REQUEST_TIMEOUT_MS, signal) }).then(r => parseResponse<T>(r));
 
-export const currentTrm = () => (S.trmReal ? S.trm : null);
+export const currentTrm = () => S.trm;
 
 const trmParam = () => {
   const trm = currentTrm();

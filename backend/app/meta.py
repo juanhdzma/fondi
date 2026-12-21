@@ -5,6 +5,7 @@ from .catalog import (
     MOVEMENT_TYPE_ALL,
 )
 from .domain import NAME_MAX_LENGTH, TIPO_DEFAULT, TIPO_FLAGS, TIPOS
+from .idempotency import IDEMPOTENCY_REUSE_S
 from .messages import TIPO_LABELS
 
 
@@ -20,6 +21,7 @@ def build_meta() -> dict:
         "etiquetas_participante": labels.PARTICIPANT_LABELS,
         "auth_aviso": messages.auth_aviso(AUTH_MAX_FAILS, AUTH_WINDOW_S),
         "nombre_max": NAME_MAX_LENGTH,
+        "idempotencia_reuso_s": IDEMPOTENCY_REUSE_S,
         "retiro_total": labels.RETIRO_TOTAL,
         "etiqueta_monto": labels.ETIQUETA_MONTO,
         "rango_hero_defecto": HERO_DEFAULT_RANGE,

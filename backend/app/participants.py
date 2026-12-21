@@ -1,9 +1,9 @@
 from datetime import date
 
 from . import panel_messages
-from .dates import short_date, short_date_year
-from .domain import APORTE, MIN_USD, RETIRO, current_price, has_shares, share_pct
-from .figures import by_fecha, cop_resolver, cumulative, daily_snapshots, person_figures, resolve_trm, shares_by_person
+from .dates import by_fecha, short_date, short_date_year
+from .domain import APORTE, RETIRO, current_price, has_shares, retiro_total_sugerido, share_pct
+from .figures import cop_resolver, cumulative, daily_snapshots, person_figures, resolve_trm, shares_by_person, sum_shares
 from .people import active_names, hidden_names, known_names, visible_names
 from .rates import is_live_trm
 from .periods import GRAINS, PUBLIC_POINT_FIELDS, period_summary
@@ -16,14 +16,14 @@ def build_participantes(historial, movimientos, log):
     fund_value = current["valor_total"] if current else 0
     active, hidden = set(active_names(log)), hidden_names(log)
     shares = shares_by_person(movimientos)
-    ranked = sorted(visible_names(log, movimientos), key=lambda name: -shares.get(name, 0))
+    ranked = sorted(visible_names(log, movimientos), key=lambda name: -max(shares.get(name, 0), 0) if has_shares(shares.get(name, 0)) else 0)
     position = {name: index for index, name in enumerate(ranked)}
     rows = []
     for name in known_names(log, movimientos):
         cuotas = shares.get(name, 0)
         value = cuotas * price
         can_withdraw_all = has_shares(cuotas)
-        received = max(value, MIN_USD)
+        received, fund_after = retiro_total_sugerido(cuotas, price, fund_value)
         rows.append({
             "nombre": name,
             "activo": name in active,
@@ -32,14 +32,14 @@ def build_participantes(historial, movimientos, log):
             "cuotas": cuotas,
             "valor_actual": value,
             "posicion": position.get(name),
-            "retiro_total": {"monto": received, "valor_total_despues": max(0, fund_value - received)} if can_withdraw_all else None,
+            "retiro_total": {"monto": received, "valor_total_despues": fund_after} if can_withdraw_all else None,
         })
     return rows
 
 
 def participant_state(movs):
     ordered = by_fecha(movs)
-    cuotas = sum(m["cuotas"] for m in ordered)
+    cuotas = sum_shares(ordered)
     retiros = [m for m in ordered if m["tipo"] == RETIRO]
     estado = "nuevo" if not ordered else "cerrado" if not has_shares(cuotas) else "activo"
     return {
@@ -83,7 +83,7 @@ def build_panel(name, historial, movimientos, log, trm_sent, today: date):
     cop_of = cop_resolver(snapshots, trm)
     price = current_price(snapshots[-1] if snapshots else None)
     movs = [m for m in movimientos if m["persona"] == name]
-    total = sum(m["cuotas"] for m in movimientos)
+    total = sum_shares(movimientos)
 
     f = person_figures(movs, price, trm, cop_of)
     cuotas, aportes, retiros, value, pct, cop_pct = f["cuotas"], f["aportado"], f["retirado"], f["valor"], f["pct"], f["cop_pct"]

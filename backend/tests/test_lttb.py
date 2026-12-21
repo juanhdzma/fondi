@@ -33,3 +33,13 @@ def test_a_lone_peak_and_a_lone_trough_survive_the_downsampling(spike):
     kept = lttb_indices(ts, values, 60)
 
     assert spike in kept and (spike + 300) % 1000 in kept
+
+
+def test_a_budget_of_three_keeps_the_ends_and_the_most_extreme_middle_point():
+    ts, values = series([0, 1, 50, 2, 3, 4, 5, 6, 7, 8])
+    assert lttb_indices(ts, values, 3) == [0, 2, 9]
+
+
+def test_a_series_exactly_as_long_as_the_budget_is_kept_whole():
+    ts, values = series([3, 1, 4, 1, 5])
+    assert lttb_indices(ts, values, 5) == [0, 1, 2, 3, 4]

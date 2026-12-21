@@ -12,7 +12,7 @@ export function ParticipantsPanel({ state, status, busy, locked = false }: { sta
   const { open, setOpen, active, newName, setNewName, setRemoveName, toggleVisibility, add } = state;
   return (
     <motion.section className="card admin-settings" aria-label="Otras tareas" {...reveal(staggered(1))}>
-      <button type="button" className="settings-row" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button type="button" className="settings-row" aria-expanded={open} aria-controls="settings-participants" onClick={() => setOpen(!open)}>
         <Icon name="users" className="ic" />
         <span className="settings-text"><b>Participantes</b><small>{S.participantesResumen}</small></span>
         <span className={`settings-chevron${open ? ' open' : ''}`}><Icon name="chevron" className="ic" /></span>

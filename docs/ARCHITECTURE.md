@@ -28,7 +28,7 @@ Business logic lives in the backend: it validates and normalizes names and dates
 | `GET /api/participantes` | no | Everyone known (active plus anyone with movements): `nombre`, `activo`, `oculto`, `elegible` (who the movement form offers), `cuotas`, `valor_actual`, `posicion` (rank by shares among the visible, `null` if hidden) and `retiro_total` (`{monto, valor_total_despues}` prefill, `null` without shares). |
 | `GET /api/participantes/{nombre}?trm=` | no | The person panel: `estado` and its label, `resumen`, `aviso`, `participacion_pct`, `lados` (USD and COP: amount, put in, gain, return and their titles and labels) and `periodos` (`week`, `month`, `year` points with gaps, their labels, `span_texto` and the `actual` flag). `404` for a name never seen. A hidden person's panel still answers: hiding is presentation only, and every read is public. |
 | `GET /api/movimientos/vista?persona=&tipo=&q=&periodo=` | no | The Movimientos screen: `participantes` (chips by shares, with `activo`) and `grupos` by month (`titulo`, `anio`, `conteo`), newest first, each movement with its `id`, signed amount and its `etiqueta_tipo`, `cuando` and `detalle` texts. `tipo` and `periodo` are validated (`400`); a period of months counts calendar months and clamps the day. Rows on the same date come newest first. |
-| `GET /api/resumen?trm=` | no | The Resumen screen already resolved (`app/summary.py`): current value in USD and COP, contributed, gain and return in USD and COP, share price, the four sparkline series, the visible participants (more than the share tolerance, by shares descending) each with share %, value, returns and gain series, `oculto_pct` and the setup `pasos`. `trm` is optional: absent, it uses the last valuation's rate, else 1; `0` or less answers `422`. The frontend sends `trm` only when `S.trmReal`. |
+| `GET /api/resumen?trm=` | no | The Resumen screen already resolved (`app/summary.py`): current value in USD and COP, contributed, gain and return in USD and COP, share price, the four sparkline series, the visible participants (more than the share tolerance, by shares descending) each with share %, value, returns and gain series, `oculto_pct` and the setup `pasos`. `trm` is optional: absent, it uses the last valuation's rate, else 1; `0` or less answers `422`. The frontend sends `trm` only when it holds a real rate (`S.trm`). |
 | `GET /api/grafica/hero?trm=` | no | The hero chart already resolved (`app/hero.py`): for each range (`1W`, `2W`, `1M`, `3M`, `6M`, `1A`, `todo`) the `puntos` (real date `fecha`, axis date `eje`, `ganancia_periodo` and the change against the first point), the range's `cambio_pct`, `cambio_cop_pct` and `cambio_trm_pct`, and the `spots` (min, max and where today falls) of the USD, COP and TRM tiles. Above 150 points it downsamples with LTTB. |
 | `GET /api/trm` | no | `{trm, fresca}`: the COP/USD rate from datos.gov.co, cached an hour in memory. `fresca: false` means the source failed and this is the last good rate, served for at most 7 days; `502` if there never was one or it is older. |
 | `POST /api/movimiento/conversion` | no | Body `{monto, monto_cop?, trm_dia?, trm?}`: the COP and the applied rate derived from whichever the person typed, and the warning sentence when the rate is far from today's `trm`. |
@@ -36,8 +36,8 @@ Business logic lives in the backend: it validates and normalizes names and dates
 | `GET /api/fondo/preview?valor_total=` | no | The share price a valuation would give, its change against the current price and `aviso`; `400` when there is history but no shares. |
 | `GET /api/export` | no | The three tables as `.xlsx`. Public like every read; the measured cost and why the proxy should rate-limit it are in DEPLOYMENT.md. |
 | `POST /api/auth/verify` | `X-Admin-Key` | Checks the key without writing. |
-| `POST /api/movimiento` | `X-Admin-Key` | Every write (`/movimiento`, `/fondo`, `/participante`) accepts an `Idempotency-Key` header (up to 100 characters): the same key on the same endpoint within 10 minutes answers the first result and inserts nothing again, so the browser can retry a save whose answer was lost. `{fecha?, persona, tipo, monto, monto_cop?, trm_dia?, retiro_total, fondo: {valor_total, trm}}`. An aporte needs `monto_cop` or `trm_dia`; without `fecha` the backend stamps the Colombian time. Inserts the movement and the valuation after it in one transaction. |
-| `POST /api/fondo` | `X-Admin-Key` | `{fecha?, valor_total, trm}`: a valuation with no movement. |
+| `POST /api/movimiento` | `X-Admin-Key` | Every write (`/movimiento`, `/fondo`, `/participante`) accepts an `Idempotency-Key` header (up to 100 characters): the same key on the same endpoint within 10 minutes answers the first result and inserts nothing again, so the browser can retry a save whose answer was lost. The key is tied to the body: the same key with other data answers `409` and writes nothing. The window the browser may reuse a key for travels as `meta.idempotencia_reuso_s` (540 s, a minute under the store's). `{fecha?, persona, tipo, monto, monto_cop?, trm_dia?, retiro_total, fondo: {valor_total, trm}}`. An aporte needs `monto_cop` or `trm_dia`; without `fecha` the backend stamps the Colombian time. Inserts the movement and the valuation after it in one transaction. |
+| `POST /api/fondo` | `X-Admin-Key` | `{fecha?, valor_total, trm?}`: a valuation with no movement; without `trm` it uses the last valuation's rate. |
 | `POST /api/participante` | `X-Admin-Key` | `{fecha?, nombre, accion}`. |
 | `POST /api/import` | `X-Admin-Key` | Replaces the three tables from an `.xlsx` (multipart field `file`). |
 
@@ -72,10 +72,10 @@ src/
   theme/                   theme.ts (light/dark, cssVar, withAlpha), motion.ts (transitions and the reveal presets)
   styles/                  index.css imports one CSS file per responsibility; tokens.css has both themes
   utils/                   Dates, money format and input, gain phrase, tone, movement type options, participant color, error messages, tabs
-  test/                    network-stub.ts: the fetch stub shared by the api tests (never imported by the app); tests live next to the code as `*.test.ts(x)`
+  test/                    network-stub.ts (the fetch stub shared by the api tests) and movement-form-kit.ts (the Admin form test kit), never imported by the app; tests live next to the code as `*.test.ts(x)`
   components/
     admin/                 Admin screen: AdminLock, and one folder per task (movement/, fund/, participants/, import/) each with its form and hook; shared/ has the date picker hook, previews, the write guard and the small widgets
-    charts/                Hero chart, participant bar charts, hero-series.ts (timestamps of the backend's points), ranges.ts (labels from `meta`), timestamps.ts (date to timestamp) and period-points
+    charts/                Hero chart, participant bar charts, hero-series.ts (timestamps of the backend's points), ranges.ts (labels from `meta`), timestamps.ts (date to timestamp), period-points, bar-charts, bar-layout, chart-options and ticks (the Chart.js configuration)
     summary/               Resumen screen (renders `S.resumen`) and the TRM tile logic (trm-tile.ts)
     movements/             Movimientos screen: chips, person panel and timeline (`useRemote` fetches the backend views and pauses while the tab is hidden)
     common/                Icon, Segmented, Skeleton, PopoverMenu, SelectMenu, ParticipantPicker, States, PageHeading, CountUp, keyboard hooks
@@ -95,12 +95,14 @@ backend/
     preview.py             The live previews of a movement and a valuation, over `domain.py`
     movement_flow.py       `prepare_movement`: the one path (active person, rate, shares, balance check) the write and its preview share
     writes.py              `write_movement`, `write_valuation`, `write_participant`: each write route's transaction (lock, date check, rules, inserts)
+    idempotency.py         The in-memory `Idempotency-Key` store (10 minutes, 1,000 entries, tied to the body of the first request)
     meta.py                `build_meta()`: the constants, labels and enums sent as `meta` in `GET /api/all`
     trm.py                 The exchange rate from datos.gov.co with an in-memory cache and a stale fallback
     figures.py             Shared helpers: daily snapshots, TRM resolution, COP of a movement, running totals, returns
     summary.py             The Resumen figures (`build_resumen`): participants, shares, returns and series, ported from the old frontend formulas
     catalog.py             The movement and chart periods and the hero ranges (named tuples), and the period check
     domain.py              Every business rule: share calculation, column bounds and enums, COP of a movement, warnings (`DomainError`)
+    gains.py               Gain noise, `pct_of`, the period percentage and the whole-history returns (one capital for hero, Resumen and panel)
     dates.py               Date validation and normalization, the Colombian clock and `add_months`
     messages.py            Success messages and validation texts in Spanish
     panel_messages.py      The texts of the person panel, the freshness line, period spans and the setup steps

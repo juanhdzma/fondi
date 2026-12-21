@@ -4,6 +4,7 @@ import math
 import secrets
 import threading
 import time
+from urllib.parse import urlsplit
 
 from fastapi import Header, HTTPException, Request
 
@@ -15,12 +16,22 @@ log = logging.getLogger("fondi")
 UNKNOWN_CLIENT = "desconocida"
 
 
+# Some proxies append "ip:port" or "[ipv6]:port": counting by that text would give every connection its own counter.
+def _without_port(raw: str) -> str:
+    try:
+        host = urlsplit(f"//{raw}").hostname
+        ipaddress.ip_address(host or "")
+    except ValueError:
+        return UNKNOWN_CLIENT
+    return rate_limit_key(host)
+
+
 # An IPv6 client gets a whole /64 (IPv4-mapped addresses count as IPv4): rotating the low bits must not buy new attempts.
 def rate_limit_key(ip: str) -> str:
     try:
         address = ipaddress.ip_address(ip)
     except ValueError:
-        return ip
+        return _without_port(ip)
     if address.version == 6 and address.ipv4_mapped:
         address = address.ipv4_mapped
     if address.version == 6:

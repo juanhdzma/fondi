@@ -1,6 +1,6 @@
 from . import messages
 from .domain import AGREGAR, MOSTRAR, OCULTAR, QUITAR, DomainError
-from .figures import by_fecha
+from .dates import by_fecha
 
 
 def active_names(log):

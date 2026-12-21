@@ -1,4 +1,6 @@
-from .domain import APORTE, RETIRO, TRM_FALLBACK, money_gain, returns
+from .dates import by_fecha
+from .domain import APORTE, RETIRO, TRM_FALLBACK
+from .gains import money_gain, returns
 from .rates import is_live_trm, latest_positive_trm
 
 
@@ -25,10 +27,6 @@ def lttb_indices(ts, values, budget):
     return kept
 
 
-def by_fecha(rows):
-    return sorted(rows, key=lambda row: row["fecha"])
-
-
 def daily_snapshots(historial):
     per_day = {}
     for h in by_fecha(historial):
@@ -49,8 +47,12 @@ def group_by_person(movimientos):
     return groups
 
 
+def sum_shares(movs):
+    return sum(m["cuotas"] for m in movs)
+
+
 def shares_by_person(movimientos):
-    return {name: sum(m["cuotas"] for m in movs) for name, movs in group_by_person(movimientos).items()}
+    return {name: sum_shares(movs) for name, movs in group_by_person(movimientos).items()}
 
 
 def signed(m, amount):
@@ -106,7 +108,7 @@ def person_totals(movs):
 
 
 def person_figures(movs, price, trm, cop_of):
-    cuotas = sum(m["cuotas"] for m in movs)
+    cuotas = sum_shares(movs)
     value = cuotas * price
     contributed, withdrawn = person_totals(movs)
     gain, gain_cop = money_gain(value + withdrawn - contributed), money_gain(value * trm - net(movs, cop_of), cop=True)

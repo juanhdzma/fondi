@@ -43,6 +43,24 @@ describe('usePreview', () => {
     expect(result.current.data).toBe(20);
   });
 
+  it('a manual set cancels the request in flight and its late answer cannot overwrite the receipt', async () => {
+    let resolveOld: (value: number) => void = () => {};
+    const signals: AbortSignal[] = [];
+    const load = vi.fn((_: { monto: number }, signal: AbortSignal) => new Promise<number>(resolve => {
+      signals.push(signal);
+      resolveOld = resolve;
+    }));
+    const { result, rerender } = renderHook(({ monto }) => usePreview({ monto }, load), { initialProps: { monto: 1 } });
+    await flush();
+    rerender({ monto: 2 });
+
+    act(() => result.current.set(99));
+    await act(async () => { resolveOld(10); });
+
+    expect(signals[0].aborted).toBe(true);
+    expect(result.current.data).toBe(99);
+  });
+
   it('ignores the failure of a request that was already superseded', async () => {
     const settle: Record<number, { resolve: (value: number) => void; reject: (error: Error) => void }> = {};
     const load = vi.fn((input: { monto: number }) => new Promise<number>((resolve, reject) => { settle[input.monto] = { resolve, reject }; }));

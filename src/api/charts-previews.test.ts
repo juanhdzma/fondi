@@ -16,7 +16,6 @@ function serve({ all = {}, trm = trmBody() } = {}) {
 beforeEach(() => {
   vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} });
   S.trm = null;
-  S.trmReal = false;
   S.meta = { ...EMPTY_META };
   S.fondo = EMPTY_FUND;
   S.hero = {};

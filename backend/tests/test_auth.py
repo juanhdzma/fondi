@@ -234,3 +234,18 @@ def test_a_password_of_exactly_the_minimum_length_does_not_warn(tmp_path, monkey
     with caplog.at_level(logging.WARNING, logger="fondi"), TestClient(create_app()):
         pass
     assert not [r for r in caplog.records if "ADMIN_PASSWORD" in r.getMessage()]
+
+
+def test_every_write_route_asks_for_the_admin_key_except_the_public_previews(client):
+    from app.auth import AdminGuard
+
+    public_writes = {"/api/movimiento/preview", "/api/movimiento/conversion"}
+    unprotected = []
+    for route in client.app.routes:
+        methods = getattr(route, "methods", set()) - {"GET", "HEAD", "OPTIONS"}
+        if not methods or route.path in public_writes or not route.path.startswith("/api"):
+            continue
+        guards = [d.call.__self__ for d in route.dependant.dependencies if getattr(d.call, "__self__", None).__class__ is AdminGuard]
+        if not guards:
+            unprotected.append(route.path)
+    assert unprotected == []

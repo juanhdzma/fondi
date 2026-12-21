@@ -159,6 +159,7 @@ def replace_all(historial, movimientos, participantes_config):
         backup = backup_db(db_path(), PREIMPORT)
         for table in TABLES:
             conn.execute(f"DELETE FROM {table}")
+        conn.execute("DELETE FROM sqlite_sequence")
         _insert_rows(conn, "historial_fondo", historial)
         _insert_rows(conn, "movimientos", movimientos)
         _insert_rows(conn, "participantes_config", participantes_config)

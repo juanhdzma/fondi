@@ -1,10 +1,11 @@
 from . import labels, panel_messages
 from .dates import day_of
 from .rates import is_live_trm, latest_positive_trm
-from .domain import HIDDEN_SHARE_MIN_PCT, returns, SPARKLINE_MAX_POINTS, current_price, has_shares, money_gain, share_pct
+from .domain import HIDDEN_SHARE_MIN_PCT, SPARKLINE_MAX_POINTS, current_price, has_shares, share_pct
+from .gains import money_gain, returns
 from .figures import (
     cop_resolver, cumulative, daily_snapshots, graph_rows, group_by_person, lttb_indices, net, person_figures,
-    resolve_trm,
+    resolve_trm, sum_shares,
 )
 from .people import active_names, visible_names
 
@@ -51,7 +52,7 @@ def build_resumen(historial, movimientos, participantes_log, trm_sent=None):
     pct, cop_pct = returns(movimientos, gain, gain_cop) if current else (0.0, 0.0)
     fund = graph_rows(snapshots, movimientos, trm, is_live_trm(trm_sent))
 
-    total_shares = sum(m["cuotas"] for m in movimientos)
+    total_shares = sum_shares(movimientos)
     share_of = lambda cuotas: share_pct(cuotas, total_shares)
     active = set(active_names(participantes_log))
     by_person = group_by_person(movimientos)

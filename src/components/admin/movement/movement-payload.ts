@@ -1,6 +1,9 @@
 import type { MovementType } from '../../../state/state';
 import type { ConversionMode } from '../shared/types';
 
+export const conversionFields = (mode: ConversionMode, amountCop: number, manualRate: number) =>
+  mode === 'cop' ? { monto_cop: amountCop } : { trm_dia: manualRate };
+
 export function buildMovementPayload({ fecha, person, type, needsConversion, amountUsd, conversionMode, amountCop, manualRate, fundAfter, trm, totalWithdrawal }: {
   fecha: string | undefined;
   person: string;
@@ -14,13 +17,12 @@ export function buildMovementPayload({ fecha, person, type, needsConversion, amo
   trm: number | null;
   totalWithdrawal: boolean;
 }) {
-  const conversion = conversionMode === 'cop' ? { monto_cop: amountCop } : { trm_dia: manualRate };
   return {
     ...(fecha && { fecha }),
     persona: person,
     tipo: type,
     monto: amountUsd,
-    ...(needsConversion && conversion),
+    ...(needsConversion && conversionFields(conversionMode, amountCop, manualRate)),
     fondo: { valor_total: fundAfter, trm },
     retiro_total: totalWithdrawal,
   };

@@ -46,3 +46,17 @@ def test_a_disallowed_cors_origin_answers_json_with_the_security_headers(tmp_pat
     with TestClient(create_app()) as c:
         r = c.options("/api/movimiento", headers={"Origin": "https://evil.example", "Access-Control-Request-Method": "POST"})
         assert_json_spanish_with_security_headers(r, 400, "Origen no permitido")
+
+
+@pytest.mark.parametrize("host", ["FONDI.lan", "fondi.lan.", "Fondi.LAN:8080", "LOCALHOST", "[::1]:8000"])
+def test_hosts_are_compared_without_case_port_brackets_or_trailing_dot(tmp_path, monkeypatch, host):
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "h.db"))
+    monkeypatch.setenv("ALLOWED_HOSTS", "Fondi.LAN,[::1]")
+    with TestClient(create_app()) as c:
+        assert c.get("/api/health", headers={"Host": host}).status_code == 200
+
+
+def test_a_trailing_slash_is_not_redirected_with_the_incoming_host(client):
+    r = client.get("/api/health/", follow_redirects=False)
+
+    assert_json_spanish_with_security_headers(r, 404, "No encontrado")

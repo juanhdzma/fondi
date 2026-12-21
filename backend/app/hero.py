@@ -1,6 +1,7 @@
 from .dates import day_of, range_cutoff
 from .catalog import HERO_RANGES
-from .domain import HERO_MAX_LINE_POINTS, period_gain_pct, returns
+from .domain import HERO_MAX_LINE_POINTS
+from .gains import pct_of, period_gain_pct, returns
 from .rates import is_live_trm
 from .figures import daily_snapshots, graph_rows, lttb_indices, resolve_trm
 
@@ -80,7 +81,7 @@ def build_hero(historial, movimientos, today, trm_sent=None):
             "puntos": [{key: point[key] for key in POINT_FIELDS} for point in points],
             "cambio_pct": change,
             "cambio_cop_pct": change_cop,
-            "cambio_trm_pct": (trm - base["trm"]) / base["trm"] * 100 if real_trm and base and base["trm"] and len(points) > 1 else None,
+            "cambio_trm_pct": pct_of(trm - base["trm"], base["trm"]) if real_trm and base and len(points) > 1 else None,
             "spots": spots,
         }
     return {"rangos": ranges}

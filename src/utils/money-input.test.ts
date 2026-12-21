@@ -172,6 +172,11 @@ describe('typing a decimal point', () => {
     expect(typeChars('1.2.3')).toBe('1,23');
   });
 
+  it('a dot typed in a whole-peso field or after a comma stays a dot for the mask to drop', () => {
+    expect(typeChars('1250.5', 0)).toBe('12.505');
+    expect(typeChars('1250,5.5')).toBe('1.250,55');
+  });
+
   it('does nothing in a whole-peso field or when the character was not typed', () => {
     const el = fakeInput('1.250', 2);
     typedDotToComma(el, null, 2);

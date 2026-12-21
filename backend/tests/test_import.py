@@ -2,6 +2,8 @@ import datetime as dt
 
 import pytest
 
+from app.db import fetch_all
+
 from app.xlsx import _native_fecha
 
 from .helpers import ADMIN, HIST_HEADER, MOV_HEADER, PART_HEADER, XLSX, aporte, assert_rechazado, db_all, db_rows, import_sheets, mov_sheet, xlsx_bytes
@@ -216,3 +218,12 @@ def test_import_accepts_google_sheet_aliases(client):
     assert data["historial"][0]["valor_total"] == 100
     assert data["movimientos"][0]["monto_cop"] == 400000
     assert data["movimientos"][0]["trm_dia"] == 4000
+
+
+def test_ids_restart_after_a_restore(client):
+    from .helpers import HIST_HEADER
+
+    import_sheets(client, {"historial_fondo": [HIST_HEADER, ["2026-01-01", 100, 1, 100, 4000]]})
+    import_sheets(client, {"historial_fondo": [HIST_HEADER, ["2026-01-01", 100, 1, 100, 4000]]})
+
+    assert [row["id"] for row in fetch_all()["historial_fondo"]] == [1]
