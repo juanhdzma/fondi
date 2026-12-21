@@ -11,7 +11,7 @@ from starlette.exceptions import HTTPException
 from .auth import AdminGuard
 from .backups import AUTO, backup_db, seconds_until_next_auto_backup
 from .config import (
-    BACKUP_STARTUP_GRACE_S, DEFAULT_ADMIN_PASSWORD, JSON_BODY_MAX_BYTES, MAX_IMPORT_BYTES, MIN_PASSWORD_LENGTH,
+    BACKUP_RETRY_S, BACKUP_STARTUP_GRACE_S, DEFAULT_ADMIN_PASSWORD, JSON_BODY_MAX_BYTES, MAX_IMPORT_BYTES, MIN_PASSWORD_LENGTH,
     LOOPBACK_HOSTS, REQUEST_BODY_MARGIN_BYTES, Settings, load_settings,
 )
 from .db import db_path, init_db
@@ -30,12 +30,13 @@ async def _periodic_backup(interval_h: float, grace_s: float = BACKUP_STARTUP_GR
     delay = max(grace_s, seconds_until_next_auto_backup(db_path(), interval_s))
     while True:
         await sleep(delay)
+        delay = interval_s
         try:
             path = await asyncio.to_thread(backup_db, db_path(), AUTO)
             log.info("backup automático path=%s", path)
         except Exception:
             log.exception("backup automático falló path=%s", db_path())
-        delay = interval_s
+            delay = min(interval_s, BACKUP_RETRY_S)
 
 
 WEAK_PASSWORDS = {DEFAULT_ADMIN_PASSWORD, "change-me"}

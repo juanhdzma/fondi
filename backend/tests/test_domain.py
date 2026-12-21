@@ -228,3 +228,16 @@ def test_validate_saldo_accepts_exactly_the_tolerance_and_rejects_just_past_it()
     validate_saldo("Ana", 10, -(10 + 1e-6))
     with pytest.raises(DomainError):
         validate_saldo("Ana", 10, -(10 + 2e-6))
+
+
+def test_a_partial_withdrawal_that_empties_the_fund_leaves_no_negative_residue():
+    result = calcular_movimiento("retiro", 11356.61, 0, 4078.608009794761)
+
+    assert result.cuotas_nuevas == 0
+    assert result.precio_despues == PRECIO_BASE
+
+
+def test_a_contribution_keeps_its_shares_even_when_they_are_tiny():
+    result = calcular_movimiento("aporte", 0.01, 1000.01, 1000.0)
+
+    assert result.cuotas_nuevas == pytest.approx(1000.00999999)

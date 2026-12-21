@@ -7,10 +7,19 @@ const WRITE_UNKNOWN = 'No supe si se guardó: no llegó una respuesta clara. Rep
 // may have been committed. Only writes sent with an Idempotency-Key raise this: repeating them is safe.
 export class UnknownOutcomeError extends Error {}
 
-export const writeErrorMessage = (error: unknown) => (error instanceof UnknownOutcomeError ? WRITE_UNKNOWN : errorMessage(error));
+// The import carries no Idempotency-Key (multipart), so repeating it is not detected as a duplicate.
+export class ImportOutcomeUnknownError extends Error {}
+
+// What `fetch` throws when there is no answer at all. A TypeError from our own code is a bug and keeps its message.
+export class NetworkError extends TypeError {}
+
+const IMPORT_UNKNOWN = 'No supe si se importó: no llegó una respuesta clara. Recarga la página y revisa los datos antes de repetirlo; repetirlo no se detecta como duplicado y reemplaza todo otra vez.';
+
+export const writeErrorMessage = (error: unknown) =>
+  error instanceof UnknownOutcomeError ? WRITE_UNKNOWN : error instanceof ImportOutcomeUnknownError ? IMPORT_UNKNOWN : errorMessage(error);
 
 export function errorMessage(error: unknown) {
   if (error instanceof DOMException && error.name === 'TimeoutError') return TOO_SLOW;
-  if (error instanceof TypeError) return OFFLINE;
+  if (error instanceof NetworkError) return OFFLINE;
   return error instanceof Error ? error.message : String(error);
 }

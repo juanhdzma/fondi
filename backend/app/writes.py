@@ -1,7 +1,7 @@
 from . import messages
 from .dates import short_datetime
 from .db import begin_write, insert_row, last_any_movement_date, last_movement_dates, last_snapshot, movement_names, participant_log, person_cuotas, total_cuotas
-from .rates import aporte_rate
+from .rates import purchase_rate
 from .domain import QUITAR, DomainError, calcular_valuacion, cop_del_movimiento, has_shares, validate_not_before as _validate_not_before
 from .movement_flow import prepare_movement, write_trm
 from .people import resolve_action, same_name
@@ -41,7 +41,7 @@ def write_movement(conn, m):
     begin_write(conn)
     prepared = prepare_movement(
         conn, m.persona, m.tipo, m.monto, m.fondo.valor_total, m.retiro_total, m.fondo.trm,
-        aporte_rate(m.tipo, m.monto, m.monto_cop, m.trm_dia),
+        purchase_rate(m.tipo, m.monto, m.monto_cop, m.trm_dia),
     )
     validate_movement_date(conn, m.fecha, prepared.persona)
     calculated = prepared.calculated

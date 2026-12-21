@@ -83,6 +83,8 @@ class SecurityHeaders:
 
 # Lower case, without port, brackets or the trailing dot: "Fondi.lan.:8080" and "[::1]:8000" are valid Host values.
 def host_name(header: str) -> str:
+    if any(char in header for char in "@\\/"):
+        return ""
     try:
         return (urlsplit(f"//{header}").hostname or "").rstrip(".")
     except ValueError:

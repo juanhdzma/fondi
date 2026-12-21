@@ -1,4 +1,4 @@
-import { DAY_MS } from './timestamps';
+const DAY_MS = 86400000;
 
 const MONTH_TICK_MIN_GAP = 15 * DAY_MS;
 const WEEK_TICK_MIN_GAP = 4 * DAY_MS;

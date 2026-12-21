@@ -26,6 +26,18 @@ describe('useRemote', () => {
     expect(result.current.error).toBe('');
   });
 
+  it('ignores an answer that arrives after its request was aborted even when the loader does not listen to the signal', async () => {
+    const settle: Record<string, (value: string) => void> = {};
+    const load = vi.fn((filter: string) => new Promise<string>(resolve => { settle[filter] = resolve; }));
+    const { result, rerender } = renderHook(({ filter }) => useRemote(() => load(filter), [filter]), { initialProps: { filter: 'a' } });
+    rerender({ filter: 'b' });
+    await act(async () => {
+      settle.b('respuesta b');
+      settle.a('respuesta a');
+    });
+    expect(result.current.data).toBe('respuesta b');
+  });
+
   it('ignores the failure of a request that was already superseded', async () => {
     const settle: Record<string, { resolve: (value: string) => void; reject: (error: Error) => void }> = {};
     const load = vi.fn((filter: string) => new Promise<string>((resolve, reject) => { settle[filter] = { resolve, reject }; }));

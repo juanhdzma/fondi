@@ -54,4 +54,5 @@ FIELD_LABELS = {
     "q": "Búsqueda",
     "periodo": "Período",
     "file": "Archivo",
+    "idempotency-key": "Clave de guardado",
 }

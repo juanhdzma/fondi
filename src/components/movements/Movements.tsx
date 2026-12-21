@@ -103,14 +103,14 @@ export function Movements({ loading, revision, active }: { loading: boolean; rev
         <SelectMenu ariaLabel="Período" value={period} onChange={value => setPeriodChoice(value === defaultPeriod ? '' : value)} options={S.meta.periodos_movimientos.map(({ valor, etiqueta }) => ({ value: valor, label: etiqueta }))} />
       </div>
 
-      {view.error && view.data && <InlineError message={view.error} onRetry={view.reload} />}
+      {view.error && <InlineError message={view.error} onRetry={view.reload} />}
 
       <AnimatePresence mode="wait" initial={false}>
         <motion.section key={`${selectedName}-${type}-${period}-${waiting ? 'loading' : 'ready'}`} className="card mov-timeline" aria-label="Movimientos" aria-busy={view.loading} {...revealWithExit(quickTransition)}>
           {waiting ? (
             <TimelineSkeleton />
           ) : view.error && !view.data ? (
-            <EmptyState title="No se pudieron cargar los movimientos" text={view.error} />
+            <EmptyState title="No se pudieron cargar los movimientos" />
           ) : !groups.length ? (
             <EmptyState title={view.data?.vacio?.titulo ?? ''} text={view.data?.vacio?.texto} />
           ) : (

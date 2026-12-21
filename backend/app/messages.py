@@ -167,6 +167,10 @@ def retiro_total_monto_desactualizado(esperado: float, monto: float) -> str:
     return f"Sus cuotas valen cerca de {usd(esperado)} al precio actual y el retiro dice {usd(monto)}: revisa el monto y vuelve a elegir «Retirar todo»"
 
 
+def retiro_total_valor_desactualizado(esperado: float, valor_total: float) -> str:
+    return f"Tras este retiro el fondo debería quedar cerca de {usd(esperado)} y escribiste {usd(valor_total)}: registra primero la valuación vigente y vuelve a elegir «Retirar todo»"
+
+
 def saldo_insuficiente(persona: str, tiene: float, pide: float) -> str:
     return f"{persona} tiene {_es(tiene, 4)} cuotas y el retiro pide {_es(pide, 4)}"
 

@@ -2,11 +2,12 @@ from datetime import date
 
 from . import panel_messages
 from .dates import by_fecha, short_date, short_date_year
-from .domain import APORTE, RETIRO, current_price, has_shares, retiro_total_sugerido, share_pct
+from .domain import APORTE, RETIRO, current_price, has_shares, share_pct
 from .figures import cop_resolver, cumulative, daily_snapshots, person_figures, resolve_trm, shares_by_person, sum_shares
 from .people import active_names, hidden_names, known_names, visible_names
 from .rates import is_live_trm
 from .periods import GRAINS, PUBLIC_POINT_FIELDS, period_summary
+from .withdraw_all import retiro_total_sugerido
 
 
 def build_participantes(historial, movimientos, log):

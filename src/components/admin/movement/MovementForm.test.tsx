@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { EMPTY_META, S, type MovementPreview } from '../../../state/state';
+import { APORTE, RETIRO } from '../../../test/movement-form-kit';
 import { MovementForm } from './MovementForm';
 import type { MovementFormState } from './useMovementForm';
 
@@ -8,10 +9,7 @@ const preview: MovementPreview = {
   precio_antes: 1, cuotas: 50, precio_despues: 1.1, cambio_precio_pct: 10, participacion_antes_pct: 0, participacion_despues_pct: 33.3, aviso: null, nota: null,
 };
 
-const APORTE = { valor: 'aporte', etiqueta: 'Aporte', etiqueta_filtro: 'Aportes', requiere_conversion: true, permite_retiro_total: false, tono: 'pos' as const };
-const RETIRO = { valor: 'retiro', etiqueta: 'Retiro', etiqueta_filtro: 'Retiros', requiere_conversion: false, permite_retiro_total: true, tono: 'neg' as const };
-
-const pick = { mode: 'now', setMode: () => {}, date: '2026-03-02', setDate: () => {}, time: '09:00', setTime: () => {}, fecha: undefined, error: '', reset: () => {} } as const;
+const pick = { mode: 'now', setMode: () => {}, date: '2026-03-02', setDate: () => {}, time: '09:00', shownTime: '09:00', setTime: () => {}, fecha: undefined, error: '', reset: () => {} } as const;
 
 function form(over: Partial<MovementFormState> = {}): MovementFormState {
   const noop = () => {};

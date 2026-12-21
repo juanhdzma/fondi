@@ -5,7 +5,6 @@ from pathlib import Path
 import pytest
 
 from app.db import get_conn, insert_row
-from app.domain import SPARKLINE_MAX_POINTS
 from app.figures import resolve_trm
 from app.summary import build_resumen
 
@@ -149,7 +148,7 @@ def test_long_histories_are_thinned_to_the_sparkline_budget_keeping_the_extremes
     log = [{"fecha": days[0], "nombre": "Ana", "accion": "agregar"}]
     r = build_resumen(hist, mov, log, 4000)
     for series in (*r["series"].values(), r["participantes"][0]["serie_ganancia"]):
-        assert len(series) == SPARKLINE_MAX_POINTS
+        assert len(series) == 80
     assert r["series"]["precio_cuota"][0] == hist[0]["precio_cuota"] and r["series"]["precio_cuota"][-1] == hist[-1]["precio_cuota"]
     assert max(r["series"]["ganancia"]) == 500
 

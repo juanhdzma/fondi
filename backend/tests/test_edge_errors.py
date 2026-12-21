@@ -60,3 +60,18 @@ def test_a_trailing_slash_is_not_redirected_with_the_incoming_host(client):
     r = client.get("/api/health/", follow_redirects=False)
 
     assert_json_spanish_with_security_headers(r, 404, "No encontrado")
+
+
+@pytest.mark.parametrize("host", ["user@fondi.lan", "evil.com\\@fondi.lan", "fondi.lan/evil"])
+def test_a_host_with_userinfo_or_separators_is_refused(tmp_path, monkeypatch, host):
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "h.db"))
+    monkeypatch.setenv("ALLOWED_HOSTS", "fondi.lan")
+    with TestClient(create_app()) as c:
+        assert c.get("/api/health", headers={"Host": host}).status_code == 400
+
+
+def test_the_ipv6_loopback_is_always_allowed_for_the_healthcheck(tmp_path, monkeypatch):
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "h.db"))
+    monkeypatch.setenv("ALLOWED_HOSTS", "fondi.lan")
+    with TestClient(create_app()) as c:
+        assert c.get("/api/health", headers={"Host": "[::1]:8000"}).status_code == 200

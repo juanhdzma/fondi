@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type KeyboardEvent } from 'react';
 import { Chart, type ChartDataset, type ChartOptions, type Plugin } from 'chart.js/auto';
+import { fmtDay } from '../../utils/dates';
 import { compact, fmt0, fmtSigned } from '../../utils/format';
 import { gainPhrase } from '../../utils/gain-phrase';
 import { cssVar, useTheme, withAlpha } from '../../theme/theme';
@@ -8,7 +9,6 @@ import { EmptyState } from '../common/States';
 import { zeroStop, type HeroPoint } from './hero-series';
 import { rangeLabel } from './ranges';
 import { computeCalendarTicks } from './ticks';
-import { formatTimestamp } from './timestamps';
 
 type HeroChartProps = { range: string; points: HeroPoint[]; onHover: (point: HeroPoint | null, byKeyboard?: boolean) => void };
 
@@ -87,7 +87,7 @@ export function HeroChart({ range, points, onHover }: HeroChartProps) {
         scales: {
           x: {
             ...xAxis(ticks),
-            ticks: { display: true, color: muted, font: { size: 12, family: CANVAS_FONT }, maxRotation: 0, autoSkip: true, autoSkipPadding: 18, callback: value => formatTimestamp(Number(value)) },
+            ticks: { display: true, color: muted, font: { size: 12, family: CANVAS_FONT }, maxRotation: 0, autoSkip: true, autoSkipPadding: 18, callback: value => fmtDay(new Date(Number(value))) },
           },
           y: {
             position: 'left',

@@ -159,3 +159,18 @@ def test_the_xlsx_round_trip_keeps_floats_within_fifteen_significant_digits(clie
     assert r.status_code == 200
     assert after["valor_total"] == pytest.approx(before["valor_total"], rel=1e-14)
     assert after["cuotas_circ"] == pytest.approx(before["cuotas_circ"], rel=1e-14)
+
+
+def test_an_export_after_a_withdrawal_that_empties_the_fund_imports_again(client):
+    client.post("/api/participante", headers=ADMIN, json={"fecha": "2026-01-01T00:00", "nombre": "Ana", "accion": "agregar"})
+    steps = [
+        ("/api/movimiento", {"fecha": "2026-01-02T00:00", "persona": "Ana", "tipo": "aporte", "monto": 2871.68, "monto_cop": 9476544, "trm_dia": 3300, "fondo": {"valor_total": 4261.57, "trm": 3300}}),
+        ("/api/movimiento", {"fecha": "2026-01-03T00:00", "persona": "Ana", "tipo": "aporte", "monto": 1826.22, "monto_cop": 6026526, "trm_dia": 3300, "fondo": {"valor_total": 6171.40, "trm": 3300}}),
+        ("/api/fondo", {"fecha": "2026-01-04T00:00", "valor_total": 11356.61, "trm": 3300}),
+        ("/api/movimiento", {"fecha": "2026-01-05T00:00", "persona": "Ana", "tipo": "retiro", "monto": 11356.61, "monto_cop": 0, "trm_dia": 0, "fondo": {"valor_total": 0, "trm": 3300}}),
+    ]
+    for path, body in steps:
+        assert client.post(path, headers=ADMIN, json=body).status_code == 201
+
+    assert [row["cuotas_circ"] for row in db_rows("historial_fondo")][-1] == 0
+    assert client.post("/api/import", headers=ADMIN, files={"file": ("x.xlsx", client.get("/api/export").content, XLSX)}).status_code == 200

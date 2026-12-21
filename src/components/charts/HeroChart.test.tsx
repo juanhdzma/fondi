@@ -86,4 +86,62 @@ describe('HeroChart', () => {
     expect(charts.made).toHaveLength(2);
     expect(charts.made[0].destroy).toHaveBeenCalled();
   });
+
+  describe('the documented chart rules', () => {
+    beforeEach(() => {
+      document.documentElement.style.setProperty('--pos', '#00aa00');
+      document.documentElement.style.setProperty('--neg', '#aa0000');
+    });
+    afterEach(() => {
+      document.documentElement.style.removeProperty('--pos');
+      document.documentElement.style.removeProperty('--neg');
+    });
+    const scaleOf = (list: HeroPoint[]) => {
+      cleanup();
+      show(vi.fn(), list);
+      return charts.made.at(-1).config.options.scales.y;
+    };
+
+    it('starts the y axis at 0 when the period never went negative and ends it at 0 when it never went positive', () => {
+      expect(scaleOf([point(0, 0), point(1, 50)])).toMatchObject({ suggestedMin: 0 });
+      expect(scaleOf([point(0, 0), point(1, 50)]).suggestedMax).toBeGreaterThan(50);
+      expect(scaleOf([point(0, 0), point(1, -50)])).toMatchObject({ suggestedMax: 0 });
+      expect(scaleOf([point(0, 0), point(1, -50)]).suggestedMin).toBeLessThan(-50);
+      const mixed = scaleOf(points);
+      expect(mixed.suggestedMin).toBeLessThan(-20);
+      expect(mixed.suggestedMax).toBeGreaterThan(50);
+    });
+
+    it('draws without animation and with straight segments', () => {
+      show();
+      const { config } = charts.made[0];
+      expect(config.options.animation).toBe(false);
+      expect(config.data.datasets[0].tension).toBe(0);
+    });
+
+    it('paints the hovered point green above zero and red below it', () => {
+      show();
+      const { pointHoverBackgroundColor } = charts.made[0].config.data.datasets[0];
+      expect(pointHoverBackgroundColor({ parsed: { y: 1 } })).toBe('#00aa00');
+      expect(pointHoverBackgroundColor({ parsed: { y: -1 } })).toBe('#aa0000');
+    });
+
+    it('splits the line and the fill at the zero pixel with one gradient', () => {
+      show();
+      const { borderColor } = charts.made[0].config.data.datasets[0];
+      const stops: Array<[number, string]> = [];
+      const chart = {
+        ctx: { createLinearGradient: () => ({ addColorStop: (at: number, color: string) => stops.push([at, color]) }) },
+        chartArea: { top: 10, bottom: 210, height: 200 },
+        scales: { y: { getPixelForValue: () => 60 } },
+      };
+      borderColor({ chart });
+      expect(stops).toEqual([[0, 'rgba(0, 170, 0, 1)'], [0.25, 'rgba(0, 170, 0, 1)'], [0.25, 'rgba(170, 0, 0, 1)'], [1, 'rgba(170, 0, 0, 1)']]);
+    });
+
+    it('has no gradient to draw before the chart has an area', () => {
+      show();
+      expect(charts.made[0].config.data.datasets[0].borderColor({ chart: { chartArea: undefined } })).toBe('transparent');
+    });
+  });
 });

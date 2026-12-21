@@ -1,5 +1,5 @@
 import type { PeriodPointData } from '../../state/state';
-import { toTimestamp } from './timestamps';
+import { toTimestamp } from '../../utils/dates';
 
 export type PeriodPoint = PeriodPointData & { ts: number };
 

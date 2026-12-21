@@ -4,6 +4,7 @@ from collections import OrderedDict
 from collections.abc import Callable
 
 from fastapi import HTTPException
+from pydantic import BaseModel
 
 from . import http_messages
 
@@ -11,6 +12,11 @@ IDEMPOTENCY_TTL_S = 600
 IDEMPOTENCY_MAX_ENTRIES = 1000
 # What the browser may reuse a key for: shorter than the TTL so a retry never meets an expired entry.
 IDEMPOTENCY_REUSE_S = IDEMPOTENCY_TTL_S - 60
+
+
+# What the client sent, not what the server defaulted: an omitted `fecha` is stamped with the minute of each request.
+def fingerprint(model: BaseModel) -> str:
+    return model.model_dump_json(exclude_unset=True)
 
 
 # A write whose answer got lost (timeout, dropped connection) is retried by the browser with the same key:

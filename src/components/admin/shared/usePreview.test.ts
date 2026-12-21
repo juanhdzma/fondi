@@ -26,6 +26,21 @@ describe('usePreview', () => {
     expect(load).toHaveBeenCalledWith({ monto: 123 }, expect.any(AbortSignal));
   });
 
+  it('hides the answer of the previous input at once, without waiting for the debounce, so it cannot be saved against', async () => {
+    const load = vi.fn(async (input: { monto: number }) => input.monto * 2);
+    const { result, rerender } = renderHook(({ monto }) => usePreview({ monto }, load), { initialProps: { monto: 1 } });
+    await flush();
+    expect(result.current.data).toBe(2);
+
+    rerender({ monto: 5 });
+    expect(result.current.data).toBeNull();
+    await flush();
+    expect(result.current.data).toBe(10);
+
+    rerender({ monto: 1 });
+    expect(result.current.data).toBeNull();
+  });
+
   it('never lets an old answer overwrite the one for the latest input', async () => {
     const resolvers: Record<number, (value: number) => void> = {};
     const load = vi.fn((input: { monto: number }, signal: AbortSignal) => new Promise<number>((resolve, reject) => {

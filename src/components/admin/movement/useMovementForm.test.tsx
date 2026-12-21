@@ -196,4 +196,34 @@ describe('useMovementForm', () => {
     expect(result.current.form.withdrawAll).toBe(false);
     expect(result.current.form.totalWithdrawal).toBe(false);
   });
+
+  it('drops a chosen total withdrawal when the backend figures change underneath it, so stale amounts are never sent', async () => {
+    const { result, rerender } = mount();
+    act(() => result.current.form.selectType('retiro'));
+    act(() => result.current.form.chooseWithdrawMode('all'));
+    expect(result.current.form.totalWithdrawal).toBe(true);
+
+    S.participantes = [person('Ana', 700), person('Beto', 330)];
+    rerender();
+
+    expect(result.current.form.withdrawAll).toBe(false);
+    expect(result.current.form.usd).toBe('');
+    expect(result.current.form.fundAfter).toBe('');
+    expect(result.current.actions.statuses.movement?.message).toMatch(/Cambiaron las cifras/);
+    await act(() => result.current.form.submit());
+    expect(api.postMovimiento).not.toHaveBeenCalled();
+  });
+
+  it('drops it too when the selected person stops being eligible and another one takes the slot', () => {
+    const { result, rerender } = mount();
+    act(() => result.current.form.selectType('retiro'));
+    act(() => result.current.form.chooseWithdrawMode('all'));
+
+    S.participantes = [{ ...person('Ana', 660), elegible: false }, person('Beto', 330)];
+    rerender();
+
+    expect(result.current.form.selectedPerson).toBe('Beto');
+    expect(result.current.form.withdrawAll).toBe(false);
+    expect(result.current.form.totalWithdrawal).toBe(false);
+  });
 });

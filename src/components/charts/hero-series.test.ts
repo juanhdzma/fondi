@@ -24,4 +24,9 @@ describe('zeroStop', () => {
     expect(zeroStop(50, 0, 200)).toBe(0.25);
     expect(zeroStop(500, 0, 200)).toBe(1);
   });
+
+  it('measures the zero line from the top of the plot area, not from the canvas edge', () => {
+    expect(zeroStop(60, 10, 200)).toBe(0.25);
+    expect(zeroStop(5, 10, 200)).toBe(0);
+  });
 });

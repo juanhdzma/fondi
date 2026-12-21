@@ -201,3 +201,34 @@ def test_columns_beyond_the_limit_are_cut_off_when_the_file_declares_no_dimensio
 
     with pytest.raises(InvalidWorkbook, match="30 columnas"):
         parse_workbook(content)
+
+
+def _truncate_sheet(content: bytes) -> bytes:
+    out = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(content)) as src, zipfile.ZipFile(out, "w") as dst:
+        for info in src.infolist():
+            data = src.read(info.filename)
+            dst.writestr(info.filename, data[: len(data) // 2] if info.filename == "xl/worksheets/sheet1.xml" else data)
+    return out.getvalue()
+
+
+def test_a_truncated_sheet_answers_400_and_keeps_the_data(client):
+    from .helpers import insert_raw_movement
+
+    insert_raw_movement(1)
+    good = xlsx_bytes({"historial_fondo": [HIST_HEADER, ["2026-01-01", 100, 1, 100, 4000]] + [["2026-01-02", 100, 1, 100, 4000]] * 50})
+    r = client.post("/api/import", headers=ADMIN, files={"file": ("x.xlsx", _truncate_sheet(good), XLSX)})
+
+    assert r.status_code == 400 and r.json()["detail"] == "Archivo xlsx inválido"
+    assert len(db_rows("movimientos")) == 1
+
+
+def test_a_workbook_with_none_of_the_expected_sheets_is_refused_and_keeps_the_data(client):
+    from .helpers import insert_raw_movement
+
+    insert_raw_movement(1)
+    r = client.post("/api/import", headers=ADMIN, files={"file": ("x.xlsx", xlsx_bytes({"Gastos": [["a", "b"], [1, 2]]}), XLSX)})
+
+    assert r.status_code == 400
+    assert "ninguna de las hojas esperadas (historial_fondo, movimientos, participantes_config)" in r.json()["detail"]
+    assert len(db_rows("movimientos")) == 1

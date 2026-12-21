@@ -114,7 +114,14 @@ def parse_workbook(content: bytes):
         raise InvalidWorkbook(xlsx_messages.xlsx_invalido()) from exc
 
     try:
+        if not any(name in wb.sheetnames for name in TABLES):
+            raise InvalidWorkbook(xlsx_messages.sin_hojas_conocidas(list(TABLES)))
         return {name: _parse_sheet(wb, name, cols) for name, cols in TABLES.items()}
+    except DomainError:
+        raise
+    except Exception as exc:
+        # read_only streams each sheet lazily: a truncated sheet XML only fails here, not in load_workbook.
+        raise InvalidWorkbook(xlsx_messages.xlsx_invalido()) from exc
     finally:
         wb.close()
 

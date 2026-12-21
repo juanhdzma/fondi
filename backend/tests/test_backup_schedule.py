@@ -57,6 +57,26 @@ def test_loop_snapshots_after_each_wait_and_then_sleeps_the_full_interval(db, tm
     assert len(backup_names(tmp_path, AUTO)) == 3
 
 
+def test_a_failed_snapshot_is_retried_within_the_hour_and_the_normal_interval_resumes_after_a_success(db, monkeypatch):
+    outcomes = iter([OSError("disco lleno"), "ok.bak", "ok.bak"])
+
+    def flaky(*_args, **_kwargs):
+        outcome = next(outcomes)
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
+
+    monkeypatch.setattr(main, "backup_db", flaky)
+
+    assert run_loop(24, grace_s=60, max_sleeps=4) == [60, 3600, 86400, 86400]
+
+
+def test_the_retry_after_a_failure_never_waits_longer_than_the_interval(db, monkeypatch):
+    monkeypatch.setattr(main, "backup_db", lambda *_a, **_k: (_ for _ in ()).throw(OSError("x")))
+
+    assert run_loop(0.5, grace_s=60, max_sleeps=3) == [60, 1800, 1800]
+
+
 def test_loop_first_wait_is_the_time_remaining_when_it_exceeds_the_grace(db, monkeypatch):
     monkeypatch.setattr("app.main.seconds_until_next_auto_backup", lambda path, interval_s: 500)
 

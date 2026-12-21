@@ -78,3 +78,12 @@ def test_an_aporte_without_conversion_figures_is_rejected_and_stores_nothing(cli
     assert r.status_code == 422
     assert r.json()["detail"] == "Un aporte necesita el monto en COP o la TRM aplicada, mayor que 0"
     assert db_rows("movimientos") == []
+
+
+@pytest.mark.parametrize("monto,monto_cop,trm_dia,expected", [(100, 330000, 0, 3300), (100, 0, 3300, 3300), (100, 0, 0, None)])
+def test_the_rate_of_a_contribution_is_the_typed_one_else_the_one_its_cop_implies(monto, monto_cop, trm_dia, expected):
+    from app.domain import aporte_rate, cop_del_movimiento
+
+    assert aporte_rate(monto, monto_cop, trm_dia) == expected
+    if expected:
+        assert cop_del_movimiento("aporte", monto, monto_cop, trm_dia, 1.0) == (monto * expected, expected)

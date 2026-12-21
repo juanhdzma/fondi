@@ -17,6 +17,14 @@ describe('useDateTimePick', () => {
     expect(result.current.error).toBe('');
   });
 
+  it('shows midnight as the time of a date picked without one, the same one the stamp uses', () => {
+    const { result } = renderHook(() => useDateTimePick());
+    act(() => result.current.setMode('custom'));
+    act(() => { result.current.setDate('2026-05-05'); result.current.setTime(''); });
+    expect(result.current.shownTime).toBe('00:00');
+    expect(result.current.fecha).toBe('2026-05-05T00:00');
+  });
+
   it('offers the current local date and time when switching to a custom one', () => {
     const { result } = renderHook(() => useDateTimePick());
     act(() => result.current.setMode('custom'));

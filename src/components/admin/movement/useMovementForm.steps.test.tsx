@@ -64,6 +64,21 @@ describe('useMovementForm steps', () => {
     expect(api.fetchMovementPreview).toHaveBeenCalledWith({ persona: 'Ana', tipo: 'aporte', monto: 100, valor_total: 1100, retiro_total: false, monto_cop: 400000, trm: 4000 });
     expect(result.current.form.step).toBe(3);
     expect(result.current.form.sharePreview).toEqual({ cuotas: 100 });
+    expect(api.fetchConversionPreview).toHaveBeenCalledWith({ monto: 100, monto_cop: 400000, trm: 4000 });
+  });
+
+  it('step 3 asks the conversion with the typed rate when the admin chose to type it', async () => {
+    api.fetchMovementPreview.mockResolvedValueOnce({ cuotas: 100 });
+    api.fetchConversionPreview.mockResolvedValueOnce({ monto_cop: 410000, trm_aplicada: 4100, aviso: null });
+    const { result } = mount();
+    act(() => {
+      result.current.form.setConversionMode('trm');
+      result.current.form.setUsd('100');
+      result.current.form.setExchangeRate('4.100');
+      result.current.form.setFundAfter('1.100');
+    });
+    await act(() => result.current.form.goToStep(3));
+    expect(api.fetchConversionPreview).toHaveBeenCalledWith({ monto: 100, trm_dia: 4100, trm: 4000 });
   });
 
   it('step 3 sends the chosen date so the preview fails like the write would', async () => {

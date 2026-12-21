@@ -95,8 +95,8 @@ def graph_rows(snapshots, movimientos, trm, live=False):
     for index, (h, _, usd, cop) in enumerate(cumulative(movimientos, snapshots, cop_resolver(snapshots, trm))):
         row_trm = trm if live and index == last else h["trm"] or trm
         rows.append({
-            "fecha": h["fecha"], "valor": h["valor_total"], "aportado": usd, "ganancia": money_gain(h["valor_total"] - usd),
-            "ganancia_cop": money_gain(h["valor_total"] * row_trm - cop, cop=True), "trm": row_trm, "precio_cuota": h["precio_cuota"],
+            "fecha": h["fecha"], "valor": h["valor_total"], "aportado": usd, "ganancia": money_gain(h["valor_total"] - usd, scale=max(h["valor_total"], usd)),
+            "ganancia_cop": money_gain(h["valor_total"] * row_trm - cop, cop=True, scale=max(h["valor_total"] * row_trm, cop)), "trm": row_trm, "precio_cuota": h["precio_cuota"],
         })
     return rows
 
@@ -111,7 +111,9 @@ def person_figures(movs, price, trm, cop_of):
     cuotas = sum_shares(movs)
     value = cuotas * price
     contributed, withdrawn = person_totals(movs)
-    gain, gain_cop = money_gain(value + withdrawn - contributed), money_gain(value * trm - net(movs, cop_of), cop=True)
+    net_cop = net(movs, cop_of)
+    gain = money_gain(value + withdrawn - contributed, scale=max(value + withdrawn, contributed))
+    gain_cop = money_gain(value * trm - net_cop, cop=True, scale=max(value * trm, net_cop))
     pct, cop_pct = returns(movs, gain, gain_cop)
     return {
         "cuotas": cuotas, "valor": value, "valor_cop": value * trm, "aportado": contributed, "retirado": withdrawn,

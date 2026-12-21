@@ -1,6 +1,6 @@
 import { API_BASE_URL } from '../state/config';
 import { S } from '../state/state';
-import { UnknownOutcomeError, errorMessage } from '../utils/error-message';
+import { ImportOutcomeUnknownError, NetworkError, UnknownOutcomeError, errorMessage } from '../utils/error-message';
 import type { ConversionPreview, Fund, TrmResponse, WriteResult, FundPreview, FundSummary, HeroRange, Meta, MovementPreview, MovementsView, Notice, Participant, ParticipantPanel } from '../state/state';
 
 const REQUEST_TIMEOUT_MS = 15_000;
@@ -11,6 +11,14 @@ const withTimeout = (ms: number, signal?: AbortSignal) =>
   signal ? AbortSignal.any([signal, AbortSignal.timeout(ms)]) : AbortSignal.timeout(ms);
 
 type Payload = Record<string, unknown>;
+
+async function send(url: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, init);
+  } catch (error) {
+    throw error instanceof TypeError ? new NetworkError(error.message, { cause: error }) : error;
+  }
+}
 
 // A header value is sent as Latin-1: the UTF-8 bytes of the key, one char per byte, reach the backend intact for any password.
 export const adminHeader = (key: string) => String.fromCharCode(...new TextEncoder().encode(key));
@@ -50,7 +58,7 @@ async function postJSON(path: string, body: Payload, adminKey: string, idempoten
   const key = idempotent ? attemptFor(fingerprint).key : '';
   let r: Response;
   try {
-    r = await fetch(`${API_BASE_URL}${path}`, {
+    r = await send(`${API_BASE_URL}${path}`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -98,13 +106,22 @@ export function exportUrl() {
 export async function postImportXlsx(file: File, adminKey: string): Promise<WriteResult> {
   const formData = new FormData();
   formData.append('file', file);
-  const r = await fetch(`${API_BASE_URL}/api/import`, {
-    method: 'POST',
-    headers: { 'X-Admin-Key': adminHeader(adminKey) },
-    body: formData,
-    signal: withTimeout(IMPORT_TIMEOUT_MS),
-  });
-  return parseResponse(r);
+  let r: Response;
+  try {
+    r = await send(`${API_BASE_URL}/api/import`, {
+      method: 'POST',
+      headers: { 'X-Admin-Key': adminHeader(adminKey) },
+      body: formData,
+      signal: withTimeout(IMPORT_TIMEOUT_MS),
+    });
+  } catch (error) {
+    throw new ImportOutcomeUnknownError(errorMessage(error), { cause: error });
+  }
+  try {
+    return await parseResponse<WriteResult>(r);
+  } catch (error) {
+    throw r.ok || r.status >= 500 ? new ImportOutcomeUnknownError(errorMessage(error), { cause: error }) : error;
+  }
 }
 
 const TRM_TIMEOUT_MS = 6000;
@@ -142,7 +159,7 @@ function queryString(params: Record<string, string | number | undefined>) {
 }
 
 const getJSON = <T>(path: string, params: Record<string, string | number | undefined> = {}, signal?: AbortSignal) =>
-  fetch(`${API_BASE_URL}${path}${queryString(params)}`, { signal: withTimeout(REQUEST_TIMEOUT_MS, signal) }).then(r => parseResponse<T>(r));
+  send(`${API_BASE_URL}${path}${queryString(params)}`, { signal: withTimeout(REQUEST_TIMEOUT_MS, signal) }).then(r => parseResponse<T>(r));
 
 export const currentTrm = () => S.trm;
 
@@ -152,7 +169,7 @@ const trmParam = () => {
 };
 
 function postPreview<T>(path: string, body: Payload, signal?: AbortSignal): Promise<T> {
-  return fetch(`${API_BASE_URL}${path}`, {
+  return send(`${API_BASE_URL}${path}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),

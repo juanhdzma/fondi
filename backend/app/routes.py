@@ -14,14 +14,14 @@ from .config import MAX_IMPORT_BYTES
 from .db import fetch_all, get_conn, last_snapshot, last_trm, participant_log, read_conn, replace_all, total_cuotas
 from .errors import required_message
 from .catalog import MOVEMENT_PERIOD_DEFAULT, MOVEMENT_TYPE_ALL
-from .rates import aporte_rate, reference_trm
+from .rates import purchase_rate, reference_trm
 from .domain import COLUMN_BOUNDS, NAME_MAX_LENGTH, TRM_BOUND, build_avisos, current_price
 from .movement_flow import prepare_movement
 from .movements_view import build_vista, validate_vista_query
 from .participants import build_panel, build_participantes
 from .people import known_names, people_counts
 from .hero import build_hero
-from .idempotency import Idempotency
+from .idempotency import Idempotency, fingerprint
 from .preview import preview_conversion, preview_fondo, preview_movimiento
 from .schemas import ConversionPreview, Fondo, Movimiento, MovimientoPreview, Participante, Resumen
 from .summary import build_resumen
@@ -97,7 +97,7 @@ def build_router(guard: AdminGuard, trm_provider: TrmProvider | None = None) -> 
         with read_conn() as conn:
             prepared = prepare_movement(
                 conn, m.persona, m.tipo, m.monto, m.valor_total, m.retiro_total, m.trm,
-                aporte_rate(m.tipo, m.monto, m.monto_cop, m.trm_dia),
+                purchase_rate(m.tipo, m.monto, m.monto_cop, m.trm_dia),
             )
             if m.fecha:
                 validate_movement_date(conn, m.fecha, prepared.persona)
@@ -159,7 +159,7 @@ def build_router(guard: AdminGuard, trm_provider: TrmProvider | None = None) -> 
             )
             return _ok(messages.movimiento_guardado(m.tipo, prepared.persona, m.monto, m.retiro_total))
 
-        return idempotent.run("movimiento", idempotency_key, m.model_dump_json(), write)
+        return idempotent.run("movimiento", idempotency_key, fingerprint(m), write)
 
     @router.post("/fondo", status_code=201, dependencies=admin)
     def post_fondo(f: Fondo, idempotency_key: str | None = _IDEMPOTENCY_KEY):
@@ -172,7 +172,7 @@ def build_router(guard: AdminGuard, trm_provider: TrmProvider | None = None) -> 
             )
             return _ok(messages.valuacion_guardada(f.valor_total))
 
-        return idempotent.run("fondo", idempotency_key, f.model_dump_json(), write)
+        return idempotent.run("fondo", idempotency_key, fingerprint(f), write)
 
     @router.post("/participante", status_code=201, dependencies=admin)
     def post_participante(p: Participante, idempotency_key: str | None = _IDEMPOTENCY_KEY):
@@ -182,7 +182,7 @@ def build_router(guard: AdminGuard, trm_provider: TrmProvider | None = None) -> 
             log.info("participante nombre=%r accion=%s fecha=%s", nombre, p.accion, p.fecha)
             return _ok(messages.participante_guardado(nombre, p.accion))
 
-        return idempotent.run("participante", idempotency_key, p.model_dump_json(), write)
+        return idempotent.run("participante", idempotency_key, fingerprint(p), write)
 
     @router.get("/export")
     def export_xlsx():

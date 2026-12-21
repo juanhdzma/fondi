@@ -10,6 +10,10 @@ def xlsx_invalido() -> str:
     return "Archivo xlsx inválido"
 
 
+def sin_hojas_conocidas(names: list[str]) -> str:
+    return f"El archivo no tiene ninguna de las hojas esperadas ({', '.join(names)}); revisa que sea el export correcto"
+
+
 def columnas_faltantes(sheet: str, missing: list[str]) -> str:
     return f"{sheet}: faltan columnas requeridas ({', '.join(missing)})"
 

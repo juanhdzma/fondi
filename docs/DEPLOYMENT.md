@@ -84,7 +84,7 @@ The database is the only copy of the fund's history. Two kinds of snapshots land
 - `fondi.db.<timestamp>.preimport.bak`: one right before every `.xlsx` import.
 - `fondi.db.<timestamp>.auto.bak`: one every `BACKUP_INTERVAL_H` hours (default 24, `0` disables it).
 
-They are written atomically (a `.tmp` file renamed once complete; leftovers are cleaned at startup) with mode `0600`. The first automatic snapshot waits for whatever remains of the interval since the newest `.auto.bak` (by file mtime), but never less than 60 seconds after startup, so frequent restarts don't postpone it forever and short runs don't write one. Snapshots from before the split (`fondi.db.<timestamp>.bak`) count as pre-import ones.
+They are written atomically (a `.tmp` file renamed once complete; leftovers are cleaned at startup) with mode `0600`. A failed snapshot is retried after an hour rather than a full interval. The first automatic snapshot waits for whatever remains of the interval since the newest `.auto.bak` (by file mtime), but never less than 60 seconds after startup, so frequent restarts don't postpone it forever and short runs don't write one. Snapshots from before the split (`fondi.db.<timestamp>.bak`) count as pre-import ones.
 
 Both live on the same volume, so they cover corruption and bad writes, not losing the volume. For that, pull the export off the box on a schedule:
 
@@ -96,12 +96,12 @@ That file is a full restore: Admin → Restaurar desde archivo replaces all thre
 
 1. Stop the container. The database runs in WAL mode, so `fondi.db-wal` and `fondi.db-shm` may sit next to it.
 2. Delete `fondi.db-wal` and `fondi.db-shm`. A leftover `-wal` would be replayed on top of the restored snapshot and mix the two states.
-3. Copy the snapshot over `fondi.db` inside the volume.
+3. Copy the snapshot over `fondi.db` inside the volume and give it back to the app: `chown 10001:10001 fondi.db && chmod 600 fondi.db`. A file left owned by root cannot be opened by the container (uid 10001) and fails with `attempt to write a readonly database`.
 4. Start the container.
 
 ### Import limits
 
-The upload may be up to 5 MB (`413` above that) and 20 MB once decompressed; every other POST body is capped at 64 KB (`413`), so a login or a write can't make the server parse megabytes before authentication. Each sheet is read in read-only mode and may have at most 60,000 rows (about what fits in the 20 MB decompressed cap) and 30 columns. A file over a limit, a sheet with missing required columns, or a row with an invalid value aborts the import with `400` and a Spanish message naming the sheet and row, before the database is touched. The response of a successful import is `{ok, message}`; the counts are only inside `message`. Every `monto` in the file must be above 0; a valuation may have a `precio_cuota` of 0, so a worthless fund still restores.
+The upload may be up to 5 MB (`413` above that) and 20 MB once decompressed; every other POST body is capped at 64 KB (`413`), so a login or a write can't make the server parse megabytes before authentication. Each sheet is read in read-only mode and may have at most 60,000 rows (about what fits in the 20 MB decompressed cap) and 30 columns. A file over a limit, a corrupt or truncated file, a workbook with none of the three sheets (`historial_fondo`, `movimientos`, `participantes_config`: almost surely the wrong file), a sheet with missing required columns, or a row with an invalid value aborts the import with `400` and a Spanish message naming the sheet and row, before the database is touched. The response of a successful import is `{ok, message}`; the counts are only inside `message`. Every `monto` in the file must be above 0; a valuation may have a `precio_cuota` of 0, so a worthless fund still restores.
 
 ## Separate frontend and API
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { currentTrm, fetchConversionPreview, fetchMovementPreview, postMovimiento } from '../../../api/backend';
 import { S, type ConversionPreview, type MovementPreview } from '../../../state/state';
 import { errorMessage } from '../../../utils/error-message';
@@ -12,12 +12,15 @@ import type { AdminActions } from '../shared/useAdminActions';
 import { usePreview } from '../shared/usePreview';
 import { useDateTimePick } from '../shared/useDateTimePick';
 
+const withdrawAllKey = (name: string, total: { monto: number; valor_total_despues: number }) =>
+  `${name}|${total.monto}|${total.valor_total_despues}`;
+
 export function useMovementForm(actions: AdminActions, adminKey: string) {
   const { status, clearError, mutate } = actions;
   const pick = useDateTimePick();
   const [step, setStep] = useState(1);
   const [typeChoice, setTypeChoice] = useState<string | null>(null);
-  const [withdrawAll, setWithdrawAll] = useState(false);
+  const [withdrawKey, setWithdrawKey] = useState<string | null>(null);
   const [person, setPerson] = useState('');
   const [usd, setUsd] = useState('');
   const [cop, setCop] = useState('');
@@ -31,6 +34,8 @@ export function useMovementForm(actions: AdminActions, adminKey: string) {
   const type = typeChoice ?? S.meta.tipo_defecto;
   const typeInfo = movementTypeInfo(type);
   const needsConversion = typeInfo?.requiere_conversion ?? false;
+  const withdrawAllNow = selected?.retiro_total ? withdrawAllKey(selected.nombre, selected.retiro_total) : '';
+  const withdrawAll = withdrawKey !== null;
   const totalWithdrawal = Boolean(typeInfo?.permite_retiro_total) && withdrawAll && Boolean(selected?.retiro_total);
   const amountUsd = parseMoneyValue(usd);
   const amountCop = parseMoneyValue(cop);
@@ -49,11 +54,24 @@ export function useMovementForm(actions: AdminActions, adminKey: string) {
   const preview = usePreview<NonNullable<typeof previewInput>, MovementPreview>(previewInput, fetchMovementPreview);
   const sharePreview = preview.data;
   const shareChange = sharePreview && { antes: sharePreview.participacion_antes_pct, despues: sharePreview.participacion_despues_pct };
-  const whenLabel = pick.mode === 'now' ? 'Ahora' : pick.date ? `${fmtDateShort(pick.date)} ${pick.date.slice(0, 4)}, ${pick.time || '00:00'}` : '—';
+  const whenLabel = pick.mode === 'now' ? 'Ahora' : pick.date ? `${fmtDateShort(pick.date)} ${pick.date.slice(0, 4)}, ${pick.shownTime}` : '—';
+
+  const keepNotice = useRef(false);
 
   useEffect(() => {
+    if (keepNotice.current) {
+      keepNotice.current = false;
+      return;
+    }
     clearError('movement');
-  }, [usd, cop, exchangeRate, fundAfter, type, person, conversionMode, withdrawAll]);
+  }, [usd, cop, exchangeRate, fundAfter, type, person, conversionMode]);
+
+  useEffect(() => {
+    if (withdrawKey === null || withdrawKey === withdrawAllNow) return;
+    keepNotice.current = true;
+    clearWithdrawAll();
+    status('movement', 'Cambiaron las cifras de «Retirar todo»; elígelo de nuevo', 'err');
+  }, [withdrawKey, withdrawAllNow]);
 
   const amountsError = () => missingAmount({ needsConversion, amountUsd, conversionMode, amountCop, manualRate, fundAfter });
 
@@ -91,7 +109,7 @@ export function useMovementForm(actions: AdminActions, adminKey: string) {
     const payload = buildMovementPayload({ fecha: pick.fecha, person: selectedPerson, type, needsConversion, amountUsd, conversionMode, amountCop, manualRate, fundAfter: totalAfter, trm: todayTrm, totalWithdrawal });
     await mutate('movement', SAVING, () => postMovimiento(payload, adminKey), () => {
       setUsd('');
-      setWithdrawAll(false);
+      setWithdrawKey(null);
       setCop('');
       setExchangeRate('');
       setFundAfter('');
@@ -101,8 +119,8 @@ export function useMovementForm(actions: AdminActions, adminKey: string) {
   };
 
   const clearWithdrawAll = () => {
-    if (!withdrawAll) return;
-    setWithdrawAll(false);
+    if (withdrawKey === null) return;
+    setWithdrawKey(null);
     setUsd('');
     setFundAfter('');
   };
@@ -118,9 +136,10 @@ export function useMovementForm(actions: AdminActions, adminKey: string) {
   };
 
   const chooseWithdrawMode = (mode: 'partial' | 'all') => {
+    clearError('movement');
     if (mode === 'partial') return clearWithdrawAll();
-    setWithdrawAll(true);
-    if (!selected?.retiro_total) return;
+    if (!selected?.retiro_total) return setWithdrawKey('');
+    setWithdrawKey(withdrawAllNow);
     setUsd(fmtN(selected.retiro_total.monto));
     setFundAfter(fmtN(selected.retiro_total.valor_total_despues));
   };

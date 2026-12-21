@@ -4,7 +4,7 @@ import { DateTimeField } from './DateTimeField';
 import type { DateTimePick } from './useDateTimePick';
 
 const pick = (mode: 'now' | 'custom') => ({
-  mode, setMode: () => {}, date: '2026-06-01', setDate: () => {}, time: '10:30', setTime: () => {}, fecha: undefined, error: '', reset: () => {},
+  mode, setMode: () => {}, date: '2026-06-01', setDate: () => {}, time: '10:30', shownTime: '10:30', setTime: () => {}, fecha: undefined, error: '', reset: () => {},
 }) as DateTimePick;
 
 describe('DateTimeField', () => {

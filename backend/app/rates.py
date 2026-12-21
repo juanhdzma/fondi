@@ -1,13 +1,11 @@
 from . import messages
-from .domain import APORTE, DomainError
+from .domain import APORTE, DomainError, aporte_rate
 
 
 # With no valuation yet and no rate from the browser, the rate the admin typed for the contribution is the
 # only one there is: the first valuation is recorded with it.
-def aporte_rate(tipo: str, monto: float, monto_cop: float, trm_dia: float) -> float | None:
-    if tipo != APORTE:
-        return None
-    return trm_dia if trm_dia > 0 else monto_cop / monto if monto_cop > 0 else None
+def purchase_rate(tipo: str, monto: float, monto_cop: float, trm_dia: float) -> float | None:
+    return aporte_rate(monto, monto_cop, trm_dia) if tipo == APORTE else None
 
 
 def latest_positive_trm(historial: list[dict]) -> float | None:

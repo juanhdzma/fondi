@@ -63,7 +63,10 @@ def test_the_same_key_on_another_endpoint_is_independent(client):
 
 
 def test_the_key_must_be_short(client):
-    assert post(client, aporte(), "x" * 101).status_code == 422
+    r = post(client, aporte(), "x" * 101)
+
+    assert r.status_code == 422
+    assert r.json()["detail"] == "Clave de guardado: no puede pasar de 100 caracteres"
 
 
 def test_entries_expire_and_the_store_is_bounded(monkeypatch):
@@ -78,10 +81,15 @@ def test_entries_expire_and_the_store_is_bounded(monkeypatch):
         return {"n": len(calls)}
 
     assert store.run("s", "a", "body", write) == store.run("s", "a", "body", write) == {"n": 1}
-    now[0] += 11
+    now[0] += 9.99
+    assert store.run("s", "a", "body", write) == {"n": 1}
+    now[0] += 0.01
     assert store.run("s", "a", "body", write) == {"n": 2}
     store.run("s", "b", "body", write)
     store.run("s", "c", "body", write)
+    assert store.run("s", "b", "body", write) == {"n": 3}
+    assert store.run("s", "c", "body", write) == {"n": 4}
+    assert len(calls) == 4
     assert store.run("s", "a", "body", write) == {"n": 5}
 
 
@@ -107,3 +115,42 @@ def test_the_body_check_covers_valuations_and_participants(client, path, first, 
 
 def test_the_ttl_reaches_the_ui_through_meta(client):
     assert client.get("/api/all").json()["meta"]["idempotencia_reuso_s"] == IDEMPOTENCY_REUSE_S
+
+
+@pytest.fixture
+def moving_clock(monkeypatch):
+    import datetime as dt
+
+    now = [dt.datetime(2026, 3, 1, 15, 0, 50, tzinfo=dt.timezone.utc)]
+    monkeypatch.setattr("app.dates.utc_now", lambda: now[0])
+    return now
+
+
+@pytest.mark.parametrize("path, body, table", [
+    ("/api/movimiento", {"persona": "Ana", "tipo": "aporte", "monto": 100, "monto_cop": 330000, "trm_dia": 3300, "fondo": {"valor_total": 100, "trm": 3300}}, "movimientos"),
+    ("/api/fondo", {"valor_total": 150, "trm": 4000}, "historial_fondo"),
+    ("/api/participante", {"nombre": "Nuevo", "accion": "agregar"}, "participantes_config"),
+])
+def test_a_retry_without_a_date_that_crosses_the_minute_answers_the_saved_result(client, moving_clock, path, body, table):
+    import datetime as dt
+
+    if path != "/api/movimiento":
+        client.post("/api/movimiento", headers=ADMIN, json={**aporte(monto=100), "fecha": "2026-03-01T09:00"})
+    before = len(db_rows(table))
+    first = client.post(path, headers={**ADMIN, **KEY}, json=body)
+    moving_clock[0] += dt.timedelta(seconds=75)
+    again = client.post(path, headers={**ADMIN, **KEY}, json=body)
+
+    assert (first.status_code, again.status_code) == (201, 201)
+    assert again.json() == first.json()
+    assert len(db_rows(table)) == before + 1
+
+
+def test_a_retry_without_a_date_with_other_data_is_still_refused(client, moving_clock):
+    import datetime as dt
+
+    body = {"persona": "Ana", "tipo": "aporte", "monto_cop": 330000, "trm_dia": 3300, "fondo": {"valor_total": 100, "trm": 3300}}
+    post(client, {**body, "monto": 100})
+    moving_clock[0] += dt.timedelta(seconds=75)
+
+    assert post(client, {**body, "monto": 50, "monto_cop": 165000}).status_code == 409

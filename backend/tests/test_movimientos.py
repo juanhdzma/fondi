@@ -259,3 +259,15 @@ def test_a_first_contribution_with_no_rate_anywhere_asks_for_one(client):
 
     assert client.post("/api/movimiento", headers=ADMIN, json=body).status_code in (400, 422)
     assert db_rows("historial_fondo") == []
+
+
+def test_total_withdrawal_with_a_fund_value_from_before_a_newer_valuation_is_refused(client):
+    _mov(client, "2026-01-01T10:00", "Ana", "aporte", 100, 100)
+    _mov(client, "2026-01-02T10:00", "Beto", "aporte", 100, 200)
+    client.post("/api/fondo", headers=ADMIN, json={"fecha": "2026-01-03T10:00", "valor_total": 400, "trm": 4000})
+
+    stale = _mov(client, "2026-01-04T10:00", "Ana", "retiro", 200, 100, retiro_total=True)
+    fresh = _mov(client, "2026-01-04T10:00", "Ana", "retiro", 200, 200, retiro_total=True)
+
+    assert stale.status_code == 400 and "registra primero la valuación vigente" in stale.json()["detail"]
+    assert fresh.status_code == 201

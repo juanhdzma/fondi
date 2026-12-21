@@ -70,8 +70,8 @@ def period_summary(rows: list[dict], grain: str, trm: float, today: date) -> lis
                 span += 1
                 missing = next_bucket(missing, grain)
         row_trm = row["trm"] or trm
-        gain_usd = money_gain(row["valor"] - row["invertido"])
-        gain_cop = money_gain(row["valor"] * row_trm - row["aportado_cop"], cop=True)
+        gain_usd = money_gain(row["valor"] - row["invertido"], scale=max(row["valor"], row["invertido"]))
+        gain_cop = money_gain(row["valor"] * row_trm - row["aportado_cop"], cop=True, scale=max(row["valor"] * row_trm, row["aportado_cop"]))
         points.append({
             **row,
             **period_labels(grain, start, row["fecha"]),

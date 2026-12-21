@@ -16,9 +16,10 @@ export function useDateTimePick() {
     setCurrentMode(next);
   };
 
-  const fecha = mode === 'now' ? undefined : date ? `${date}T${time || '00:00'}` : '';
+  const shownTime = time || '00:00';
+  const fecha = mode === 'now' ? undefined : date ? `${date}T${shownTime}` : '';
   const error = fecha === '' ? 'Selecciona una fecha' : '';
-  return { mode, setMode, date, setDate, time, setTime, fecha, error, reset: () => setCurrentMode('now') };
+  return { mode, setMode, date, setDate, time, shownTime, setTime, fecha, error, reset: () => setCurrentMode('now') };
 }
 
 export type DateTimePick = ReturnType<typeof useDateTimePick>;

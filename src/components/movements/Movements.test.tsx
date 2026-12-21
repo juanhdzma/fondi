@@ -71,6 +71,17 @@ describe('Movements', () => {
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
   });
 
+  it('offers a retry when the very first load fails and loads again when it is pressed', async () => {
+    api.fetchMovementsView.mockRejectedValueOnce(new Error('El servidor no respondió')).mockResolvedValue(VIEW);
+    render(<Movements loading={false} revision={0} active />);
+
+    expect((await screen.findByRole('alert')).textContent).toContain('El servidor no respondió');
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+
+    await screen.findByText('Abr');
+    expect(api.fetchMovementsView).toHaveBeenCalledTimes(2);
+  });
+
   it('shows why the person panel did not open', async () => {
     api.fetchMovementsView.mockResolvedValue(VIEW);
     api.fetchParticipantPanel.mockRejectedValue(new Error('Ana no es un participante conocido'));
@@ -117,7 +128,7 @@ describe('Movements, failing refetch after changing the filter', () => {
     await screen.findByText('Abr');
     fireEvent.click(screen.getByRole('button', { name: 'Aportes' }));
     expect((await screen.findAllByText('sin red')).length).toBeGreaterThan(0);
-    expect(screen.queryByText('Abr')).toBeNull();
+    await waitFor(() => expect(screen.queryByText('Abr')).toBeNull());
     expect(screen.getByRole('button', { name: /Ana/ })).toBeTruthy();
   });
 });

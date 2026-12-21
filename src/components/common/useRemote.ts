@@ -18,7 +18,9 @@ export function useRemote<T>(load: (signal: AbortSignal) => Promise<T>, deps: un
     loadedScope.current = scope;
     setState(current => ({ data: sameScope ? current.data : null, error: '', loading: true }));
     load(controller.signal).then(
-      data => setState({ data, error: '', loading: false }),
+      data => {
+        if (!controller.signal.aborted) setState({ data, error: '', loading: false });
+      },
       error => {
         if (!controller.signal.aborted) setState(current => ({ ...current, error: errorMessage(error), loading: false }));
       },

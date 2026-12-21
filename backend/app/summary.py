@@ -48,7 +48,8 @@ def build_resumen(historial, movimientos, participantes_log, trm_sent=None):
 
     contributed = net(movimientos, lambda m: m["monto"])
     net_cop = net(movimientos, cop_of)
-    gain, gain_cop = money_gain(value - contributed), money_gain(value * trm - net_cop, cop=True)
+    gain = money_gain(value - contributed, scale=max(value, contributed))
+    gain_cop = money_gain(value * trm - net_cop, cop=True, scale=max(value * trm, net_cop))
     pct, cop_pct = returns(movimientos, gain, gain_cop) if current else (0.0, 0.0)
     fund = graph_rows(snapshots, movimientos, trm, is_live_trm(trm_sent))
 

@@ -1,5 +1,5 @@
 import type { HeroPointData } from '../../state/state';
-import { toTimestamp } from './timestamps';
+import { toTimestamp } from '../../utils/dates';
 
 export type HeroPoint = HeroPointData & { ts: number };
 

@@ -22,10 +22,6 @@ TRM_FALLBACK = 1.0
 MIN_FECHA = "2000-01-01"
 COP_COHERENCE_TOLERANCE = 0.01
 COP_COHERENCE_MIN = 1.0
-# What a total withdrawal pays may differ from shares x price (fees, rounding) but not by much: a stale
-# "Retirar todo" amount is the usual cause of a larger gap.
-RETIRO_TOTAL_TOLERANCE = 0.10
-RETIRO_TOTAL_TOLERANCE_MIN = 1.0
 
 APORTE, RETIRO = "aporte", "retiro"
 AGREGAR, QUITAR, OCULTAR, MOSTRAR = "agregar", "quitar", "ocultar", "mostrar"
@@ -127,6 +123,8 @@ def calcular_movimiento(
         cuotas = -cuotas
     cuotas_nuevas = cuotas_actuales + cuotas
     _validate_cuotas(cuotas, cuotas_nuevas)
+    # Emptying the fund by value leaves float dust below zero, which the import refuses (cuotas_circ >= 0).
+    cuotas_nuevas = max(0.0, cuotas_nuevas)
     return _with_prices(precio_antes, cuotas, cuotas_nuevas, valor_fondo)
 
 
@@ -164,20 +162,6 @@ def validate_retiro_total(tipo: str, retiro_total: bool) -> None:
         raise DomainError(messages.retiro_total_solo_retiro())
 
 
-# What a total withdrawal pays and what stays in the fund: one rule for the suggestion and its validation.
-def retiro_total_sugerido(cuotas: float, precio: float, valor_fondo: float) -> tuple[float, float]:
-    received = max(cuotas * precio, MIN_USD)
-    return received, max(0, valor_fondo - received)
-
-
-def validate_retiro_total_monto(monto: float, cuotas: float, precio: float) -> None:
-    if not has_shares(cuotas):
-        raise DomainError(messages.sin_cuotas_para_retirar())
-    expected = retiro_total_sugerido(cuotas, precio, 0)[0]
-    if abs(monto - expected) > max(RETIRO_TOTAL_TOLERANCE_MIN, expected * RETIRO_TOTAL_TOLERANCE):
-        raise DomainError(messages.retiro_total_monto_desactualizado(expected, monto))
-
-
 # A withdrawal for more shares than the person holds leaves them negative and, the log being
 # append-only, it can only be fixed by exporting and re-importing the xlsx.
 def validate_saldo(persona: str, cuotas_persona: float, cuotas_movimiento: float) -> None:
@@ -204,7 +188,7 @@ def calcular_valuacion(valor_total: float, cuotas_circ: float) -> ValuacionCalcu
 
 # "Latest" is resolved by the stored text (ORDER BY fecha, id): a write that sorts before the newest
 # record would be counted by the shares but ordered before it, leaving the current state inconsistent.
-# An import is exempt.
+# An import is exempt. Rows saved before "T00:00" was canonicalized to a bare day still carry the suffix.
 def validate_not_before(fecha: str, latest: str | None, subject: str, shown: str) -> None:
     if latest is not None and fecha < latest.removesuffix("T00:00"):
         raise DomainError(messages.fecha_anterior(subject, shown))
@@ -258,6 +242,12 @@ def _check_derived(value: float, column: str) -> None:
         raise DomainError(f"{labels.FIELD_LABELS[column]}: {error}") from None
 
 
+# The rate of a contribution: the typed one, else the one its COP amount implies. The one rule for the stored
+# row and for the first valuation, which has no other rate.
+def aporte_rate(monto: float, monto_cop: float, trm_dia: float) -> float | None:
+    return trm_dia if trm_dia > 0 else monto_cop / monto if monto_cop > 0 else None
+
+
 def _cop_and_rate(tipo: str, monto: float, monto_cop: float, trm_dia: float, trm: float) -> tuple[float, float]:
     if tipo == RETIRO:
         return monto * trm, trm
@@ -266,7 +256,7 @@ def _cop_and_rate(tipo: str, monto: float, monto_cop: float, trm_dia: float, trm
             raise DomainError(messages.conversion_incoherente())
         return monto_cop, trm_dia
     if monto_cop > 0:
-        return monto_cop, monto_cop / monto
+        return monto_cop, aporte_rate(monto, monto_cop, trm_dia)
     return monto * trm_dia, trm_dia
 
 

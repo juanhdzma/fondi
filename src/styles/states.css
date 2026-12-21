@@ -23,10 +23,3 @@
 .skeleton-row { padding: 12px 0; display: flex; align-items: center; gap: 12px; }
 .skeleton-stack { flex: 1; display: grid; gap: 6px; }
 .skeleton-row > .skeleton { flex: 0 0 auto; }
-.sk-w-25p { width: 25%; } .sk-w-30p { width: 30%; } .sk-w-35p { width: 35%; } .sk-w-40p { width: 40%; } .sk-w-45p { width: 45%; }
-.sk-w-50p { width: 50%; } .sk-w-55p { width: 55%; } .sk-w-70p { width: 70%; } .sk-w-100p { width: 100%; }
-.sk-w-36 { width: 36px; } .sk-w-48 { width: 48px; } .sk-w-80 { width: 80px; } .sk-w-90 { width: 90px; }
-.sk-h-10 { height: 10px; } .sk-h-11 { height: 11px; } .sk-h-12 { height: 12px; } .sk-h-16 { height: 16px; } .sk-h-18 { height: 18px; }
-.sk-h-26 { height: 26px; } .sk-h-30 { height: 30px; } .sk-h-32 { height: 32px; } .sk-h-36 { height: 36px; } .sk-h-44 { height: 44px; } .sk-h-300 { height: 300px; }
-.sk-mt-6 { margin-top: 6px; } .sk-mt-8 { margin-top: 8px; } .sk-mt-12 { margin-top: 12px; } .sk-mt-14 { margin-top: 14px; } .sk-mt-18 { margin-top: 18px; }
-.sk-round-lg { border-radius: 12px; } .sk-round-full { border-radius: 18px; }

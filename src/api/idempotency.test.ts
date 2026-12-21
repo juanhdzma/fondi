@@ -97,7 +97,7 @@ describe('idempotent writes', () => {
     expect(keyOf(1)).toBe(keyOf(0));
   });
 
-  it.each([502, 503, 504])('a %i may come from a proxy after the backend wrote: the retry keeps the key', async status => {
+  it.each([500, 502, 503, 504])('a %i may come after the backend wrote: the retry keeps the key', async status => {
     let attempt = 0;
     stubNetwork(() => (++attempt === 1 ? json({ detail: 'Bad gateway' }, status) : json({ ok: true }, 201)));
 
