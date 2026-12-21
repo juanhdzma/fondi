@@ -184,3 +184,22 @@ def test_the_whole_period_return_matches_the_summary_after_a_withdrawal(client, 
     assert summary["ganancia_pct"] == pytest.approx(50)
     assert whole["cambio_pct"] == pytest.approx(summary["ganancia_pct"])
     assert whole["cambio_cop_pct"] == pytest.approx(summary["ganancia_cop_pct"])
+
+
+@pytest.mark.parametrize("rango", ["1W", "2W", "1M", "3M", "6M", "1A"])
+def test_the_peso_change_of_a_bounded_range_is_measured_from_its_first_point(rango):
+    historial = [
+        {"fecha": "2025-01-01", "valor_total": 100, "precio_cuota": 1, "cuotas_circ": 100, "trm": 4000},
+        {"fecha": "2026-05-05", "valor_total": 120, "precio_cuota": 1.2, "cuotas_circ": 100, "trm": 4000},
+        {"fecha": "2026-05-10", "valor_total": 132, "precio_cuota": 1.32, "cuotas_circ": 100, "trm": 4000},
+    ]
+    movimientos = [
+        {"fecha": "2025-01-01", "persona": "Ana", "tipo": "aporte", "monto": 100, "precio_cuota_dia": 1, "cuotas": 100, "monto_cop": 400000, "trm_dia": 4000},
+    ]
+
+    bounded = build_hero(historial, movimientos, date(2026, 5, 10), 4000)["rangos"][rango]
+
+    first, last = bounded["puntos"][0], bounded["puntos"][-1]
+    assert first["ganancia_periodo"] == 0 and last["ganancia_periodo"] == pytest.approx(32)
+    assert bounded["cambio_cop_pct"] == pytest.approx(bounded["cambio_pct"])
+    assert bounded["cambio_cop_pct"] > 0

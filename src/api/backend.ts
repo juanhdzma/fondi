@@ -22,18 +22,35 @@ export async function parseResponse<T = unknown>(r: Response): Promise<T> {
   throw new Error(detail || `El servidor respondió con error ${r.status}`);
 }
 
-async function postJSON(path: string, body: Payload, adminKey: string): Promise<WriteResult> {
+const randomKey = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
+
+// A save whose answer never arrived (timeout, dropped connection) may have been written: the retry of the same
+// payload reuses its key and the backend answers the stored result instead of inserting twice. Any HTTP
+// answer closes the attempt. crypto.randomUUID is not used: it does not exist over plain http on a LAN.
+const IDEMPOTENCY_REUSE_MS = 9 * 60 * 1000;
+const attempts = new Map<string, { key: string; at: number }>();
+
+async function postJSON(path: string, body: Payload, adminKey: string, idempotent = false): Promise<WriteResult> {
+  const fingerprint = `${path}\n${JSON.stringify(body)}`;
+  const previous = attempts.get(fingerprint);
+  const attempt = previous && Date.now() - previous.at < IDEMPOTENCY_REUSE_MS ? previous : { key: randomKey(), at: Date.now() };
+  if (idempotent) attempts.set(fingerprint, attempt);
   const r = await fetch(`${API_BASE_URL}${path}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Admin-Key': adminHeader(adminKey) },
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Admin-Key': adminHeader(adminKey),
+      ...(idempotent && { 'Idempotency-Key': attempt.key }),
+    },
     body: JSON.stringify(body),
     signal: withTimeout(REQUEST_TIMEOUT_MS),
   });
+  attempts.delete(fingerprint);
   return parseResponse(r);
 }
 
 export function postMovimiento(payload: Payload, adminKey: string) {
-  return postJSON('/api/movimiento', payload, adminKey);
+  return postJSON('/api/movimiento', payload, adminKey, true);
 }
 
 export function verifyAdmin(adminKey: string) {
@@ -41,11 +58,11 @@ export function verifyAdmin(adminKey: string) {
 }
 
 export function postFondo(payload: Payload, adminKey: string) {
-  return postJSON('/api/fondo', payload, adminKey);
+  return postJSON('/api/fondo', payload, adminKey, true);
 }
 
 export function postParticipante(payload: Payload, adminKey: string) {
-  return postJSON('/api/participante', payload, adminKey);
+  return postJSON('/api/participante', payload, adminKey, true);
 }
 
 export function exportUrl() {
@@ -171,7 +188,7 @@ export async function fetchAll({ trm = true, onTrm }: { trm?: boolean; onTrm?: (
       fetchRateFigures(),
     ]);
 
-    if (load !== latestLoad) return { error: null, trm: trmReady };
+    if (load !== latestLoad) return { error: null, superseded: true, trm: trmReady };
     S.ahora = data.ahora;
     S.fondo = data.fondo;
     S.participantesResumen = data.participantes_resumen;
@@ -180,6 +197,7 @@ export async function fetchAll({ trm = true, onTrm }: { trm?: boolean; onTrm?: (
     S.avisos = data.avisos;
     applyRateFigures(figures);
   } catch (err) {
+    if (load !== latestLoad) return { error: null, superseded: true, trm: trmReady };
     error = errorMessage(err);
   }
   if (!error) {
@@ -193,5 +211,5 @@ export async function fetchAll({ trm = true, onTrm }: { trm?: boolean; onTrm?: (
       } catch {}
     });
   }
-  return { error, trm: trmReady };
+  return { error, superseded: false, trm: trmReady };
 }

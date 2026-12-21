@@ -181,3 +181,28 @@ def test_a_participant_action_before_the_last_movement_is_rejected_whatever_the_
 
     assert r.status_code == 400
     assert r.json()["detail"].startswith("La fecha no puede ser anterior al último movimiento de Ángel")
+
+
+@pytest.mark.parametrize("first", ["2026-01-02T00:00", "2026-01-02"])
+@pytest.mark.parametrize("second", ["2026-01-02T00:00", "2026-01-02"])
+def test_midnight_and_a_date_only_value_are_the_same_instant(client, first, second):
+    r1 = client.post("/api/movimiento", headers=ADMIN, json=aporte(fecha=first, monto=100))
+    r2 = client.post("/api/fondo", headers=ADMIN, json={"fecha": second, "valor_total": 100, "trm": 4000})
+
+    assert (r1.status_code, r2.status_code) == (201, 201)
+    assert {row["fecha"] for row in db_rows("movimientos") + db_rows("historial_fondo")} == {"2026-01-02"}
+
+
+def test_a_legacy_row_stored_with_midnight_does_not_reject_a_date_only_write_of_the_same_day(client):
+    with get_conn() as conn:
+        insert_row(conn, "historial_fondo", {
+            "fecha": "2026-01-02T00:00", "valor_total": 100, "precio_cuota": 1, "cuotas_circ": 100, "trm": 4000,
+        })
+        insert_row(conn, "movimientos", {
+            "fecha": "2026-01-02T00:00", "persona": "Ana", "tipo": "aporte", "monto": 100, "precio_cuota_dia": 1,
+            "cuotas": 100, "monto_cop": 330000, "trm_dia": 3300,
+        })
+
+    r = client.post("/api/fondo", headers=ADMIN, json={"fecha": "2026-01-02", "valor_total": 110, "trm": 4000})
+
+    assert r.status_code == 201

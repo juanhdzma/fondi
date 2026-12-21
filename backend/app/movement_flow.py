@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
-from .db import last_trm, participant_log, person_cuotas, total_cuotas
-from .domain import MovimientoCalculado, calcular_movimiento, validate_saldo
+from .db import last_snapshot, last_trm, participant_log, person_cuotas, total_cuotas
+from .domain import MovimientoCalculado, calcular_movimiento, current_price, validate_retiro_total_monto, validate_saldo
 from .people import resolve_active
 from .rates import resolve_write_trm
 
@@ -23,6 +23,8 @@ def prepare_movement(conn, persona, tipo, monto, valor_total, retiro_total, sent
     persona = resolve_active(persona, participant_log(conn))
     trm = write_trm(conn, sent_trm, purchase_rate)
     total, own = total_cuotas(conn), person_cuotas(conn, persona)
+    if retiro_total:
+        validate_retiro_total_monto(monto, own, current_price(last_snapshot(conn)))
     calculated = calcular_movimiento(tipo, monto, valor_total, total, own if retiro_total else None)
     validate_saldo(persona, own, calculated.cuotas)
     return PreparedMovement(persona, trm, total, own, calculated)

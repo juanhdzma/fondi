@@ -10,6 +10,9 @@ backend/tests
 backend/app/demo.py
 backend/app/demo_data.json
 *.db
+*.db-wal
+*.db-shm
+*.bak
 .env
 .env.*
 !.env.example

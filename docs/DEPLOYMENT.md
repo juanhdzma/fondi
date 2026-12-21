@@ -133,7 +133,11 @@ All variables are optional; the defaults run. This is the only full list: `.env.
 | `DB_PATH` | `/data/fondi.db` | SQLite file. Must be on the mounted volume, or the history dies with the container. |
 | `STATIC_DIR` | `../static` relative to `app/` | Where the built frontend lives inside the image. |
 
-The login rate limit is 10 failures per 5 minutes per client; IPv6 clients are counted per `/64`, and a correct key does not reset the count. These two numbers are constants in `backend/app/config.py`, not variables.
+The login rate limit is 10 failures per 5 minutes per client; IPv6 clients are counted per `/64`, and a correct key does not reset the count. These two numbers are constants in `backend/app/config.py`, not variables. A blocked client gets `Retry-After` (seconds left in the window). The map of counters holds 10,000 clients; if every one of them is blocked, newcomers share one overflow counter, so a flood of distinct `/64` prefixes cannot guess for free (it can lock out new clients, never open the limit).
+
+## Rolling back
+
+Every published build is tagged `latest` and with its commit (`ghcr.io/<user>/fondi:<sha>`). To go back, point the compose image at the previous `<sha>` and recreate the container; the volume is untouched. A restored image does not undo writes made by the newer one: the log is append-only, so keep the pre-import backup if the schema or the import rules changed between the two. GHCR keeps every version (about two per push); prune old ones by hand from the package page when the list gets long.
 
 ## CI
 

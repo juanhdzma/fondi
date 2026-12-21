@@ -1,8 +1,8 @@
 from . import messages
 from .dates import short_datetime
-from .db import begin_write, insert_row, last_any_movement_date, last_movement_dates, last_snapshot, movement_names, participant_log, total_cuotas
+from .db import begin_write, insert_row, last_any_movement_date, last_movement_dates, last_snapshot, movement_names, participant_log, person_cuotas, total_cuotas
 from .rates import aporte_rate
-from .domain import calcular_valuacion, cop_del_movimiento, validate_not_before as _validate_not_before
+from .domain import QUITAR, DomainError, calcular_valuacion, cop_del_movimiento, has_shares, validate_not_before as _validate_not_before
 from .movement_flow import prepare_movement, write_trm
 from .people import resolve_action, same_name
 
@@ -21,6 +21,10 @@ def _last_movement_date(conn, name):
 
 def validate_not_before(fecha, latest, subject):
     _validate_not_before(fecha, latest, subject, short_datetime(latest) if latest else "")
+
+
+def date_floor(conn):
+    return max(filter(None, (_latest_valuation_date(conn), last_any_movement_date(conn))), default=None)
 
 
 def validate_global_date(conn, fecha):
@@ -72,5 +76,7 @@ def write_participant(conn, p):
     name = resolve_action(p.nombre, p.accion, events, movement_names(conn))
     validate_not_before(p.fecha, _last_entry_date(events, name), messages.subject_last_entry(name))
     validate_not_before(p.fecha, _last_movement_date(conn, name), messages.subject_last_movement(name))
+    if p.accion == QUITAR and has_shares(cuotas := person_cuotas(conn, name)):
+        raise DomainError(messages.quitar_con_cuotas(name, cuotas))
     insert_row(conn, "participantes_config", {**p.model_dump(), "nombre": name})
     return name

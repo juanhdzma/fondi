@@ -13,7 +13,7 @@ _PARTICIPANTE = {
 
 
 def half_up(value: float) -> int:
-    return math.floor(value + 0.5)
+    return math.floor(value + 0.5) if math.isfinite(value) else 0
 
 
 def _es(value: float, decimals: int) -> str:
@@ -104,6 +104,10 @@ def participante_no_activo(nombre: str) -> str:
     return f"{nombre} no es un participante activo"
 
 
+def quitar_con_cuotas(nombre: str, cuotas: float) -> str:
+    return f"{nombre} todavía tiene {_es(cuotas, 4)} cuotas; retíralas antes de quitarlo"
+
+
 def participante_desconocido(nombre: str) -> str:
     shown = "".join(c for c in nombre if unicodedata.category(c) not in ("Cc", "Cf", "Cs"))[:NAME_SHOWN_MAX]
     return f"{shown} no es un participante conocido"
@@ -157,6 +161,10 @@ def sin_cuotas_para_retirar() -> str:
 
 def retiro_total_solo_retiro() -> str:
     return "Retiro total solo aplica a un retiro"
+
+
+def retiro_total_monto_desactualizado(esperado: float, monto: float) -> str:
+    return f"Sus cuotas valen cerca de {usd(esperado)} al precio actual y el retiro dice {usd(monto)}: revisa el monto y vuelve a elegir «Retirar todo»"
 
 
 def saldo_insuficiente(persona: str, tiene: float, pide: float) -> str:

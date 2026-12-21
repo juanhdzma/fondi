@@ -1,8 +1,8 @@
 import { renderHook } from '@testing-library/react';
 import { vi } from 'vitest';
-import type { Participant } from '../../../state/state';
-import { useAdminActions } from '../shared/useAdminActions';
-import { useMovementForm } from './useMovementForm';
+import type { Participant } from '../state/state';
+import { useAdminActions } from '../components/admin/shared/useAdminActions';
+import { useMovementForm } from '../components/admin/movement/useMovementForm';
 
 export const APORTE = { valor: 'aporte', etiqueta: 'Aporte', etiqueta_filtro: 'Aportes', requiere_conversion: true, permite_retiro_total: false, tono: 'pos' as const };
 export const RETIRO = { valor: 'retiro', etiqueta: 'Retiro', etiqueta_filtro: 'Retiros', requiere_conversion: false, permite_retiro_total: true, tono: 'neg' as const };

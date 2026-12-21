@@ -2,7 +2,7 @@ import asyncio
 import logging
 import sqlite3
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Path, Query, Request
 from starlette.datastructures import UploadFile
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from fastapi.responses import Response
@@ -11,7 +11,7 @@ from .auth import AdminGuard
 from . import dates, http_messages, messages, panel_messages
 from .meta import build_meta
 from .config import MAX_IMPORT_BYTES
-from .db import fetch_all, get_conn, last_any_movement_date, last_snapshot, last_trm, participant_log, read_conn, replace_all, total_cuotas
+from .db import fetch_all, get_conn, last_snapshot, last_trm, participant_log, read_conn, replace_all, total_cuotas
 from .errors import required_message
 from .catalog import MOVEMENT_PERIOD_DEFAULT, MOVEMENT_TYPE_ALL
 from .rates import aporte_rate, reference_trm
@@ -21,15 +21,17 @@ from .movements_view import build_vista, validate_vista_query
 from .participants import build_panel, build_participantes
 from .people import known_names, people_counts
 from .hero import build_hero
+from .idempotency import Idempotency
 from .preview import preview_conversion, preview_fondo, preview_movimiento
 from .schemas import ConversionPreview, Fondo, Movimiento, MovimientoPreview, Participante, Resumen
 from .summary import build_resumen
 from .trm import TrmProvider
-from .writes import validate_movement_date, write_movement, write_participant, write_valuation
+from .writes import date_floor, validate_movement_date, write_movement, write_participant, write_valuation
 from .xlsx import build_workbook, parse_workbook
 
 log = logging.getLogger("fondi")
 
+_IDEMPOTENCY_KEY = Header(default=None, max_length=100, description="Misma clave en el reintento de un guardado cuya respuesta se perdió: no lo duplica.")
 _TRM_QUERY = Query(default=None, allow_inf_nan=False, **TRM_BOUND)
 XLSX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
@@ -42,6 +44,7 @@ def build_router(guard: AdminGuard, trm_provider: TrmProvider | None = None) -> 
     router = APIRouter(prefix="/api")
     trm_provider = trm_provider or TrmProvider()
     admin = [Depends(guard.require_admin)]
+    idempotent = Idempotency()
 
     @router.get("/health")
     def health():
@@ -61,7 +64,7 @@ def build_router(guard: AdminGuard, trm_provider: TrmProvider | None = None) -> 
         with read_conn() as conn:
             ultima = last_snapshot(conn)
             total = total_cuotas(conn)
-            last_movement = last_any_movement_date(conn)
+            floor = date_floor(conn)
             events = participant_log(conn)
         now = dates.utc_now()
         return {
@@ -69,7 +72,7 @@ def build_router(guard: AdminGuard, trm_provider: TrmProvider | None = None) -> 
             "ahora": dates.now_local(now),
             "fondo": {
                 "ultima": {"valor_total": ultima["valor_total"]} if ultima else None,
-                "fecha_minima": max(filter(None, (ultima["fecha"] if ultima else None, last_movement)), default=None),
+                "fecha_minima": floor,
                 "frescura": dates.freshness(ultima["fecha"], dates.today_local(now)) if ultima else None,
             },
             "meta": build_meta(),
@@ -145,34 +148,40 @@ def build_router(guard: AdminGuard, trm_provider: TrmProvider | None = None) -> 
         )
 
     @router.post("/movimiento", status_code=201, dependencies=admin)
-    def post_movimiento(m: Movimiento):
-        with get_conn() as conn:
-            prepared = write_movement(conn, m)
+    def post_movimiento(m: Movimiento, idempotency_key: str | None = _IDEMPOTENCY_KEY):
+        def write():
+            with get_conn() as conn:
+                prepared = write_movement(conn, m)
+            log.info(
+                "movimiento persona=%r tipo=%s retiro_total=%s monto=%s cuotas=%.4f fecha=%s valuacion=%s",
+                prepared.persona, m.tipo, m.retiro_total, m.monto, prepared.calculated.cuotas, m.fecha, m.fondo.valor_total,
+            )
+            return _ok(messages.movimiento_guardado(m.tipo, prepared.persona, m.monto, m.retiro_total))
 
-        log.info(
-            "movimiento persona=%r tipo=%s retiro_total=%s monto=%s cuotas=%.4f fecha=%s valuacion=%s",
-            prepared.persona, m.tipo, m.retiro_total, m.monto, prepared.calculated.cuotas, m.fecha, m.fondo.valor_total,
-        )
-        return _ok(messages.movimiento_guardado(m.tipo, prepared.persona, m.monto, m.retiro_total))
+        return idempotent.run("movimiento", idempotency_key, write)
 
     @router.post("/fondo", status_code=201, dependencies=admin)
-    def post_fondo(f: Fondo):
-        with get_conn() as conn:
-            valuation = write_valuation(conn, f)
+    def post_fondo(f: Fondo, idempotency_key: str | None = _IDEMPOTENCY_KEY):
+        def write():
+            with get_conn() as conn:
+                valuation = write_valuation(conn, f)
+            log.info(
+                "valuacion valor_total=%s precio_cuota=%.6f cuotas_circ=%.4f fecha=%s",
+                f.valor_total, valuation.precio_cuota, valuation.cuotas_circ, f.fecha,
+            )
+            return _ok(messages.valuacion_guardada(f.valor_total))
 
-        log.info(
-            "valuacion valor_total=%s precio_cuota=%.6f cuotas_circ=%.4f fecha=%s",
-            f.valor_total, valuation.precio_cuota, valuation.cuotas_circ, f.fecha,
-        )
-        return _ok(messages.valuacion_guardada(f.valor_total))
+        return idempotent.run("fondo", idempotency_key, write)
 
     @router.post("/participante", status_code=201, dependencies=admin)
-    def post_participante(p: Participante):
-        with get_conn() as conn:
-            nombre = write_participant(conn, p)
+    def post_participante(p: Participante, idempotency_key: str | None = _IDEMPOTENCY_KEY):
+        def write():
+            with get_conn() as conn:
+                nombre = write_participant(conn, p)
+            log.info("participante nombre=%r accion=%s fecha=%s", nombre, p.accion, p.fecha)
+            return _ok(messages.participante_guardado(nombre, p.accion))
 
-        log.info("participante nombre=%r accion=%s fecha=%s", nombre, p.accion, p.fecha)
-        return _ok(messages.participante_guardado(nombre, p.accion))
+        return idempotent.run("participante", idempotency_key, write)
 
     @router.get("/export")
     def export_xlsx():

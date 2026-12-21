@@ -123,7 +123,7 @@ def test_the_failure_map_stays_bounded_and_a_blocked_client_stays_blocked(monkey
     assert blocked.value.status_code == 429
 
 
-def test_when_every_tracked_client_is_blocked_a_newcomer_is_not_tracked(monkeypatch):
+def test_when_every_tracked_client_is_blocked_newcomers_share_one_blocked_counter(monkeypatch):
     from app import auth
 
     monkeypatch.setattr(auth, "AUTH_MAX_TRACKED", 3)
@@ -133,6 +133,22 @@ def test_when_every_tracked_client_is_blocked_a_newcomer_is_not_tracked(monkeypa
         for _ in range(config.AUTH_MAX_FAILS):
             fail_once(guard, ip)
 
-    fail_once(guard, "10.7.0.4")
+    for n in range(config.AUTH_MAX_FAILS):
+        fail_once(guard, f"10.7.1.{n}")
 
+    with pytest.raises(HTTPException) as blocked:
+        guard.require_admin(SimpleNamespace(client=SimpleNamespace(host="10.7.2.1"), headers={}), "wrong")
+    assert blocked.value.status_code == 429
+    assert int(blocked.value.headers["Retry-After"]) > 0
     assert sorted(guard._fails) == ["10.7.0.1", "10.7.0.2", "10.7.0.3"]
+
+
+def test_a_blocked_client_gets_retry_after_in_seconds(monkeypatch):
+    monkeypatch.setenv("ADMIN_PASSWORD", "s3cret")
+    guard = AdminGuard(load_settings())
+    for _ in range(config.AUTH_MAX_FAILS):
+        fail_once(guard, "10.6.0.1")
+
+    with pytest.raises(HTTPException) as blocked:
+        guard.require_admin(SimpleNamespace(client=SimpleNamespace(host="10.6.0.1"), headers={}), "wrong")
+    assert 0 < int(blocked.value.headers["Retry-After"]) <= config.AUTH_WINDOW_S

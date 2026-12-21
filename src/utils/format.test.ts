@@ -2,6 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { COP, compact, compactCop, compactUsd, fmt, fmt0, fmtN, fmtQuota, fmtRate, fmtRate0, fmtShare, fmtSigned, fmtSignedPct, fmtQuotaUsd, isShownZero } from './format';
 
 describe('money formatting', () => {
+  it('a positive gain that prints as zero or one keeps a plus and no color', () => {
+    expect(fmtSigned(0.004, fmt)).toBe('+US$ 0,00');
+    expect(fmtSigned(0.4, fmt0)).toBe('+US$ 0');
+    expect(fmtSigned(0.6, fmt0)).toBe('+US$ 1');
+    expect(fmtSigned(-0.4, fmt0)).toBe('+US$ 0');
+  });
+
   it('prefixes USD amounts with US$', () => {
     expect(fmt0(22484.52)).toBe('US$ 22.485');
     expect(fmt(1234.5)).toBe('US$ 1.234,50');

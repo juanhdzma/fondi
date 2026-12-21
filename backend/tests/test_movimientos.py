@@ -207,3 +207,29 @@ def test_an_aporte_whose_cop_and_rate_disagree_is_rejected_and_nothing_is_saved(
     assert r.status_code == 400
     assert "no son coherentes" in r.json()["detail"]
     assert db_rows("movimientos") == [] and db_rows("historial_fondo") == []
+
+
+@pytest.mark.parametrize("sent,field,expected", [
+    ({"monto_cop": 400000, "trm_dia": 0}, "trm_dia", 4000),
+    ({"monto_cop": 0, "trm_dia": 4000}, "monto_cop", 400000),
+])
+def test_a_contribution_with_only_one_side_of_the_conversion_derives_the_other(client, sent, field, expected):
+    body = {k: v for k, v in aporte(monto=100).items() if k not in ("monto_cop", "trm_dia")}
+
+    r = client.post("/api/movimiento", headers=ADMIN, json={**body, **sent})
+
+    assert r.status_code == 201
+    assert db_rows("movimientos")[0][field] == pytest.approx(expected)
+
+
+@pytest.mark.parametrize("amount", [0.01, 0.5, 0.99])
+def test_amounts_under_one_dollar_preview_and_save_without_a_server_error(client, amount):
+    body = aporte(monto=amount, monto_cop=0, trm_dia=4000, fondo={"valor_total": amount, "trm": 4000})
+
+    preview = client.post("/api/movimiento/preview", json={
+        "persona": "Ana", "tipo": "aporte", "monto": amount, "valor_total": amount, "trm_dia": 4000,
+    })
+    saved = client.post("/api/movimiento", headers=ADMIN, json=body)
+
+    assert (preview.status_code, saved.status_code) == (200, 201)
+    assert db_rows("movimientos")[0]["cuotas"] == pytest.approx(amount)

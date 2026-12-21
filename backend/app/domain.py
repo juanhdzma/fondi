@@ -1,3 +1,4 @@
+import math
 import unicodedata
 from dataclasses import dataclass
 
@@ -21,6 +22,10 @@ TRM_FALLBACK = 1.0
 MIN_FECHA = "2000-01-01"
 COP_COHERENCE_TOLERANCE = 0.01
 COP_COHERENCE_MIN = 1.0
+# What a total withdrawal pays may differ from shares x price (fees, rounding) but not by much: a stale
+# "Retirar todo" amount is the usual cause of a larger gap.
+RETIRO_TOTAL_TOLERANCE = 0.10
+RETIRO_TOTAL_TOLERANCE_MIN = 1.0
 
 APORTE, RETIRO = "aporte", "retiro"
 AGREGAR, QUITAR, OCULTAR, MOSTRAR = "agregar", "quitar", "ocultar", "mostrar"
@@ -146,9 +151,19 @@ def _retiro_total(monto, valor_fondo, cuotas_actuales, cuotas_persona):
     return _with_prices(monto / cuotas_persona, -cuotas_persona, cuotas_nuevas, valor_fondo)
 
 
+def _flag(tipo: str, flag: str) -> bool:
+    return TIPO_FLAGS.get(tipo, {}).get(flag, False)
+
+
 def validate_retiro_total(tipo: str, retiro_total: bool) -> None:
-    if retiro_total and tipo != RETIRO:
+    if retiro_total and not _flag(tipo, "permite_retiro_total"):
         raise DomainError(messages.retiro_total_solo_retiro())
+
+
+def validate_retiro_total_monto(monto: float, cuotas: float, precio: float) -> None:
+    expected = cuotas * precio
+    if abs(monto - expected) > max(RETIRO_TOTAL_TOLERANCE_MIN, expected * RETIRO_TOTAL_TOLERANCE):
+        raise DomainError(messages.retiro_total_monto_desactualizado(expected, monto))
 
 
 # A withdrawal for more shares than the person holds leaves them negative and, the log being
@@ -179,7 +194,7 @@ def calcular_valuacion(valor_total: float, cuotas_circ: float) -> ValuacionCalcu
 # record would be counted by the shares but ordered before it, leaving the current state inconsistent.
 # An import is exempt.
 def validate_not_before(fecha: str, latest: str | None, subject: str, shown: str) -> None:
-    if latest is not None and fecha < latest:
+    if latest is not None and fecha < latest.removesuffix("T00:00"):
         raise DomainError(messages.fecha_anterior(subject, shown))
 
 
@@ -205,12 +220,12 @@ def validate_cuotas_sign(tipo: str, cuotas: float) -> None:
 
 # A contribution's COP is its cost: without it the peso gain cannot be computed.
 def validate_aporte_cop(tipo: str, monto_cop: float) -> None:
-    if tipo == APORTE and monto_cop <= 0:
+    if _flag(tipo, "requiere_conversion") and monto_cop <= 0:
         raise DomainError(messages.aporte_sin_cop())
 
 
 def validate_aporte_conversion(tipo: str, monto_cop: float, trm_dia: float) -> None:
-    if tipo == APORTE and monto_cop <= 0 and trm_dia <= 0:
+    if _flag(tipo, "requiere_conversion") and monto_cop <= 0 and trm_dia <= 0:
         raise DomainError(messages.aporte_sin_conversion())
 
 
@@ -250,7 +265,7 @@ def build_avisos(total_cuotas: float, ultima_cuotas_circ: float | None) -> list[
 
 
 def share_pct(part: float, total: float) -> float:
-    return max(0, part) / total * 100 if total > 0 else 0.0
+    return max(0, part) / total * 100 if has_shares(total) and has_shares(part) else 0.0
 
 
 def current_price(snapshot: dict | None) -> float:
@@ -263,7 +278,8 @@ def money_gain(value: float, cop: bool = False) -> float:
 
 
 def pct_of(gain: float, capital: float, default: float | None = None):
-    return gain / capital * 100 if capital > 0 else default
+    pct = gain / capital * 100 if capital > 0 else default
+    return pct if pct is None or math.isfinite(pct) else default
 
 
 def period_gain_pct(start_gain: float, end_gain: float, end_value: float):

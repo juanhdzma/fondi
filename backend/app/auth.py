@@ -1,5 +1,6 @@
 import ipaddress
 import logging
+import math
 import secrets
 import threading
 import time
@@ -33,6 +34,7 @@ class AdminGuard:
         self._trust_proxy = settings.trust_proxy
         self._fails: dict[str, tuple[int, float]] = {}
         self._purged_at = float("-inf")
+        self._overflow: tuple[int, float] = (0, 0.0)
         self._lock = threading.Lock()
 
     def client_ip(self, request: Request) -> str:
@@ -51,16 +53,21 @@ class AdminGuard:
             del self._fails[stale]
 
     # A bounded map: a flood of distinct /64 prefixes cannot grow it without limit. When full it forgets the
-    # oldest counter that is not blocked yet; if every one is blocked a newcomer is simply not tracked.
-    def _record_failure(self, key: str, attempts: int, since: float, now: float) -> None:
-        if key not in self._fails and len(self._fails) >= AUTH_MAX_TRACKED:
-            self._purged_at = float("-inf")
-            self._purge_expired(now)
+    # oldest counter that is not blocked yet; if every one is blocked, newcomers share one overflow counter so
+    # the limit still applies to them (failing open here let an attacker with 10,000 prefixes guess for free).
+    def _is_overflow(self, key: str, now: float) -> bool:
+        if key in self._fails or len(self._fails) < AUTH_MAX_TRACKED:
+            return False
+        self._purge_expired(now)
+        return len(self._fails) >= AUTH_MAX_TRACKED and all(n >= AUTH_MAX_FAILS for n, _ in self._fails.values())
+
+    def _record_failure(self, key: str, attempts: int, since: float, overflow: bool) -> None:
+        if overflow:
+            self._overflow = (attempts + 1, since)
+            return
+        if key not in self._fails:
             while len(self._fails) >= AUTH_MAX_TRACKED:
-                victim = next((k for k, (n, _) in self._fails.items() if n < AUTH_MAX_FAILS), None)
-                if victim is None:
-                    return
-                del self._fails[victim]
+                del self._fails[next(k for k, (n, _) in self._fails.items() if n < AUTH_MAX_FAILS)]
         self._fails[key] = (attempts + 1, since)
 
     # compare_digest on str raises TypeError for non-ASCII keys (an "ñ" gave a 500 instead of a 401). HTTP headers
@@ -68,21 +75,25 @@ class AdminGuard:
     # UTF-8 bytes of the key (the browser cannot put a character above U+00FF in a header any other way).
     def require_admin(self, request: Request, x_admin_key: str = Header(default="")):
         ip = self.client_ip(request)
-        key = rate_limit_key(ip)
         now = time.monotonic()
 
         with self._lock:
-            attempts, since = self._fails.get(key, (0, now))
+            key = rate_limit_key(ip)
+            overflow = self._is_overflow(key, now)
+            attempts, since = self._overflow if overflow else self._fails.get(key, (0, now))
             if now - since > AUTH_WINDOW_S:
                 attempts, since = 0, now
             if attempts >= AUTH_MAX_FAILS:
                 if attempts == AUTH_MAX_FAILS:
-                    self._fails[key] = (attempts + 1, since)
+                    self._record_failure(key, attempts, since, overflow)
                     log.warning("auth bloqueada ip=%r", ip)
-                raise HTTPException(status_code=429, detail=http_messages.TOO_MANY_ATTEMPTS)
+                retry_after = max(1, math.ceil(AUTH_WINDOW_S - (now - since)))
+                raise HTTPException(
+                    status_code=429, detail=http_messages.TOO_MANY_ATTEMPTS, headers={"Retry-After": str(retry_after)},
+                )
 
             if not secrets.compare_digest(x_admin_key.encode("latin-1", "replace"), self._password.encode()):
                 self._purge_expired(now)
-                self._record_failure(key, attempts, since, now)
+                self._record_failure(key, attempts, since, overflow)
                 log.warning("auth fallida ip=%r intentos=%d", ip, attempts + 1)
                 raise HTTPException(status_code=401, detail=http_messages.WRONG_KEY)

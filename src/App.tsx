@@ -30,6 +30,7 @@ export function App() {
 
   const refresh = useCallback(async (options?: { trm?: boolean }) => {
     const result = await fetchAll({ ...options, onTrm: () => setRevision(value => value + 1) });
+    if (result.superseded) return '';
     setError(result.error || '');
     if (!result.error) setLoaded(true);
     void result.trm.then(info => info && setTrmCached(info.cached));

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { currentTrm, fetchFundPreview, postFondo } from '../../../api/backend';
 import type { FundPreview } from '../../../state/state';
 import { errorMessage } from '../../../utils/error-message';
@@ -9,7 +9,7 @@ import { useDateTimePick } from '../shared/useDateTimePick';
 import { usePreview } from '../shared/usePreview';
 
 export function useFundForm(actions: AdminActions, adminKey: string) {
-  const { status, clearError, mutate } = actions;
+  const { status, clearError, run, save, mutate } = actions;
   const pick = useDateTimePick();
   const [value, setValue] = useState('');
 
@@ -22,19 +22,14 @@ export function useFundForm(actions: AdminActions, adminKey: string) {
     clearError('fund');
   }, [value]);
 
-  const asking = useRef(false);
-
-  const request = async () => {
-    if (asking.current) return;
-    asking.current = true;
-    try {
-      await ask();
-    } finally {
-      asking.current = false;
-    }
+  const payload = () => ({ ...(pick.fecha && { fecha: pick.fecha }), valor_total: totalValue, trm: currentTrm() });
+  const saved = () => {
+    setValue('');
+    pick.reset();
   };
 
-  const ask = async () => {
+  // One busy flag covers the preview and the save: a second click during either is ignored.
+  const request = () => run('fund', async () => {
     if (!value) return status('fund', 'Ingresa el valor del fondo', 'err');
     if (pick.error) return status('fund', pick.error, 'err');
     try {
@@ -44,16 +39,12 @@ export function useFundForm(actions: AdminActions, adminKey: string) {
     } catch (failure) {
       return status('fund', errorMessage(failure), 'err');
     }
-    return submit();
-  };
+    await save('fund', SAVING, () => postFondo(payload(), adminKey), saved);
+  });
 
   const submit = async () => {
     setConfirming(false);
-    const payload = { ...(pick.fecha && { fecha: pick.fecha }), valor_total: totalValue, trm: currentTrm() };
-    await mutate('fund', SAVING, () => postFondo(payload, adminKey), () => {
-      setValue('');
-      pick.reset();
-    });
+    await mutate('fund', SAVING, () => postFondo(payload(), adminKey), saved);
   };
 
   return { value, setValue, pick, totalValue, preview, confirming, setConfirming, request, submit };

@@ -2,7 +2,7 @@
 import { act, cleanup } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EMPTY_META, S } from '../../../state/state';
-import { APORTE, mount, person, RETIRO } from './useMovementForm.kit';
+import { APORTE, mount, person, RETIRO } from '../../../test/movement-form-kit';
 
 const api = vi.hoisted(() => ({
   postMovimiento: vi.fn(),
@@ -95,18 +95,6 @@ describe('useMovementForm steps', () => {
     await act(() => result.current.form.goToStep(3));
     expect(result.current.form.step).toBe(3);
     expect(result.current.actions.statuses.movement?.message ?? '').toBe('');
-  });
-
-  it('step 3 stops a total withdrawal whose figures changed since it was chosen and asks to choose it again', async () => {
-    const { result, rerender } = mount();
-    act(() => { result.current.form.selectType('retiro'); result.current.form.chooseWithdrawMode('all'); });
-    S.participantes = [person('Ana', 700), person('Beto', 330)];
-    rerender();
-    await act(() => result.current.form.goToStep(3));
-    expect(result.current.form.step).toBe(2);
-    expect(result.current.form.withdrawAll).toBe(false);
-    expect(api.fetchMovementPreview).not.toHaveBeenCalled();
-    await vi.waitFor(() => expect(result.current.actions.statuses.movement?.message).toContain('cambiaron'));
   });
 
   it('step 3 lets a total withdrawal through while its figures are the ones that were chosen', async () => {

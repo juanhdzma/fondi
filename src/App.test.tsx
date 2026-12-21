@@ -53,6 +53,21 @@ describe('App', () => {
     expect(screen.getByRole('button', { name: 'recargar' })).toBeTruthy();
   });
 
+  it('a superseded load is ignored: it neither shows an error nor reveals the views before the real load answers', async () => {
+    let finish!: (value: unknown) => void;
+    api.fetchAll
+      .mockResolvedValueOnce({ error: 'boom', trm: Promise.resolve(null) })
+      .mockResolvedValueOnce({ error: null, superseded: true, trm: Promise.resolve(null) })
+      .mockReturnValue(new Promise(resolve => { finish = resolve; }));
+    render(<App />);
+    expect((await screen.findAllByText('boom')).length).toBe(3);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Reintentar' })[0]);
+    await waitFor(() => expect(api.fetchAll).toHaveBeenCalledTimes(2));
+
+    expect(screen.queryByText('vista resumen')).toBeNull();
+    finish({ error: null, trm: Promise.resolve(null) });
+  });
+
   it('the theme buttons switch the theme and report which one is on', async () => {
     api.fetchAll.mockResolvedValue({ error: null, trm: Promise.resolve(null) });
     render(<App />);

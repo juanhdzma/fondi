@@ -83,5 +83,5 @@ def load_settings() -> Settings:
         log_level=_log_level(env("LOG_LEVEL", "INFO")),
         app_version=env("APP_VERSION", "dev"),
         enable_docs=env("ENABLE_DOCS", "").strip().lower() in ("1", "true", "yes"),
-        allowed_hosts=[h.strip() for h in env("ALLOWED_HOSTS", "").split(",") if h.strip()],
+        allowed_hosts=[h.strip().lower() for h in env("ALLOWED_HOSTS", "").split(",") if h.strip()],
     )

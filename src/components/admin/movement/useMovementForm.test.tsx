@@ -3,7 +3,7 @@ import { act, cleanup } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EMPTY_META, S } from '../../../state/state';
 import { fmtN } from '../../../utils/format';
-import { APORTE, mount, person, RETIRO } from './useMovementForm.kit';
+import { APORTE, mount, person, RETIRO } from '../../../test/movement-form-kit';
 
 const api = vi.hoisted(() => ({
   postMovimiento: vi.fn(async () => ({ ok: true, message: 'Aporte guardado' })),
@@ -131,22 +131,25 @@ describe('useMovementForm', () => {
     expect(result.current.form.usd).toBe(fmtN(660));
   });
 
-  it('a total withdrawal whose figures changed since it was chosen is not sent: the person must choose it again', async () => {
+  it('sends the person that was picked, not the first one, and refuses to send when nobody is eligible', async () => {
     const { result, rerender } = mount();
-    act(() => { result.current.form.selectType('retiro'); result.current.form.chooseWithdrawMode('all'); });
-    S.participantes = [person('Ana', 700), person('Beto', 330)];
-    rerender();
+    act(() => {
+      result.current.form.selectPerson('Beto');
+      result.current.form.setUsd('100');
+      result.current.form.setCop('400000');
+      result.current.form.setFundAfter('1.100');
+    });
     await act(() => result.current.form.submit());
-    expect(api.postMovimiento).not.toHaveBeenCalled();
-    expect(result.current.form.withdrawAll).toBe(false);
-    await vi.waitFor(() => expect(result.current.actions.statuses.movement?.message).toContain('cambiaron'));
-  });
+    expect(api.postMovimiento).toHaveBeenCalledWith(expect.objectContaining({ persona: 'Beto' }), 'key');
 
-  it('a total withdrawal whose person has no shares left is not sent either', async () => {
-    const { result, rerender } = mount();
-    act(() => { result.current.form.selectType('retiro'); result.current.form.chooseWithdrawMode('all'); });
-    S.participantes = [{ ...person('Ana', 0), retiro_total: null }, person('Beto', 330)];
+    api.postMovimiento.mockClear();
+    S.participantes = [];
     rerender();
+    act(() => {
+      result.current.form.setUsd('100');
+      result.current.form.setCop('400000');
+      result.current.form.setFundAfter('1.100');
+    });
     await act(() => result.current.form.submit());
     expect(api.postMovimiento).not.toHaveBeenCalled();
   });

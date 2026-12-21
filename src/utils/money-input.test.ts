@@ -71,6 +71,20 @@ describe('fmtMoneyInput edge cases', () => {
   });
 });
 
+describe('a field with no digit', () => {
+  it.each([',', '.', ',,', ' ', 'abc', '$ ,'])('%j is cleared, so it never reads as a zero amount', text => {
+    const el = fakeInput(text);
+    fmtMoneyInput(el, 2);
+    expect(el.value).toBe('');
+  });
+
+  it('a zero typed on purpose is kept', () => {
+    const el = fakeInput('0');
+    fmtMoneyInput(el, 2);
+    expect(el.value).toBe('0');
+  });
+});
+
 describe('parseMoneyValue', () => {
   it('parses the controlled React input value', () => {
     expect(parseMoneyValue('1.234,56')).toBe(1234.56);

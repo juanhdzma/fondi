@@ -24,11 +24,11 @@ Business logic lives in the backend: it validates and normalizes names and dates
 | Endpoint | Auth | Does |
 |---|---|---|
 | `GET /api/health` | no | `{ok: true}` for the container healthcheck. It runs a `SELECT 1` and answers `503` when the database file became unreadable. A volume remounted read-only keeps answering `200` (only the writes fail): the startup write probe covers a volume that is read-only from the start. |
-| `GET /api/all` | no | `{ahora, fondo, meta, avisos, participantes_resumen}`, three reads in one read transaction and no tables. `ahora` is Colombia's clock, used to prefill custom dates. `fondo` is `{ultima: {valor_total}, fecha_minima, frescura}`: the latest value, the date of the newest valuation (a write dated before it is rejected, so the date picker's `min`) and the freshness sentence with its stale flag. `meta` has the movement types with their labels, tone and flags (`requiere_conversion`, `permite_retiro_total`), the total-withdrawal labels, the default type, the "all types" and "everyone" filter labels, the participant state labels, the lock warning sentence, the search length, the movement and chart periods with their defaults and `rangos_hero` with its default; `avisos` is a list of `{codigo, mensaje}` (for example `cuotas_inconsistentes`); `participantes_resumen` is the "2 activos · 1 oculto" line. |
+| `GET /api/all` | no | `{ahora, fondo, meta, avisos, participantes_resumen}`, three reads in one read transaction and no tables. `ahora` is Colombia's clock, used to prefill custom dates. `fondo` is `{ultima: {valor_total}, fecha_minima, frescura}`: the latest value, the newest date among the latest valuation and the latest movement (a write dated before it is rejected, so the date picker's `min`) and the freshness sentence with its stale flag. `meta` has the movement types with their labels, tone and flags (`requiere_conversion`, `permite_retiro_total`), the total-withdrawal labels, the default type, the "all types" and "everyone" filter labels, the participant state labels, the lock warning sentence, the search length, the movement and chart periods with their defaults and `rangos_hero` with its default; `avisos` is a list of `{codigo, mensaje}` (for example `cuotas_inconsistentes`); `participantes_resumen` is the "2 activos · 1 oculto" line. |
 | `GET /api/participantes` | no | Everyone known (active plus anyone with movements): `nombre`, `activo`, `oculto`, `elegible` (who the movement form offers), `cuotas`, `valor_actual`, `posicion` (rank by shares among the visible, `null` if hidden) and `retiro_total` (`{monto, valor_total_despues}` prefill, `null` without shares). |
 | `GET /api/participantes/{nombre}?trm=` | no | The person panel: `estado` and its label, `resumen`, `aviso`, `participacion_pct`, `lados` (USD and COP: amount, put in, gain, return and their titles and labels) and `periodos` (`week`, `month`, `year` points with gaps, their labels, `span_texto` and the `actual` flag). `404` for a name never seen. A hidden person's panel still answers: hiding is presentation only, and every read is public. |
 | `GET /api/movimientos/vista?persona=&tipo=&q=&periodo=` | no | The Movimientos screen: `participantes` (chips by shares, with `activo`) and `grupos` by month (`titulo`, `anio`, `conteo`), newest first, each movement with its `id`, signed amount and its `etiqueta_tipo`, `cuando` and `detalle` texts. `tipo` and `periodo` are validated (`400`); a period of months counts calendar months and clamps the day. Rows on the same date come newest first. |
-| `GET /api/resumen?trm=` | no | The Resumen screen already resolved (`app/summary.py`): current value in USD and COP, contributed, gain and return in USD and COP, share price, the four sparkline series, the visible participants (more than the share tolerance, by shares descending) each with share %, value, returns and gain series, `oculto_pct` and the setup `pasos`. `trm` is optional: absent or not positive, it uses the last valuation's rate, else 1. The frontend sends `trm` only when `S.trmReal`. |
+| `GET /api/resumen?trm=` | no | The Resumen screen already resolved (`app/summary.py`): current value in USD and COP, contributed, gain and return in USD and COP, share price, the four sparkline series, the visible participants (more than the share tolerance, by shares descending) each with share %, value, returns and gain series, `oculto_pct` and the setup `pasos`. `trm` is optional: absent, it uses the last valuation's rate, else 1; `0` or less answers `422`. The frontend sends `trm` only when `S.trmReal`. |
 | `GET /api/grafica/hero?trm=` | no | The hero chart already resolved (`app/hero.py`): for each range (`1W`, `2W`, `1M`, `3M`, `6M`, `1A`, `todo`) the `puntos` (real date `fecha`, axis date `eje`, `ganancia_periodo` and the change against the first point), the range's `cambio_pct`, `cambio_cop_pct` and `cambio_trm_pct`, and the `spots` (min, max and where today falls) of the USD, COP and TRM tiles. Above 150 points it downsamples with LTTB. |
 | `GET /api/trm` | no | `{trm, fresca}`: the COP/USD rate from datos.gov.co, cached an hour in memory. `fresca: false` means the source failed and this is the last good rate, served for at most 7 days; `502` if there never was one or it is older. |
 | `POST /api/movimiento/conversion` | no | Body `{monto, monto_cop?, trm_dia?, trm?}`: the COP and the applied rate derived from whichever the person typed, and the warning sentence when the rate is far from today's `trm`. |
@@ -36,7 +36,7 @@ Business logic lives in the backend: it validates and normalizes names and dates
 | `GET /api/fondo/preview?valor_total=` | no | The share price a valuation would give, its change against the current price and `aviso`; `400` when there is history but no shares. |
 | `GET /api/export` | no | The three tables as `.xlsx`. Public like every read; the measured cost and why the proxy should rate-limit it are in DEPLOYMENT.md. |
 | `POST /api/auth/verify` | `X-Admin-Key` | Checks the key without writing. |
-| `POST /api/movimiento` | `X-Admin-Key` | `{fecha?, persona, tipo, monto, monto_cop?, trm_dia?, retiro_total, fondo: {valor_total, trm}}`. An aporte needs `monto_cop` or `trm_dia`; without `fecha` the backend stamps the Colombian time. Inserts the movement and the valuation after it in one transaction. |
+| `POST /api/movimiento` | `X-Admin-Key` | Every write (`/movimiento`, `/fondo`, `/participante`) accepts an `Idempotency-Key` header (up to 100 characters): the same key on the same endpoint within 10 minutes answers the first result and inserts nothing again, so the browser can retry a save whose answer was lost. `{fecha?, persona, tipo, monto, monto_cop?, trm_dia?, retiro_total, fondo: {valor_total, trm}}`. An aporte needs `monto_cop` or `trm_dia`; without `fecha` the backend stamps the Colombian time. Inserts the movement and the valuation after it in one transaction. |
 | `POST /api/fondo` | `X-Admin-Key` | `{fecha?, valor_total, trm}`: a valuation with no movement. |
 | `POST /api/participante` | `X-Admin-Key` | `{fecha?, nombre, accion}`. |
 | `POST /api/import` | `X-Admin-Key` | Replaces the three tables from an `.xlsx` (multipart field `file`). |
@@ -49,7 +49,7 @@ Business logic lives in the backend: it validates and normalizes names and dates
 - Every error is `{"detail": "<text>"}` in Spanish:
   - `422`: `"<Etiqueta>: <mensaje>"`, several joined with `"; "`. Unknown fields are `"Campo no permitido: x"`, a bad `tipo` or `accion` lists the valid options, and a malformed body says so.
   - `400`: a business rule (`DomainError`), such as a withdrawal above the person's shares, a valuation with history but no shares, no TRM available, or an invalid import file.
-  - `401` wrong key, `413` body or file too large, `429` too many failed logins, `503` database locked or unreadable and `500` for anything unexpected (same `{"detail"}` shape, the traceback only in the log).
+  - `401` wrong key, `413` body or file too large, `429` too many failed logins (with `Retry-After`: seconds left in the window), `503` database locked or unreadable and `500` for anything unexpected (same `{"detail"}` shape, the traceback only in the log).
   - `404` and `405` answer "No encontrado" and "Método no permitido".
 
 ## Project structure
@@ -57,14 +57,13 @@ Business logic lives in the backend: it validates and normalizes names and dates
 ```
 index.html                 Vite shell
 LICENSE, README.md         AGPL-3.0 and the project overview
-.github/                   The CI workflow and SECURITY.md (how to report a vulnerability)
+.github/                   The CI workflow (workflows/docker.yml: tests, image smoke test and publishing to GHCR) and SECURITY.md (how to report a vulnerability)
 package.json, package-lock.json, vite.config.ts, tsconfig*.json  Frontend build, tests and typecheck (the tsconfig files and the playwright config are in the CI paths filter)
 .dockerignore              What the image build context leaves out
 CLAUDE.md                  Guide for Claude Code: commands, invariants and the reasons behind them
 docs/                      This documentation (ARCHITECTURE, DEPLOYMENT, DEVELOPMENT) and the README screenshots in docs/img
 docker-compose.yml         Local build and the published image on :8080, with the container hardening
 .env.example               Deploy-time variables, documented in DEPLOYMENT.md
-.github/workflows/docker.yml  Tests, image smoke test and publishing to GHCR
 public/                    Icons and theme.js (applies the saved theme before first paint)
 src/
   main.tsx, App.tsx        Entry point; data refresh, navigation, theme toggle and load errors
@@ -137,7 +136,7 @@ Invariants the code relies on:
 - Every read comes back `ORDER BY fecha, id` and the backend resolves "latest" by that order; the frontend resolves nothing.
 - A movement and the valuation right after it are inserted in one transaction.
 - A withdrawal can't take a person below zero shares (`400`), except through an import, which loads history as-is.
-- A total withdrawal (`retiro_total: true`) burns exactly the shares the person holds in the DB; `monto` is what they actually received. Below `1e-6` shares (`TOLERANCIA_CUOTAS`, backend only), a person or the fund counts as empty.
+- A total withdrawal (`retiro_total: true`) burns exactly the shares the person holds in the DB; `monto` is what they actually received, and it must stay within 10 % (at least US$ 1) of shares x the current price (`RETIRO_TOTAL_TOLERANCE`): a stale "Retirar todo" amount is rejected by the backend with the figure to expect, so the frontend keeps no copy of that rule. Below `1e-6` shares (`TOLERANCIA_CUOTAS`, backend only), a person or the fund counts as empty.
 - Every contribution has a COP amount above zero, since COP gains use it as the cost. A withdrawal stores `monto * fondo.trm` and that rate; the server ignores any COP figures the client sends. Older withdrawal rows with 0 may exist, and the frontend falls back for them.
 - Names are trimmed, 1 to 80 characters, with no control characters; dates must be real and are stored as `YYYY-MM-DD` or `YYYY-MM-DDTHH:MM[:SS]`. The import applies the same functions.
 

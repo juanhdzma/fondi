@@ -49,6 +49,36 @@ describe('useFundForm', () => {
     expect(result.current.form.pick.mode).toBe('now');
   });
 
+  it('two requests in a row make one preview and one write, and the form is busy while it asks', async () => {
+    let release!: (value: unknown) => void;
+    api.fetchFundPreview.mockReturnValue(new Promise(resolve => { release = resolve; }));
+    const { result } = mount();
+    act(() => result.current.form.setValue('1.250'));
+
+    let first!: Promise<unknown>;
+    act(() => { first = result.current.form.request(); });
+    expect(result.current.actions.busy).toBe('fund');
+    await act(() => result.current.form.request());
+    await act(async () => {
+      release({ precio_cuota: 1, cambio_pct: 0, aviso: null });
+      await first;
+    });
+
+    expect(api.fetchFundPreview).toHaveBeenCalledTimes(1);
+    expect(api.postFondo).toHaveBeenCalledTimes(1);
+    expect(result.current.actions.busy).toBe('');
+  });
+
+  it('a network failure on the save says it may already be stored', async () => {
+    api.postFondo.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    const { result } = mount();
+    act(() => result.current.form.setValue('1.250'));
+    await act(() => result.current.form.request());
+
+    expect(result.current.actions.statuses.fund?.message).toContain('No supe si se guardó');
+    expect(result.current.form.value).toBe('1.250');
+  });
+
   it('asks for the value and for a date before calling the backend', async () => {
     const { result } = mount();
     await act(() => result.current.form.request());

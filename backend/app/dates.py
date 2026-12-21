@@ -11,8 +11,8 @@ BOGOTA = dt.timezone(dt.timedelta(hours=-5))
 _FECHA = re.compile(r"(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2}(?::\d{2})?))?", re.ASCII)
 
 
-# Seconds equal to :00 are dropped so the same instant is always the same text: the stored text is what
-# ORDER BY and the not-before check compare.
+# Seconds equal to :00 and a midnight time are dropped so the same instant is always the same text: the
+# stored text is what ORDER BY and the not-before check compare.
 def normalize_fecha(value: str) -> str:
     match = _FECHA.fullmatch(str(value).strip())
     try:
@@ -26,7 +26,7 @@ def normalize_fecha(value: str) -> str:
     if match[1] < MIN_FECHA:
         raise DomainError(messages.fecha_antigua(MIN_FECHA))
     time = match[2].removesuffix(":00") if match[2] and len(match[2]) == 8 else match[2]
-    return f"{match[1]}T{time}" if time else match[1]
+    return f"{match[1]}T{time}" if time and time != "00:00" else match[1]
 
 
 def utc_now() -> dt.datetime:

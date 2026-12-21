@@ -6,6 +6,10 @@ export function fmtMoneyInput(el: HTMLInputElement, decimals: number) {
   let raw = el.value.replace(/[^\d,]/g, '');
   const parts = raw.split(',');
   if (parts.length > 2) raw = parts[0] + ',' + parts.slice(1).join('');
+  if (!/\d/.test(raw)) {
+    el.value = '';
+    return;
+  }
   const whole = (raw.split(',')[0] || '').replace(/^0+(?=\d)/, '');
   const intStr = whole.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
   const decStr = decimals > 0 && raw.includes(',') ? ',' + (raw.split(',')[1] || '').slice(0, decimals) : '';

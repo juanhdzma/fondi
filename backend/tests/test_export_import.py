@@ -1,7 +1,9 @@
 import io
 
+import pytest
 from openpyxl import load_workbook
 
+from app.db import get_conn, insert_row
 from app.xlsx import build_workbook
 
 from .helpers import ADMIN, HIST_HEADER, MOV_HEADER, XLSX, db_all, db_rows, xlsx_bytes
@@ -25,7 +27,7 @@ def test_export_xlsx(client):
     assert wb.sheetnames == ["historial_fondo", "movimientos", "participantes_config"]
     rows = list(wb["movimientos"].iter_rows(values_only=True))
     assert rows[0] == ("fecha", "persona", "tipo", "monto", "precio_cuota_dia", "cuotas", "monto_cop", "trm_dia")
-    assert rows[1] == ("2026-01-10T00:00", "Patico", "aporte", 100, 1, 100, 330000, 3300)
+    assert rows[1] == ("2026-01-10", "Patico", "aporte", 100, 1, 100, 330000, 3300)
     assert all(isinstance(v, (int, float)) for v in rows[1][3:])
 
 
@@ -64,7 +66,7 @@ def test_import_replaces_existing_data(client):
     data = db_all()
     assert len(data["historial"]) == 1
     assert len(data["movimientos"]) == 1
-    assert data["participantes_config"] == [{"fecha": "2026-01-10T00:00", "nombre": "Patico", "accion": "agregar"}]
+    assert data["participantes_config"] == [{"fecha": "2026-01-10", "nombre": "Patico", "accion": "agregar"}]
 
 
 def test_import_invalid_file_keeps_previous_data(client):
@@ -141,3 +143,19 @@ def test_build_workbook_writes_every_row_in_order_and_every_text_cell_as_text():
 def test_the_export_is_offered_as_a_named_download(client):
     r = client.get("/api/export")
     assert r.headers["content-disposition"] == "attachment; filename=fondi-export.xlsx"
+
+
+@pytest.mark.parametrize("value", [1636.3636363636365, 0.1 + 0.2, 1 / 3 * 1e6, 123456789.12345678])
+def test_the_xlsx_round_trip_keeps_floats_within_fifteen_significant_digits(client, value):
+    with get_conn() as conn:
+        insert_row(conn, "historial_fondo", {
+            "fecha": "2026-01-02", "valor_total": value, "precio_cuota": 1.0, "cuotas_circ": value, "trm": 4000,
+        })
+    before = db_all()["historial"][0]
+
+    r = client.post("/api/import", headers=ADMIN, files={"file": ("e.xlsx", client.get("/api/export").content)})
+
+    after = db_all()["historial"][0]
+    assert r.status_code == 200
+    assert after["valor_total"] == pytest.approx(before["valor_total"], rel=1e-14)
+    assert after["cuotas_circ"] == pytest.approx(before["cuotas_circ"], rel=1e-14)

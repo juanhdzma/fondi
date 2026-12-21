@@ -21,8 +21,11 @@ export function fmtDay(d: Date) {
   return isNaN(d.getTime()) ? '—' : `${d.getDate()} ${SHORT_MONTHS[d.getMonth()]}`;
 }
 
+// Noon, not midnight: a day label must not slip to the previous day around a daylight-saving shift.
+export const toTimestamp = (date: string) => new Date(`${date.slice(0, 10)}T12:00:00`).getTime();
+
 export function fmtDateShort(s: string | null | undefined) {
-  return s ? fmtDay(new Date(`${s.slice(0, 10)}T12:00:00`)) : '—';
+  return s ? fmtDay(new Date(toTimestamp(s))) : '—';
 }
 
 const LONG_DATE = new Intl.DateTimeFormat('es-CO', { weekday: 'long', day: 'numeric', month: 'long' });

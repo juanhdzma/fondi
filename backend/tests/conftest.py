@@ -23,7 +23,7 @@ def client(request, tmp_path, monkeypatch):
         if request.node.get_closest_marker("team"):
             with get_conn() as conn:
                 for name in TEAM:
-                    insert_row(conn, "participantes_config", {"fecha": "2000-01-01T00:00", "nombre": name, "accion": "agregar"})
+                    insert_row(conn, "participantes_config", {"fecha": "2000-01-01", "nombre": name, "accion": "agregar"})
         yield c
 
 

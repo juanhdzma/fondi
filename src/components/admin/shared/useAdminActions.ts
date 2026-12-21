@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import type { WriteResult } from '../../../state/state';
-import { errorMessage } from '../../../utils/error-message';
+import { writeErrorMessage } from '../../../utils/error-message';
 import type { AdminSection, Status, StatusTone } from './types';
 
 export function useAdminActions(onRefresh: () => Promise<void>) {
@@ -37,19 +37,21 @@ export function useAdminActions(onRefresh: () => Promise<void>) {
     }
   };
 
-  const mutate = (section: AdminSection, pending: string, request: () => Promise<WriteResult>, onSaved?: () => void) =>
-    run(section, async () => {
-      if (pending) status(section, pending);
-      try {
-        const result = await request();
-        onSaved?.();
-        await saveAndReload(section, result.message);
-      } catch (error) {
-        status(section, errorMessage(error), 'err');
-      }
-    });
+  const save = async (section: AdminSection, pending: string, request: () => Promise<WriteResult>, onSaved?: () => void) => {
+    if (pending) status(section, pending);
+    try {
+      const result = await request();
+      onSaved?.();
+      await saveAndReload(section, result.message);
+    } catch (error) {
+      status(section, writeErrorMessage(error), 'err');
+    }
+  };
 
-  return { busy, statuses, status, clearError, run, mutate };
+  const mutate = (section: AdminSection, pending: string, request: () => Promise<WriteResult>, onSaved?: () => void) =>
+    run(section, () => save(section, pending, request, onSaved));
+
+  return { busy, statuses, status, clearError, run, save, mutate };
 }
 
 export type AdminActions = ReturnType<typeof useAdminActions>;

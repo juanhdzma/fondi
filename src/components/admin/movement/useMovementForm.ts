@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { currentTrm, fetchConversionPreview, fetchMovementPreview, postMovimiento } from '../../../api/backend';
 import { S, type ConversionPreview, type MovementPreview } from '../../../state/state';
 import { errorMessage } from '../../../utils/error-message';
@@ -24,7 +24,6 @@ export function useMovementForm(actions: AdminActions, adminKey: string) {
   const [exchangeRate, setExchangeRate] = useState('');
   const [conversionMode, setConversionMode] = useState<ConversionMode>('cop');
   const [fundAfter, setFundAfter] = useState('');
-  const prefilled = useRef<{ monto: number; valor_total_despues: number } | null>(null);
 
   const eligible = S.participantes.filter(participant => participant.elegible);
   const selected = eligible.find(participant => participant.nombre === person) ?? eligible[0];
@@ -58,18 +57,7 @@ export function useMovementForm(actions: AdminActions, adminKey: string) {
 
   const amountsError = () => missingAmount({ needsConversion, amountUsd, conversionMode, amountCop, manualRate, fundAfter });
 
-  const staleTotalWithdrawal = () => {
-    const current = selected?.retiro_total;
-    const before = prefilled.current;
-    if (!withdrawAll || !before || (current && current.monto === before.monto && current.valor_total_despues === before.valor_total_despues)) return false;
-    clearWithdrawAll();
-    const message = `Las cuotas de ${selectedPerson} cambiaron desde que elegiste Retirar todo; elígelo de nuevo`;
-    setTimeout(() => status('movement', message, 'err'));
-    return true;
-  };
-
   const goToStep = async (next: number) => {
-    if (next >= 3 && staleTotalWithdrawal()) return setStep(2);
     if (next >= 2 && !selectedPerson) return status('movement', 'Elige un participante', 'err');
     if (next >= 3) {
       const error = amountsError();
@@ -95,7 +83,7 @@ export function useMovementForm(actions: AdminActions, adminKey: string) {
   };
 
   const submit = async () => {
-    if (staleTotalWithdrawal()) return setStep(2);
+    if (!selectedPerson) return status('movement', 'Elige un participante', 'err');
     const error = amountsError();
     if (error) return status('movement', error, 'err');
     if (pick.error) return status('movement', pick.error, 'err');
@@ -113,7 +101,6 @@ export function useMovementForm(actions: AdminActions, adminKey: string) {
   };
 
   const clearWithdrawAll = () => {
-    prefilled.current = null;
     if (!withdrawAll) return;
     setWithdrawAll(false);
     setUsd('');
@@ -134,7 +121,6 @@ export function useMovementForm(actions: AdminActions, adminKey: string) {
     if (mode === 'partial') return clearWithdrawAll();
     setWithdrawAll(true);
     if (!selected?.retiro_total) return;
-    prefilled.current = selected.retiro_total;
     setUsd(fmtN(selected.retiro_total.monto));
     setFundAfter(fmtN(selected.retiro_total.valor_total_despues));
   };

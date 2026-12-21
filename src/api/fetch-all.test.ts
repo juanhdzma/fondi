@@ -38,6 +38,34 @@ describe('overlapping loads', () => {
   });
 });
 
+describe('a superseded load that fails', () => {
+  it('is marked superseded with no error so it cannot paint over the fresh data', async () => {
+    let fail: (error: Error) => void = () => {};
+    let resumenCalls = 0;
+    stubNetwork(url => {
+      if (url.includes('/api/resumen')) return ++resumenCalls === 1 ? new Promise<Response>((_, reject) => { fail = reject; }) : json(EMPTY_SUMMARY);
+      if (url.includes('/api/grafica/hero')) return json(HERO);
+      if (url.includes('/api/participantes')) return json([]);
+      return json({ ahora: '2026-06-10T09:30', fondo: {}, meta: EMPTY_META, avisos: [], participantes_resumen: '' });
+    });
+
+    const first = fetchAll({ trm: false });
+    await vi.waitFor(() => expect(resumenCalls).toBe(1));
+    const second = await fetchAll({ trm: false });
+    fail(new TypeError('Failed to fetch'));
+
+    expect(await first).toMatchObject({ error: null, superseded: true });
+    expect(second).toMatchObject({ error: null, superseded: false });
+  });
+
+  it('a superseded load that succeeds is marked too', async () => {
+    serve();
+    const [first, second] = await Promise.all([fetchAll({ trm: false }), fetchAll({ trm: false })]);
+
+    expect([first.superseded, second.superseded]).toEqual([true, false]);
+  });
+});
+
 describe('fetchAll and the summary', () => {
   const resumen = { ...EMPTY_SUMMARY, tiene_valuacion: true, valor_total: 1234 };
   const resumenCall = () => calls.find(url => url.includes('/api/resumen'));

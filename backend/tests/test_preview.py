@@ -32,7 +32,7 @@ def test_preview_matches_what_the_post_stores(client):
         persona="Ana", fecha="2026-01-12T00:00", monto=50, fondo={"valor_total": 270, "trm": 3300},
     ))
     assert r.status_code == 201
-    stored = [m for m in db_rows("movimientos") if m["fecha"] == "2026-01-12T00:00"][0]
+    stored = [m for m in db_rows("movimientos") if m["fecha"] == "2026-01-12"][0]
     assert stored["cuotas"] == pytest.approx(body["cuotas"])
     assert stored["precio_cuota_dia"] == pytest.approx(body["precio_antes"])
 
@@ -52,7 +52,7 @@ def test_withdrawal_above_the_balance_uses_the_backend_message(client):
 
 def test_total_withdrawal_burns_the_exact_shares_and_flags_an_empty_fund(client):
     client.post("/api/movimiento", headers=ADMIN, json=aporte())
-    body = preview(client, tipo="retiro", monto=120, valor_total=0, retiro_total=True).json()
+    body = preview(client, tipo="retiro", monto=105, valor_total=0, retiro_total=True).json()
     assert body["cuotas"] == -100 and "cuotas_nuevas" not in body
     assert body["aviso"] == "No queda nadie con cuotas: los US$ 0,00 del fondo los toma el próximo aporte."
     assert body["nota"] == "Se retiran sus 100,0000 cuotas. Saldo estimado: US$ 100,00; pon lo que recibió de verdad."
@@ -164,7 +164,7 @@ def test_preview_and_post_agree_on_every_rejected_withdrawal(client):
 def test_the_retiro_total_note_prices_shares_at_the_current_price(client):
     client.post("/api/movimiento", headers=ADMIN, json=aporte(monto=100, fondo={"valor_total": 100, "trm": 3300}))
     client.post("/api/fondo", headers=ADMIN, json={"fecha": "2026-01-11T00:00", "valor_total": 125, "trm": 3300})
-    body = preview(client, tipo="retiro", monto=100, valor_total=0, retiro_total=True).json()
+    body = preview(client, tipo="retiro", monto=125, valor_total=0, retiro_total=True).json()
     assert body["nota"] == "Se retiran sus 100,0000 cuotas. Saldo estimado: US$ 125,00; pon lo que recibió de verdad."
 
 
@@ -177,3 +177,15 @@ def test_the_rate_warning_names_the_deviation_and_its_direction(client, rate, te
 def test_a_cop_amount_below_one_still_counts_as_a_conversion(client):
     body = client.post("/api/movimiento/conversion", json={"monto": 0.01, "monto_cop": 0.5, "trm": 4000}).json()
     assert body["monto_cop"] == 0.5 and body["trm_aplicada"] > 0
+
+
+@pytest.mark.parametrize("monto,status", [(100, 200), (109, 200), (111, 400), (89, 400), (500, 400)])
+def test_a_total_withdrawal_must_pay_close_to_what_the_shares_are_worth(client, monto, status):
+    client.post("/api/movimiento", headers=ADMIN, json=aporte())
+
+    preview_status = preview(client, tipo="retiro", monto=monto, valor_total=0, retiro_total=True)
+    write = client.post("/api/movimiento", headers=ADMIN, json=retiro(retiro_total=True, monto=monto))
+
+    assert (preview_status.status_code, write.status_code) == (status, 201 if status == 200 else 400)
+    if status == 400:
+        assert write.json()["detail"].startswith("Sus cuotas valen cerca de US$ 100,00 al precio actual")

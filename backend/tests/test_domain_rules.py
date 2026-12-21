@@ -84,6 +84,11 @@ def test_share_pct_ignores_negative_balances_and_an_empty_fund():
     assert share_pct(5, 0) == 0
 
 
+def test_share_pct_treats_share_dust_as_no_shares():
+    assert share_pct(4.5e-13, 100) == 0
+    assert share_pct(50, 4.5e-13) == 0
+
+
 def test_period_gain_pct_is_gain_over_the_capital_at_stake():
     assert period_gain_pct(0, 10, 110) == pytest.approx(10.0)
     assert period_gain_pct(100, 150, 1650) == pytest.approx(50 / 1600 * 100)
