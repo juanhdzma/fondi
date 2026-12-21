@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { COP, compactCop, compactUsd, fmt, signedMoney } from '../../utils/format';
 import { EmptyState } from '../common/States';
 import { useTheme } from '../../theme/theme';
-import { gainPhrase, wholeGain } from '../../utils/gain-phrase';
+import { gainPhrase } from '../../utils/gain-phrase';
 import { tone } from '../../utils/tone';
 import { gainChart, samePad, totalsChart, type Pad } from './bar-charts';
 import type { Period } from '../../state/state';
@@ -92,7 +92,7 @@ export function ParticipantBars({ name, period, points }: { name: string; period
         <span><i className="sw-cop" />COP</span>
       </div>
       <p className="sr-only" id="chart-persona-summary" aria-live="polite">
-        En {last.etiqueta_larga} {name} tiene {fmt(last.valor)} con {fmt(last.invertido)} aportado; el período {gainPhrase(wholeGain(last.periodo), fmt)} en dólares y {gainPhrase(wholeGain(last.periodo_cop), COP)} en pesos.
+        En {last.etiqueta_larga} {name} tiene {fmt(last.valor)} con {fmt(last.invertido)} aportado; el período {gainPhrase(last.periodo, fmt)} en dólares y {gainPhrase(last.periodo_cop, COP)} en pesos.
       </p>
     </>
   );

@@ -5,7 +5,7 @@ import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
-from app import auth, config
+from app import config
 from app.auth import UNKNOWN_CLIENT, AdminGuard, rate_limit_key
 from app.config import load_settings
 from app.main import create_app
@@ -140,13 +140,6 @@ def test_attempt_ten_is_unauthorized_and_eleven_is_blocked_per_ip_independently(
         assert verify(proxied, "10.0.1.2") == 401, attempt
     assert verify(proxied, "10.0.1.2", key="s3cret") == 429
     assert verify(proxied, "10.0.1.3", key="s3cret") == 200
-
-
-@pytest.fixture
-def clock(monkeypatch):
-    now = [1000.0]
-    monkeypatch.setattr(auth.time, "monotonic", lambda: now[0])
-    return now
 
 
 def test_the_window_expires(proxied, clock):

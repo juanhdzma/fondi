@@ -108,25 +108,23 @@ def person_totals(movs):
     return contributed, withdrawn
 
 
-def person_figures(movs, price, trm):
+def person_figures(movs, price, trm, cop_of):
     cuotas = sum(m["cuotas"] for m in movs)
     value = cuotas * price
     contributed, withdrawn = person_totals(movs)
-    pct, cop_pct = returns(movs, price, trm)
+    gain, gain_cop = value + withdrawn - contributed, value * trm - net(movs, cop_of)
+    pct, cop_pct = returns(movs, gain, gain_cop)
     return {
         "cuotas": cuotas, "valor": value, "valor_cop": value * trm, "aportado": contributed, "retirado": withdrawn,
-        "ganancia": value + withdrawn - contributed, "pct": pct, "cop_pct": cop_pct,
+        "ganancia": gain, "ganancia_cop": gain_cop, "pct": pct, "cop_pct": cop_pct,
     }
 
 
-def returns(movs, price, trm):
+def returns(movs, gain, gain_cop):
+    """Gain over everything contributed, so its sign always matches the gain."""
     aportes = [m for m in movs if m["tipo"] == "aporte"]
-    cuotas = sum(m["cuotas"] for m in aportes)
-    if cuotas <= 0:
-        return 0.0, 0.0
-    avg_usd = sum(m["monto"] for m in aportes) / cuotas
-    avg_cop = sum(m["monto_cop"] for m in aportes) / cuotas
+    capital, capital_cop = sum(m["monto"] for m in aportes), sum(m["monto_cop"] for m in aportes)
     return (
-        (price - avg_usd) / avg_usd * 100 if avg_usd > 0 else 0.0,
-        (price * trm - avg_cop) / avg_cop * 100 if avg_cop > 0 else 0.0,
+        gain / capital * 100 if capital > 0 else 0.0,
+        gain_cop / capital_cop * 100 if capital_cop > 0 else 0.0,
     )

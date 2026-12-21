@@ -57,7 +57,7 @@ class AdminGuard:
                     log.warning("auth bloqueada ip=%r", ip)
                 raise HTTPException(status_code=429, detail=http_messages.TOO_MANY_ATTEMPTS)
 
-            if not self._password or not secrets.compare_digest(x_admin_key.encode(), self._password.encode()):
+            if not secrets.compare_digest(x_admin_key.encode(), self._password.encode()):
                 for stale in [k for k, (_, ts) in self._fails.items() if now - ts > AUTH_WINDOW_S]:
                     del self._fails[stale]
                 self._fails[key] = (attempts + 1, since)

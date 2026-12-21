@@ -10,7 +10,7 @@ import { StatusText } from '../shared/StatusText';
 import { SAVING, type Status } from '../shared/types';
 import type { FundFormState } from './useFundForm';
 
-export function FundForm({ form, status, busy }: { form: FundFormState; status?: Status; busy: boolean }) {
+export function FundForm({ form, status, busy, locked = false }: { form: FundFormState; status?: Status; busy: boolean; locked?: boolean }) {
   const { value, setValue, totalValue, preview, pick, confirming, setConfirming, request, submit } = form;
   const hint = fundHint(totalValue, preview.data, preview.error);
   return (
@@ -25,7 +25,7 @@ export function FundForm({ form, status, busy }: { form: FundFormState; status?:
       <div className="step-footer">
         <StatusText status={status} />
         <div className="step-buttons">
-          <button className="btn btn-green btn-block" type="button" disabled={busy} onClick={() => void request()}>{busy ? SAVING : 'Guardar valuación'}</button>
+          <button className="btn btn-green btn-block" type="button" disabled={busy || locked} onClick={() => void request()}>{busy ? SAVING : 'Guardar valuación'}</button>
         </div>
       </div>
       <ConfirmDialog
@@ -34,6 +34,7 @@ export function FundForm({ form, status, busy }: { form: FundFormState; status?:
         title="Confirmar valuación"
         description={preview.data?.aviso ?? ''}
         action="Guardar valuación"
+        tone="primary"
         onConfirm={() => void submit()}
       />
     </motion.section>

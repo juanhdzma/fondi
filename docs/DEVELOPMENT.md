@@ -39,7 +39,7 @@ DB_PATH=/tmp/fondi-demo.db ADMIN_PASSWORD=whatever ALLOWED_ORIGINS=http://localh
 
 ```bash
 npm test                         # vitest
-npm run typecheck                # tsc --noEmit
+npm run typecheck                # tsc --noEmit for src/ and for e2e/ (tsconfig.e2e.json)
 npm run e2e                      # playwright (first time: npx playwright install chromium)
 cd backend && python -m pytest   # pytest
 ```

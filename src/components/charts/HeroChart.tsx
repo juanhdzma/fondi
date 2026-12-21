@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, type KeyboardEvent } from 'react';
 import { Chart, type ChartDataset, type ChartOptions, type Plugin } from 'chart.js/auto';
 import { compact, fmt0, fmtSigned } from '../../utils/format';
-import { gainPhrase, wholeGain } from '../../utils/gain-phrase';
+import { gainPhrase } from '../../utils/gain-phrase';
 import { cssVar, useTheme, withAlpha } from '../../theme/theme';
 import { CANVAS_FONT, dismissTooltipOutside, crosshairHooks, xAxis } from './chart-options';
 import { EmptyState } from '../common/States';
@@ -143,7 +143,7 @@ export function HeroChart({ range, points, onHover }: HeroChartProps) {
         <canvas ref={canvas} role="img" aria-label="Ganancia del fondo en el período" aria-describedby="chart-hero-summary" />
       </div>
       <p className="sr-only" id="chart-hero-summary">
-        En {rangeLabel(range)} el fondo {gainPhrase(wholeGain(gain), fmt0)}.
+        En {rangeLabel(range)} el fondo {gainPhrase(gain, fmt0)}.
       </p>
     </>
   );

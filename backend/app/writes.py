@@ -1,6 +1,7 @@
 from . import messages
+from .dates import short_datetime
 from .db import begin_write, insert_row, last_snapshot, movement_names, participant_log, total_cuotas
-from .domain import calcular_valuacion, cop_del_movimiento, validate_not_before
+from .domain import calcular_valuacion, cop_del_movimiento, validate_not_before as _validate_not_before
 from .movement_flow import prepare_movement, write_trm
 from .people import resolve_action
 
@@ -11,6 +12,10 @@ def _latest_valuation_date(conn):
 
 def _last_entry_date(events, name):
     return max((e["fecha"] for e in events if e["nombre"].casefold() == name.casefold()), default=None)
+
+
+def validate_not_before(fecha, latest, subject):
+    _validate_not_before(fecha, latest, subject, short_datetime(latest) if latest else "")
 
 
 def validate_movement_date(conn, fecha, persona):

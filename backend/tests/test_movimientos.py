@@ -88,7 +88,7 @@ def test_validation_error_returns_readable_text(client):
     # el admin veía "[object Object]" y no qué campo estaba mal.
     r = client.post("/api/movimiento", json=aporte(monto=-5), headers=ADMIN)
     assert r.status_code == 422
-    assert r.json()["detail"] == "Monto: debe ser mayor que 0"
+    assert r.json()["detail"] == "Monto: debe ser mayor o igual a 0.01"
 
 
 @pytest.mark.parametrize("literal", ["Infinity", "-Infinity", "NaN"])

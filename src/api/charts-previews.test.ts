@@ -1,25 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EMPTY_FUND, EMPTY_META, EMPTY_SUMMARY, S } from '../state/state';
+import { calls, HERO, inits, json, stubNetwork, trmBody } from '../test/network-stub';
 import { fetchAll, fetchFundPreview, fetchMovementPreview } from './backend';
-
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
-const trmBody = (trm = 4000, fresca = true) => json({ trm, fresca });
-const HERO = { rangos: { '1M': { puntos: [], cambio_pct: null, cambio_cop_pct: null, cambio_trm_pct: null, spots: { usd: null, cop: null, trm: null } } } };
-
-type Init = RequestInit & { headers: Record<string, string>; body: string };
-
-let calls: string[];
-let inits: Init[];
-
-function stubNetwork(handler: (url: string, init?: Init) => Response | Promise<Response>) {
-  calls = [];
-  inits = [];
-  vi.stubGlobal('fetch', vi.fn(async (url: unknown, init?: RequestInit) => {
-    calls.push(String(url));
-    inits.push(init as Init);
-    return handler(String(url), init as Init);
-  }));
-}
 
 function serve({ all = {}, trm = trmBody() } = {}) {
   stubNetwork(url => {

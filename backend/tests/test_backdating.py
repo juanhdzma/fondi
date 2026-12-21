@@ -121,3 +121,20 @@ def test_the_movement_preview_rejects_an_earlier_date_like_the_write_and_stores_
     assert early.status_code == 400 and early.json()["detail"].startswith(EARLIER)
     assert ok.status_code == 200 and undated.status_code == 200
     assert (db_rows("movimientos"), db_rows("historial_fondo")) == before
+
+
+def test_the_same_instant_with_and_without_zero_seconds_is_not_before_itself(client):
+    client.post("/api/movimiento", headers=ADMIN, json=aporte(fecha="2026-01-05T10:00:00", monto=100))
+
+    r = client.post("/api/fondo", headers=ADMIN, json={"fecha": "2026-01-05T10:00", "valor_total": 120, "trm": 4000})
+
+    assert r.status_code == 201
+    assert [row["fecha"] for row in db_rows("historial_fondo")] == ["2026-01-05T10:00", "2026-01-05T10:00"]
+
+
+def test_the_rejected_date_is_shown_like_the_rest_of_the_messages(client):
+    seed(client)
+
+    r = client.post("/api/fondo", headers=ADMIN, json={"fecha": "2026-02-20T09:00", "valor_total": 150, "trm": 4000})
+
+    assert r.json()["detail"] == "La fecha no puede ser anterior a la última valuación (1 mar, 09:00)"

@@ -92,7 +92,7 @@ def test_fund_preview_needs_shares_once_there_is_history(client):
     client.post("/api/movimiento", headers=ADMIN, json=retiro(monto=100, retiro_total=True, fondo={"valor_total": 0, "trm": 3300}))
     r = client.get("/api/fondo/preview?valor_total=50")
     assert r.status_code == 400 and "No hay cuotas" in r.json()["detail"]
-    assert client.get("/api/fondo/preview?valor_total=0").status_code == 422
+    assert client.get("/api/fondo/preview?valor_total=-1").status_code == 422
 
 
 def test_all_carries_the_last_valuation_the_meta_and_no_raw_tables(client):
@@ -166,5 +166,5 @@ def test_the_rate_warning_names_the_deviation_and_its_direction(client, rate, te
 
 
 def test_a_cop_amount_below_one_still_counts_as_a_conversion(client):
-    body = client.post("/api/movimiento/conversion", json={"monto": 0.0001, "monto_cop": 0.5, "trm": 4000}).json()
+    body = client.post("/api/movimiento/conversion", json={"monto": 0.01, "monto_cop": 0.5, "trm": 4000}).json()
     assert body["monto_cop"] == 0.5 and body["trm_aplicada"] > 0

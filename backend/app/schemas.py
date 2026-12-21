@@ -4,7 +4,7 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validat
 
 from .dates import normalize_fecha, now_local, reject_future
 from .domain import (
-    COLUMN_BOUNDS, ENUM_COLUMNS, TRM_BOUND, USD_BOUND, clean_name, validate_aporte_conversion, validate_retiro_total,
+    COLUMN_BOUNDS, ENUM_COLUMNS, TRM_BOUND, clean_name, validate_aporte_conversion, validate_retiro_total,
 )
 
 Fecha = Annotated[str, AfterValidator(normalize_fecha), AfterValidator(reject_future)]
@@ -36,7 +36,7 @@ class Fondo(BaseModel):
     model_config = STRICT_FINITE
 
     fecha: Fecha = Field(default_factory=_now, description="Si falta, se usa la hora actual de Colombia.")
-    valor_total: float = Field(**USD_BOUND)
+    valor_total: float = Field(**COLUMN_BOUNDS["valor_total"])
     trm: float | None = Field(default=None, **TRM_BOUND, description=TRM_DESCRIPTION)
 
 

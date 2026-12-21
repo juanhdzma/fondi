@@ -7,7 +7,7 @@ export function fmtMoneyInput(el: HTMLInputElement, decimals: number) {
   const parts = raw.split(',');
   if (parts.length > 2) raw = parts[0] + ',' + parts.slice(1).join('');
   const intStr = (raw.split(',')[0] || '').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-  const decStr = raw.includes(',') ? ',' + (raw.split(',')[1] || '').slice(0, decimals) : '';
+  const decStr = decimals > 0 && raw.includes(',') ? ',' + (raw.split(',')[1] || '').slice(0, decimals) : '';
   el.value = intStr + decStr;
 
   let pos = 0;

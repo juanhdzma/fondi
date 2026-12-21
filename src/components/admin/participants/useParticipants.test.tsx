@@ -62,3 +62,13 @@ describe('useParticipants', () => {
     expect(result.current.state.removeName).toBe('');
   });
 });
+
+describe('useParticipants, error clearing', () => {
+  it('drops the "Ingresa un nombre" error as soon as the name is edited', async () => {
+    const { result } = mount();
+    await act(() => result.current.state.add());
+    expect(result.current.actions.statuses.participants?.tone).toBe('err');
+    act(() => result.current.state.setNewName('D'));
+    expect(result.current.actions.statuses.participants?.message ?? '').toBe('');
+  });
+});

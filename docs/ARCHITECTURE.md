@@ -30,9 +30,9 @@ Business logic lives in the backend: it validates and normalizes names and dates
 | `GET /api/movimientos/vista?persona=&tipo=&q=&periodo=` | no | The Movimientos screen: `participantes` (chips by shares, with `activo`) and `grupos` by month (`titulo`, `anio`, `conteo`), newest first, each movement with its `id`, signed amount and its `etiqueta_tipo`, `cuando` and `detalle` texts. `tipo` and `periodo` are validated (`400`); a period of months counts calendar months and clamps the day. Rows on the same date come newest first. |
 | `GET /api/resumen?trm=` | no | The Resumen screen already resolved (`app/summary.py`): current value in USD and COP, contributed, gain and return in USD and COP, share price, the four sparkline series, the visible participants (more than the share tolerance, by shares descending) each with share %, value, returns and gain series, `oculto_pct` and the setup `pasos`. `trm` is optional: absent or not positive, it uses the last valuation's rate, else 1. The frontend sends `trm` only when `S.trmReal`. |
 | `GET /api/grafica/hero?trm=` | no | The hero chart already resolved (`app/hero.py`): for each range (`1W`, `2W`, `1M`, `3M`, `6M`, `1A`, `todo`) the `puntos` (real date `fecha`, axis date `eje`, `ganancia_periodo` and the change against the first point), the range's `cambio_pct`, `cambio_cop_pct` and `cambio_trm_pct`, and the `spots` (min, max and where today falls) of the USD, COP and TRM tiles. Above 150 points it downsamples with LTTB. |
-| `GET /api/trm` | no | `{trm, fresca}`: the COP/USD rate from datos.gov.co, cached an hour in memory. `fresca: false` means the source failed and this is the last good rate; `502` only if there never was one. |
+| `GET /api/trm` | no | `{trm, fresca}`: the COP/USD rate from datos.gov.co, cached an hour in memory. `fresca: false` means the source failed and this is the last good rate, served for at most 7 days; `502` if there never was one or it is older. |
 | `POST /api/movimiento/conversion` | no | Body `{monto, monto_cop?, trm_dia?, trm?}`: the COP and the applied rate derived from whichever the person typed, and the warning sentence when the rate is far from today's `trm`. |
-| `POST /api/movimiento/preview` | no | Body `{persona, tipo, monto, valor_total, retiro_total, trm?}` (it runs the same `prepare_movement` as the write, so it rejects exactly what `POST /api/movimiento` rejects, including a missing TRM): the shares, prices before and after, the price change, the person's share before and after, `aviso` (nobody keeps shares) and `nota` (the burned shares of a total withdrawal), computed with `calcular_movimiento` and `validate_saldo` but never stored. Same `400` messages as the write (not an active participant, shares above the balance). |
+| `POST /api/movimiento/preview` | no | Body `{persona, tipo, monto, valor_total, retiro_total, trm?, fecha?}` (it runs the same `prepare_movement` as the write, so it rejects exactly what `POST /api/movimiento` rejects, including a missing TRM): the shares, prices before and after, the price change, the person's share before and after, `aviso` (nobody keeps shares) and `nota` (the burned shares of a total withdrawal), computed with `calcular_movimiento` and `validate_saldo` but never stored. Same `400` messages as the write (not an active participant, shares above the balance). |
 | `GET /api/fondo/preview?valor_total=` | no | The share price a valuation would give, its change against the current price and `aviso`; `400` when there is history but no shares. |
 | `GET /api/export` | no | The three tables as `.xlsx`. Public like every read; measured with 50,000 movements and 20,000 valuations it takes about 2.3 s and 1.5 MB, so the proxy should rate-limit it. |
 | `POST /api/auth/verify` | `X-Admin-Key` | Checks the key without writing. |
@@ -46,7 +46,7 @@ Business logic lives in the backend: it validates and normalizes names and dates
 - Every error is `{"detail": "<text>"}` in Spanish:
   - `422`: `"<Etiqueta>: <mensaje>"`, several joined with `"; "`. Unknown fields are `"Campo no permitido: x"`, a bad `tipo` or `accion` lists the valid options, and a malformed body says so.
   - `400`: a business rule (`DomainError`), such as a withdrawal above the person's shares, a valuation with history but no shares, no TRM available, or an invalid import file.
-  - `401` wrong key, `413` body or file too large, `429` too many failed logins.
+  - `401` wrong key, `413` body or file too large, `429` too many failed logins, `503` database locked or unreadable and `500` for anything unexpected (same `{"detail"}` shape, the traceback only in the log).
   - `404` and `405` answer "No encontrado" and "Método no permitido".
 
 ## Project structure
@@ -70,7 +70,7 @@ src/
   test/                    network-stub.ts: the fetch stub shared by the api tests (never imported by the app); tests live next to the code as `*.test.ts(x)`
   components/
     admin/                 Admin screen: AdminLock, and one folder per task (movement/, fund/, participants/, import/) each with its form and hook; shared/ has the date picker hook, previews, the write guard and the small widgets
-    charts/                Hero chart, participant bar charts, hero-series.ts (timestamps of the backend's points), ranges.ts (labels from `meta`) and period-points
+    charts/                Hero chart, participant bar charts, hero-series.ts (timestamps of the backend's points), ranges.ts (labels from `meta`), timestamps.ts (date to timestamp) and period-points
     summary/               Resumen screen (renders `S.resumen`) and the TRM tile logic (trm-tile.ts)
     movements/             Movimientos screen: chips, person panel and timeline (`useRemote` fetches the backend views and pauses while the tab is hidden)
     common/                Icon, Segmented, Skeleton, PopoverMenu, SelectMenu, ParticipantPicker, States, PageHeading, CountUp, keyboard hooks
@@ -120,7 +120,7 @@ One SQLite file (`/data/fondi.db`) with three append-only tables. The backend on
 
 | Table | Holds |
 |---|---|
-| `historial_fondo` | Valuations: total value, share price, shares outstanding and exchange rate at a point in time. Several per day are allowed; the frontend keeps the last one per day. |
+| `historial_fondo` | Valuations: total value, share price, shares outstanding and exchange rate at a point in time. Several per day are allowed; the backend serves the last one per day (`daily_snapshots`). |
 | `movimientos` | Contributions and withdrawals: person, USD amount, share price used, shares (negative for a withdrawal), COP paid and the day's rate. |
 | `participantes_config` | Log of `agregar`/`quitar` (who can receive movements) and `ocultar`/`mostrar` (who is shown, in the dashboard and in the movement form). The latest action per person wins. |
 
@@ -129,13 +129,13 @@ Invariants the code relies on:
 - Every read comes back `ORDER BY fecha, id` and the backend resolves "latest" by that order; the frontend resolves nothing.
 - A movement and the valuation right after it are inserted in one transaction.
 - A withdrawal can't take a person below zero shares (`400`), except through an import, which loads history as-is.
-- A total withdrawal (`retiro_total: true`) burns exactly the shares the person holds in the DB; `monto` is what they actually received. Below `1e-6` shares (`TOLERANCIA_CUOTAS`, sent to the frontend as `meta.tolerancia_cuotas`), a person or the fund counts as empty.
+- A total withdrawal (`retiro_total: true`) burns exactly the shares the person holds in the DB; `monto` is what they actually received. Below `1e-6` shares (`TOLERANCIA_CUOTAS`, backend only), a person or the fund counts as empty.
 - Every contribution has a COP amount above zero, since COP gains use it as the cost. A withdrawal stores `monto * fondo.trm` and that rate; the server ignores any COP figures the client sends. Older withdrawal rows with 0 may exist, and the frontend falls back for them.
 - Names are trimmed, 1 to 80 characters, with no control characters; dates must be real and are stored as `YYYY-MM-DD` or `YYYY-MM-DDTHH:MM[:SS]`. The import applies the same functions.
 
 Import limits (numbers in [DEPLOYMENT.md](DEPLOYMENT.md#import-limits)) are checked before and while parsing (messages in Spanish, status `400` unless noted). The workbook is opened read-only so a cell declared far away can't allocate its whole range. The import also needs the required columns of each sheet, a COP amount above zero on every contribution, and valid `tipo`, `accion`, names and dates, reporting the sheet and row of the first failure.
 
-Backups are `*.auto.bak` (every `BACKUP_INTERVAL_H` hours) and `*.preimport.bak` (before each import), 14 automatic and 5 pre-import, written atomically with mode `0600` on the same volume. Details in [DEPLOYMENT.md](DEPLOYMENT.md#backups-and-restore).
+Backups are `*.auto.bak` (every `BACKUP_INTERVAL_H` hours) and `*.preimport.bak` (before each import), written atomically with mode `0600` on the same volume. Details in [DEPLOYMENT.md](DEPLOYMENT.md#backups-and-restore).
 
 ## Glossary
 
@@ -165,4 +165,7 @@ Code and UI use Spanish terms; this doc uses the English ones.
 | Resumen and Movimientos are computed by the backend, and so is "today" | The frontend used to filter, sort, group and derive every figure from the raw tables, so each rule existed twice and the UI had to refetch and recompute everything. The backend now answers one request per screen and the browser only renders. | The server runs in UTC and "today" in Colombia after 19:00 would be tomorrow, so `today_local()` uses a fixed UTC-5 offset, stamps writes sent without a date and rejects future dates; no read takes a `hoy` parameter, tests freeze the clock instead. Movimientos filters cost a request per change (the search is debounced and stale requests are aborted). The hero chart series and the share previews are backend endpoints too, and `S.fondo` replaces the raw history and movements in the browser. |
 | Dependencies and base images pinned with hashes and digests; Actions follow the latest major tag | A reproducible build, and a poisoned or surprise upgrade can't reach the image. | No automatic updates: locks and digests are refreshed by hand ([DEPLOYMENT.md](DEPLOYMENT.md#dependency-locks-and-base-images)). GitHub Actions are pinned by major tag, not by commit SHA: a retagged action can reach the job that publishes, and refreshing SHAs by hand was judged not worth it for a personal repository. |
 | Security headers sent by the backend, not a `<meta>` tag | The same HTML is served by Vite in dev against a backend on another port; a `'self'` policy in the markup would break it. | The policy only applies when the backend serves the build; new external assets must be added to it. |
+| The return is the gain over everything contributed | A return by share price ignored withdrawals, so after leaving and coming back it carried the opposite sign to the gain beside it. | It is not the fund's price return; a person who withdrew a lot shows a larger percentage on a smaller stake. |
+| Amounts have a floor (0.01 USD) and every stored figure a ceiling | A denormal amount derived an infinite rate and a huge one overflowed to `inf`, leaving reads at 500 or an export that could not be restored. The derived COP and rate are checked like the typed ones. | A real contribution below one cent is rejected. |
+| A fund with value but no shares keeps that value (owner decision pending) | After a total withdrawal that leaves value behind, the next contribution is priced at the base price and absorbs it. Rejecting it, or demanding `valor_total == monto`, would change a money rule. | The admin must type 0 as the value after the last total withdrawal; the withdrawal preview warns when value is left behind. |
 | Import replaces everything, no merge | A restore must be predictable; merge and dedup logic would be the riskiest code in the app. | It is destructive by design: a confirmation dialog and a pre-import backup guard it. |

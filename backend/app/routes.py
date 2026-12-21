@@ -13,7 +13,7 @@ from .config import MAX_IMPORT_BYTES
 from .db import fetch_all, get_conn, last_snapshot, last_trm, participant_log, read_conn, replace_all, total_cuotas
 from .errors import required_message
 from .catalog import MOVEMENT_PERIOD_DEFAULT, MOVEMENT_TYPE_ALL
-from .domain import NAME_MAX_LENGTH, TRM_BOUND, USD_BOUND, build_avisos, current_price, reference_trm
+from .domain import COLUMN_BOUNDS, NAME_MAX_LENGTH, TRM_BOUND, build_avisos, current_price, reference_trm
 from .movement_flow import prepare_movement
 from .movements_view import build_vista, validate_vista_query
 from .participants import build_panel, build_participantes
@@ -96,12 +96,12 @@ def build_router(guard: AdminGuard, trm_provider: TrmProvider | None = None) -> 
 
     @router.post("/movimiento/conversion")
     def post_movimiento_conversion(c: ConversionPreview):
-        with get_conn() as conn:
+        with read_conn() as conn:
             reference = reference_trm(c.trm, last_trm(conn))
         return preview_conversion(c.monto, c.monto_cop, c.trm_dia, reference)
 
     @router.get("/fondo/preview")
-    def get_fondo_preview(valor_total: float = Query(allow_inf_nan=False, **USD_BOUND)):
+    def get_fondo_preview(valor_total: float = Query(allow_inf_nan=False, **COLUMN_BOUNDS["valor_total"])):
         with read_conn() as conn:
             total = total_cuotas(conn)
             current = last_snapshot(conn)
@@ -187,12 +187,12 @@ def build_router(guard: AdminGuard, trm_provider: TrmProvider | None = None) -> 
                 raise HTTPException(status_code=422, detail=required_message("file"))
             content = await _read_capped(file)
         parsed = await asyncio.to_thread(parse_workbook, content)
-        await asyncio.to_thread(
+        backup = await asyncio.to_thread(
             replace_all, parsed["historial_fondo"], parsed["movimientos"], parsed["participantes_config"],
         )
 
         counts = {k: len(v) for k, v in parsed.items()}
-        log.warning("import destructivo aplicado archivo=%r counts=%s", file.filename, counts)
+        log.warning("import destructivo aplicado archivo=%r counts=%s backup=%r", file.filename, counts, backup)
         return _ok(messages.import_aplicado(counts))
 
     return router

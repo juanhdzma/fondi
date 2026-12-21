@@ -119,32 +119,42 @@ function AmountsStep({ form }: { form: MovementFormState }) {
   );
 }
 
-function ConfirmStep({ form }: { form: MovementFormState }) {
-  const { sharePreview, type, totalWithdrawal, whenLabel, selectedPerson, amountUsd, conversion, totalAfter, shareChange, pick } = form;
+function Receipt({ form }: { form: MovementFormState }) {
+  const { sharePreview, type, totalWithdrawal, whenLabel, selectedPerson, amountUsd, conversion, totalAfter, shareChange } = form;
   if (!sharePreview) return null;
   return (
+    <div className="receipt" role="group" aria-label="Resumen del movimiento">
+      <div className="receipt-row"><b>{totalWithdrawal ? S.meta.retiro_total.recibo : typeLabel(type).toUpperCase()}</b><span>{whenLabel}</span></div>
+      <hr />
+      <div className="receipt-row"><span>Participante</span><span>{selectedPerson}</span></div>
+      <div className="receipt-row"><span>{amountLabel(totalWithdrawal)}</span><span>{fmt(amountUsd)}</span></div>
+      {conversion && <div className="receipt-row"><span>Pagado</span><span>{COP(conversion.monto_cop)}</span></div>}
+      {conversion && <div className="receipt-row"><span>TRM aplicada</span><span>{fmtN(conversion.trm_aplicada)}</span></div>}
+      <div className="receipt-row"><span>Fondo después</span><span>{fmt(totalAfter)}</span></div>
+      <hr />
+      <div className="receipt-row"><span>Precio de cuota</span><span>{fmtQuota(sharePreview.precio_antes)}</span></div>
+      <div className="receipt-row"><span>Cuotas</span><b>{fmtSigned(sharePreview.cuotas, fmtN)}{totalWithdrawal ? ` ${S.meta.retiro_total.cuotas}` : ''}</b></div>
+      {shareChange && <div className="receipt-row"><span>Participación</span><b>{fmtPct(shareChange.antes)}% → {fmtPct(shareChange.despues)}%</b></div>}
+      <div className="receipt-row"><span>Nueva cuota</span><span>{fmtQuota(sharePreview.precio_despues)}</span></div>
+    </div>
+  );
+}
+
+function ConfirmStep({ form }: { form: MovementFormState }) {
+  const { sharePreview, previewError, pick } = form;
+  return (
     <>
-      <div className="receipt" role="group" aria-label="Resumen del movimiento">
-        <div className="receipt-row"><b>{totalWithdrawal ? S.meta.retiro_total.recibo : typeLabel(type).toUpperCase()}</b><span>{whenLabel}</span></div>
-        <hr />
-        <div className="receipt-row"><span>Participante</span><span>{selectedPerson}</span></div>
-        <div className="receipt-row"><span>{amountLabel(totalWithdrawal)}</span><span>{fmt(amountUsd)}</span></div>
-        {conversion && <div className="receipt-row"><span>Pagado</span><span>{COP(conversion.monto_cop)}</span></div>}
-        {conversion && <div className="receipt-row"><span>TRM aplicada</span><span>{fmtN(conversion.trm_aplicada)}</span></div>}
-        <div className="receipt-row"><span>Fondo después</span><span>{fmt(totalAfter)}</span></div>
-        <hr />
-        <div className="receipt-row"><span>Precio de cuota</span><span>{fmtQuota(sharePreview.precio_antes)}</span></div>
-        <div className="receipt-row"><span>Cuotas</span><b>{fmtSigned(sharePreview.cuotas, fmtN)}{totalWithdrawal ? ` ${S.meta.retiro_total.cuotas}` : ''}</b></div>
-        {shareChange && <div className="receipt-row"><span>Participación</span><b>{fmtPct(shareChange.antes)}% → {fmtPct(shareChange.despues)}%</b></div>}
-        <div className="receipt-row"><span>Nueva cuota</span><span>{fmtQuota(sharePreview.precio_despues)}</span></div>
-      </div>
-      {sharePreview.aviso && <div className="form-hint notice" role="status">{sharePreview.aviso}</div>}
+      <Receipt form={form} />
+      {!sharePreview && (previewError
+        ? <div className="err-msg" role="alert">{previewError}</div>
+        : <div className="form-hint" role="status">Calculando el recibo…</div>)}
+      {sharePreview?.aviso && <div className="form-hint notice" role="status">{sharePreview.aviso}</div>}
       <DateTimeField pick={pick} />
     </>
   );
 }
 
-export function MovementForm({ form, status, busy }: { form: MovementFormState; status?: Status; busy: boolean }) {
+export function MovementForm({ form, status, busy, locked = false }: { form: MovementFormState; status?: Status; busy: boolean; locked?: boolean }) {
   const { step, selectedPerson, sharePreview, backToStep, goToStep, submit } = form;
   const stepArea = useRef<HTMLDivElement>(null);
   const first = useRef(true);
@@ -167,7 +177,7 @@ export function MovementForm({ form, status, busy }: { form: MovementFormState; 
           {step > 1 && <button className="btn btn-dim" type="button" onClick={() => backToStep(step - 1)}>Atrás</button>}
           {step < 3
             ? <button className="btn btn-green btn-block" type="button" disabled={!selectedPerson} onClick={() => void goToStep(step + 1)}>Continuar</button>
-            : <button className="btn btn-green btn-block" type="button" disabled={busy || !selectedPerson || !sharePreview} onClick={() => void submit()}>{busy ? SAVING : 'Guardar movimiento'}</button>}
+            : <button className="btn btn-green btn-block" type="button" disabled={busy || locked || !selectedPerson || !sharePreview} onClick={() => void submit()}>{busy ? SAVING : 'Guardar movimiento'}</button>}
         </div>
       </div>
     </motion.section>

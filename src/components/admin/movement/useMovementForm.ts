@@ -116,8 +116,9 @@ export function useMovementForm(actions: AdminActions, adminKey: string) {
   };
 
   const chooseWithdrawMode = (mode: 'partial' | 'all') => {
-    setWithdrawAll(mode === 'all');
-    if (mode === 'partial' || !selected?.retiro_total) return;
+    if (mode === 'partial') return clearWithdrawAll();
+    setWithdrawAll(true);
+    if (!selected?.retiro_total) return;
     setUsd(fmtN(selected.retiro_total.monto));
     setFundAfter(fmtN(selected.retiro_total.valor_total_despues));
   };

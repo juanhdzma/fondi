@@ -18,8 +18,6 @@
 https://github.com/user-attachments/assets/6f0da4bf-12f4-449f-bafb-3aa351731307
 <!-- demo-video:end -->
 
-![Resumen](docs/img/resumen.png)
-
 > [!WARNING]
 > Private use only. The read endpoints have no auth: anyone who can reach the URL sees every figure. Keep it on your LAN or behind a VPN, and set `ADMIN_PASSWORD`. Details in [Security](#security).
 
@@ -106,7 +104,7 @@ Fondi is built for a trusted home network, not the public internet.
 - **Failed logins are rate-limited** per client (10 per 5 minutes; IPv6 clients are counted per /64). Behind a reverse proxy set `TRUST_PROXY=1` so the limit counts real clients; leave it off when the port is exposed directly.
 - **Port 8080 is plain HTTP**, meant for a LAN only. The admin password travels in a header on every write.
 
-To reach it from outside, put it behind a reverse proxy with TLS and your own auth in front (a VPN such as Tailscale, or basic auth). More in [Deployment](docs/DEPLOYMENT.md#exposure).
+To reach it from outside, put it behind a reverse proxy with TLS and your own auth in front (a VPN such as Tailscale, or basic auth). More in [Deployment](docs/DEPLOYMENT.md#exposure). Report a vulnerability privately through the repository's Security tab ([policy](.github/SECURITY.md)).
 
 ---
 

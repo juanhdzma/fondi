@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import type { WriteResult } from '../../../api/backend';
+import type { WriteResult } from '../../../state/state';
 import { errorMessage } from '../../../utils/error-message';
 import type { AdminSection, Status, StatusTone } from './types';
 

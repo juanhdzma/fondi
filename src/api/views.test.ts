@@ -1,23 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EMPTY_META, S } from '../state/state';
+import { calls, inits, json, stubNetwork } from '../test/network-stub';
 import { currentTrm, fetchAll, fetchMovementsView, fetchParticipantPanel } from './backend';
-
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
-
-type Init = RequestInit & { headers: Record<string, string>; body: string };
-
-let calls: string[];
-let inits: Init[];
-
-function stubNetwork(handler: (url: string, init?: Init) => Response | Promise<Response>) {
-  calls = [];
-  inits = [];
-  vi.stubGlobal('fetch', vi.fn(async (url: unknown, init?: RequestInit) => {
-    calls.push(String(url));
-    inits.push(init as Init);
-    return handler(String(url), init as Init);
-  }));
-}
 
 beforeEach(() => {
   S.trm = null;

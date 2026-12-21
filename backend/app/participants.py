@@ -3,7 +3,7 @@ from datetime import date
 from . import messages
 from .dates import short_date, short_date_year
 from .domain import current_price, has_shares, share_pct
-from .figures import by_fecha, cop_resolver, cumulative, daily_snapshots, net, person_figures, resolve_trm, shares_by_person
+from .figures import by_fecha, cop_resolver, cumulative, daily_snapshots, person_figures, resolve_trm, shares_by_person
 from .people import active_names, hidden_names, known_names, visible_names
 from .periods import GRAINS, PUBLIC_POINT_FIELDS, period_summary
 
@@ -83,9 +83,9 @@ def build_panel(name, historial, movimientos, log, trm_sent, today: date):
     movs = [m for m in movimientos if m["persona"] == name]
     total = sum(m["cuotas"] for m in movimientos)
 
-    f = person_figures(movs, price, trm)
+    f = person_figures(movs, price, trm, cop_of)
     cuotas, aportes, retiros, value, pct, cop_pct = f["cuotas"], f["aportado"], f["retirado"], f["valor"], f["pct"], f["cop_pct"]
-    gain_cop = value * trm - net(movs, cop_of)
+    gain_cop = f["ganancia_cop"]
     cop_invertido = sum(m["monto_cop"] for m in movs if m["tipo"] == "aporte")
     estado = participant_state(movs)
 

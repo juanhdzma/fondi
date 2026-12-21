@@ -285,3 +285,28 @@ def test_a_preimport_backup_is_never_blocked_by_the_integrity_check(db, tmp_path
     backup_db(db, PREIMPORT, now=T0)
 
     assert len(names(tmp_path, PREIMPORT)) == 1
+
+
+def test_a_path_with_glob_characters_still_rotates_and_waits(tmp_path, monkeypatch):
+    folder = tmp_path / "a[1]"
+    folder.mkdir()
+    monkeypatch.setenv("DB_PATH", str(folder / "f*.db"))
+    init_db()
+    path = str(folder / "f*.db")
+
+    for i in range(BACKUPS_TO_KEEP[AUTO] + 3):
+        backup_db(path, AUTO, now=T0 + dt.timedelta(seconds=i))
+
+    assert len(list(folder.glob("f[*].db.*.auto.bak"))) == BACKUPS_TO_KEEP[AUTO]
+    assert seconds_until_next_auto_backup(path, 3600) > 0
+
+
+def test_the_import_logs_which_preimport_backup_it_took(client, tmp_path, caplog):
+    caplog.set_level("WARNING", logger="fondi")
+    content = xlsx_bytes({"participantes_config": [["fecha", "nombre", "accion"], ["2026-01-10", "Nuevo", "agregar"]]})
+
+    r = client.post("/api/import", headers=ADMIN, files={"file": ("data.xlsx", content, XLSX)})
+
+    assert r.status_code == 200
+    (backup,) = tmp_path.glob("test.db.*.preimport.bak")
+    assert f"backup={str(backup)!r}" in caplog.text

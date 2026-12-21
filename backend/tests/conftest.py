@@ -3,6 +3,7 @@ import datetime as dt
 import pytest
 from fastapi.testclient import TestClient
 
+from app import auth
 from app.db import get_conn, init_db, insert_row
 from app.main import create_app
 
@@ -24,6 +25,13 @@ def client(request, tmp_path, monkeypatch):
                 for name in TEAM:
                     insert_row(conn, "participantes_config", {"fecha": "2000-01-01T00:00", "nombre": name, "accion": "agregar"})
         yield c
+
+
+@pytest.fixture
+def clock(monkeypatch):
+    now = [1000.0]
+    monkeypatch.setattr(auth.time, "monotonic", lambda: now[0])
+    return now
 
 
 @pytest.fixture

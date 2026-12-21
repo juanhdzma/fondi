@@ -108,3 +108,15 @@ describe('Movements', () => {
     await waitFor(() => expect(document.querySelector('.mov-timeline')?.getAttribute('aria-busy')).toBe('false'));
   });
 });
+
+describe('Movements, failing refetch after changing the filter', () => {
+  it('does not show the timeline of the previous filter under the new one and keeps the chips', async () => {
+    api.fetchMovementsView.mockResolvedValueOnce(VIEW).mockRejectedValueOnce(new Error('sin red'));
+    render(<Movements loading={false} revision={0} active />);
+    await screen.findByText('Abr');
+    fireEvent.click(screen.getByRole('button', { name: 'Aportes' }));
+    expect((await screen.findAllByText('sin red')).length).toBeGreaterThan(0);
+    expect(screen.queryByText('Abr')).toBeNull();
+    expect(screen.getByRole('button', { name: /Ana/ })).toBeTruthy();
+  });
+});

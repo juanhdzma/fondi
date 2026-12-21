@@ -28,7 +28,7 @@ describe('fetchTRM', () => {
     expect(await fetchTRM()).toEqual({ cached: false, real: true });
     expect(S.trm).toBe(4123.45);
     expect(S.trmReal).toBe(true);
-    expect(store.get('fondi:last-trm')).toBe('4123.45');
+    expect(JSON.parse(store.get('fondi:last-trm') ?? '')).toMatchObject({ trm: 4123.45, at: expect.any(Number) });
   });
 
   it('an expired rate from the backend stays real but is flagged as cached', async () => {
@@ -40,11 +40,23 @@ describe('fetchTRM', () => {
     ['502', () => json({ detail: 'No se pudo obtener la TRM' }, 502)],
     ['timeout', () => { throw new DOMException('timeout', 'TimeoutError'); }],
   ])('%s with a cache: uses the cache and stays real', async (_, handler) => {
-    store.set('fondi:last-trm', '3999');
+    store.set('fondi:last-trm', JSON.stringify({ trm: 3999, at: Date.now() }));
     stubNetwork(handler);
     expect(await fetchTRM()).toEqual({ cached: true, real: true });
     expect(S.trm).toBe(3999);
     expect(S.trmReal).toBe(true);
+  });
+
+  it.each([
+    ['older than a week', JSON.stringify({ trm: 3999, at: Date.now() - 8 * 24 * 3600 * 1000 })],
+    ['saved before it carried a date', '3999'],
+    ['corrupt', '{no'],
+  ])('a cached rate %s is not used as today\'s: falls back to 4000, not real', async (_, saved) => {
+    store.set('fondi:last-trm', saved);
+    stubNetwork(() => json({}, 502));
+    expect(await fetchTRM()).toEqual({ cached: true, real: false });
+    expect(S.trm).toBe(4000);
+    expect(S.trmReal).toBe(false);
   });
 
   it('asks the backend for the rate with a timeout longer than the backend one', async () => {

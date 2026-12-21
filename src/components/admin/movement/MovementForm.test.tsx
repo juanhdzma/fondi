@@ -97,6 +97,24 @@ describe('MovementForm', () => {
     expect(html).toContain('No queda nadie con cuotas: los US$ 50,00 del fondo los toma el próximo aporte.');
   });
 
+  it('step 3 keeps the date field and shows why there is no receipt when the preview failed', () => {
+    const html = render(form({ step: 3, sharePreview: null, previewError: 'La fecha no puede ser anterior a la última valuación (1 mar, 09:00)' }));
+    expect(html).toContain('role="alert">La fecha no puede ser anterior a la última valuación (1 mar, 09:00)');
+    expect(html).not.toContain('class="receipt"');
+    expect(html).toContain('date-options');
+    expect(html).toMatch(/disabled=""[^>]*>Guardar movimiento/);
+  });
+
+  it('step 3 says it is calculating while the receipt reloads', () => {
+    const html = render(form({ step: 3, sharePreview: null }));
+    expect(html).toContain('Calculando el recibo…');
+  });
+
+  it('disables the save button, without the saving text, while another section is writing', () => {
+    const html = renderToStaticMarkup(<MovementForm form={form({ step: 3, sharePreview: preview })} busy={false} locked />);
+    expect(html).toMatch(/disabled=""[^>]*>Guardar movimiento/);
+  });
+
   it('disables the save button and shows the saving text while busy', () => {
     const html = render(form({ step: 3, sharePreview: preview }), true);
     expect(html).toMatch(/disabled=""[^>]*>Guardando\.\.\./);

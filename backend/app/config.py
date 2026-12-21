@@ -19,6 +19,8 @@ TRM_URL = "https://www.datos.gov.co/resource/32sa-8pi3.json?$limit=1&$order=vige
 TRM_TIMEOUT_S = 4
 TRM_TTL_S = 3600
 TRM_RETRY_S = 60
+# Past this the last good rate is not served any more: a stale rate would be saved as today's.
+TRM_MAX_STALE_S = 7 * 24 * 3600
 
 CSP = (
     "default-src 'self'; "

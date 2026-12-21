@@ -32,7 +32,7 @@ describe('fmtMoneyInput', () => {
   it('keeps no decimal part when decimals is 0', () => {
     const el = fakeInput('1234,99');
     fmtMoneyInput(el, 0);
-    expect(el.value).toBe('1.234,');
+    expect(el.value).toBe('1.234');
   });
 
   it('collapses a second comma', () => {

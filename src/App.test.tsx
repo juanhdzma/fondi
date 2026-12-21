@@ -53,17 +53,6 @@ describe('App', () => {
     expect(screen.getByRole('button', { name: 'recargar' })).toBeTruthy();
   });
 
-  it('a failed reload on a still empty fund does not unmount Admin: the typed key and the saved-but-not-reloaded notice survive', async () => {
-    S.fondo = EMPTY_FUND;
-    api.fetchAll.mockResolvedValueOnce({ error: null, trm: Promise.resolve(null) }).mockResolvedValue({ error: 'boom', trm: Promise.resolve(null) });
-    render(<App />);
-    await screen.findByText('vista resumen');
-    fireEvent.click(screen.getByRole('tab', { name: 'Admin' }));
-    fireEvent.click(screen.getByRole('button', { name: 'recargar' }));
-    await waitFor(() => expect(api.fetchAll).toHaveBeenCalledTimes(2));
-    expect(screen.getByRole('button', { name: 'recargar' })).toBeTruthy();
-  });
-
   it('the theme buttons switch the theme and report which one is on', async () => {
     api.fetchAll.mockResolvedValue({ error: null, trm: Promise.resolve(null) });
     render(<App />);

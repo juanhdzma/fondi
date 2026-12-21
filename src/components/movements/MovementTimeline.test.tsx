@@ -42,3 +42,10 @@ describe('MovementTimeline', () => {
     expect(html.match(/<li class="timeline-item (pos|neg)">/g)).toEqual(['<li class="timeline-item pos">', '<li class="timeline-item neg">']);
   });
 });
+
+describe('MovementTimeline, a type the meta does not know', () => {
+  it('takes the tone of the item from the sign of its amount instead of painting it as positive', () => {
+    const unknown: MovementGroup[] = [{ mes: '2026-04', titulo: 'Abr', anio: '2026', conteo: '1 mov.', items: [row({ tipo: 'otro', monto_firmado: -5 })] }];
+    expect(renderToStaticMarkup(<MovementTimeline groups={unknown} />)).toContain('timeline-item neg');
+  });
+});

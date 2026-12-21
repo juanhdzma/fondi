@@ -232,8 +232,8 @@ def fecha_futura() -> str:
     return "no puede ser una fecha futura"
 
 
-def fecha_anterior(subject: str, latest: str) -> str:
-    return f"La fecha no puede ser anterior a {subject} ({latest[:16].replace('T', ' ')})"
+def fecha_anterior(subject: str, shown: str) -> str:
+    return f"La fecha no puede ser anterior a {subject} ({shown})"
 
 
 def base_de_datos_no_responde() -> str:

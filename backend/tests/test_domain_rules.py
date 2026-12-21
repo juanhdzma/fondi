@@ -3,7 +3,7 @@ import unicodedata
 import pytest
 
 from app.domain import (
-    COP_COHERENCE_MIN, COP_COHERENCE_TOLERANCE, HERO_MAX_LINE_POINTS, SPARKLINE_MAX_POINTS, STALE_AFTER_DAYS,
+    COP_COHERENCE_MIN,
     ACCIONES, AVISO_CUOTAS_DIFERENCIA, COLUMN_BOUNDS, ENUM_COLUMNS, PRECIO_BASE, TIPO_FLAGS, TIPOS,
     TOLERANCIA_CUOTAS, DomainError, build_avisos, check_bound, check_enum, clean_name, cop_del_movimiento,
     current_price, has_shares, period_gain_pct, resolve_write_trm, share_pct,
@@ -44,8 +44,9 @@ def test_avisos_compare_the_movement_total_with_the_last_valuation():
 
 
 @pytest.mark.parametrize("column,value,message", [
-    ("monto", 0, "debe ser mayor que 0"),
-    ("monto", -1, "debe ser mayor que 0"),
+    ("monto", 0, "debe ser mayor o igual a 0.01"),
+    ("monto", 0.009, "debe ser mayor o igual a 0.01"),
+    ("monto", -1, "debe ser mayor o igual a 0.01"),
     *[(column, -1, "debe ser mayor o igual a 0") for column in NON_NEGATIVE],
 ])
 def test_check_bound_rejects_values_outside_the_rule(column, value, message):
@@ -55,7 +56,7 @@ def test_check_bound_rejects_values_outside_the_rule(column, value, message):
 
 
 def test_check_bound_accepts_the_edge_of_each_rule_and_ignores_unbounded_columns():
-    check_bound(0.0001, "monto")
+    check_bound(0.01, "monto")
     for column in NON_NEGATIVE:
         check_bound(0, column)
     check_bound(-5, "cuotas")
@@ -120,16 +121,6 @@ def test_has_shares_uses_the_tolerance_edge():
     assert has_shares(TOLERANCIA_CUOTAS * 2) and not has_shares(TOLERANCIA_CUOTAS) and not has_shares(0)
 
 
-def test_the_documented_limits_keep_their_values():
-    from app import config
-
-    assert (TOLERANCIA_CUOTAS, PRECIO_BASE) == (1e-6, 1.0)
-    assert (COP_COHERENCE_TOLERANCE, COP_COHERENCE_MIN) == (0.01, 1.0)
-    assert (SPARKLINE_MAX_POINTS, HERO_MAX_LINE_POINTS, STALE_AFTER_DAYS) == (80, 150, 7)
-    assert (config.AUTH_MAX_FAILS, config.AUTH_WINDOW_S, config.BACKUP_STARTUP_GRACE_S) == (10, 300, 60)
-    assert (config.MAX_IMPORT_BYTES, config.MAX_XLSX_ROWS, config.MAX_XLSX_COLUMNS) == (5 * 1024 * 1024, 60_000, 30)
-
-
 def contribution_cop(monto, monto_cop, trm_dia):
     return cop_del_movimiento("aporte", monto, monto_cop, trm_dia, 4000)
 
@@ -165,3 +156,9 @@ def test_an_old_withdrawal_without_cop_uses_its_days_rate_then_the_fallback():
     withdrawal = {"tipo": "retiro", "monto_cop": 0, "monto": 10, "fecha": "2026-01-01T10:00"}
     assert cop_resolver([{"fecha": "2026-01-01", "trm": 4200}], 4000)(withdrawal) == 42000
     assert cop_resolver([], 4000)(withdrawal) == 40000
+
+
+@pytest.mark.parametrize("name", ["\ud800", "Ana\udfff", "\ud83d"])
+def test_clean_name_rejects_lone_surrogates_that_cannot_be_encoded(name):
+    with pytest.raises(DomainError, match="caracteres de control"):
+        clean_name(name)

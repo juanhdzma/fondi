@@ -4,7 +4,7 @@ from contextlib import contextmanager
 import pytest
 
 from app import db as db_module
-from app.db import get_conn, insert_row, last_trm, replace_all
+from app.db import get_conn, insert_row, last_snapshot, last_trm, replace_all
 
 from .helpers import ADMIN, HIST_HEADER, MOV_HEADER, PART_HEADER, db_all, import_sheets
 
@@ -202,3 +202,12 @@ def test_the_person_index_serves_the_balance_lookup(db):
         ))
 
     assert "idx_movimientos_persona" in plan
+
+
+def test_the_latest_valuation_and_rate_of_a_tied_date_are_the_last_inserted_row(db):
+    with get_conn() as conn:
+        insert_row(conn, "historial_fondo", {"fecha": "2026-01-05T10:00", "valor_total": 100, "precio_cuota": 1, "cuotas_circ": 100, "trm": 4000})
+        insert_row(conn, "historial_fondo", {"fecha": "2026-01-05T10:00", "valor_total": 200, "precio_cuota": 2, "cuotas_circ": 100, "trm": 4100})
+    with get_conn() as conn:
+        assert last_snapshot(conn)["valor_total"] == 200
+        assert last_trm(conn) == 4100

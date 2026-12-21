@@ -8,7 +8,7 @@ from app.participants import build_panel, build_participantes
 from app.periods import period_labels
 from app.movements_view import build_vista
 
-from .helpers import ADMIN, aporte, db_rows, with_ids
+from .helpers import ADMIN, aporte, with_ids
 
 HIST = [{"fecha": "2026-03-02T08:43", "valor_total": 100, "precio_cuota": 1, "cuotas_circ": 100, "trm": 4000}]
 MOVS = [{"fecha": "2026-03-02T08:43", "persona": "Ana", "tipo": "aporte", "monto": 100, "precio_cuota_dia": 1, "cuotas": 100, "monto_cop": 400000, "trm_dia": 4000}]

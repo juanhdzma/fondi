@@ -70,6 +70,23 @@ describe('useMovementForm', () => {
     expect(result.current.form.fundAfter).toBe('');
   });
 
+  it('going back to Parcial clears the amounts that "Retirar todo" had filled, so a partial withdrawal never leaves a share residue', () => {
+    const { result } = mount();
+    act(() => result.current.form.selectType('retiro'));
+    act(() => result.current.form.chooseWithdrawMode('all'));
+    act(() => result.current.form.chooseWithdrawMode('partial'));
+    expect(result.current.form.withdrawAll).toBe(false);
+    expect(result.current.form.usd).toBe('');
+    expect(result.current.form.fundAfter).toBe('');
+  });
+
+  it('picking Parcial when it already was Parcial keeps what was typed', () => {
+    const { result } = mount();
+    act(() => result.current.form.setUsd('100'));
+    act(() => result.current.form.chooseWithdrawMode('partial'));
+    expect(result.current.form.usd).toBe('100');
+  });
+
   it('keeps the typed amounts when the same person is chosen again', () => {
     const { result } = mount();
     act(() => result.current.form.setUsd('100'));
@@ -235,6 +252,21 @@ describe('useMovementForm', () => {
       await act(() => result.current.form.goToStep(3));
       expect(result.current.form.step).toBe(1);
       expect(result.current.actions.statuses.movement).toEqual({ message: 'Beto tiene 10 cuotas y el retiro pide 20', tone: 'err' });
+    });
+
+    it('labels a custom date with a cleared time as midnight', () => {
+      const { result } = mount();
+      act(() => result.current.form.pick.setMode('custom'));
+      act(() => { result.current.form.pick.setDate('2026-06-01'); result.current.form.pick.setTime(''); });
+      expect(result.current.form.whenLabel.endsWith(', 00:00')).toBe(true);
+    });
+
+    it('does not ask for the conversion while the dollar amount is empty', async () => {
+      api.fetchConversionPreview.mockClear();
+      const { result } = mount();
+      act(() => result.current.form.setCop('400000'));
+      await new Promise(resolve => setTimeout(resolve, 300));
+      expect(api.fetchConversionPreview).not.toHaveBeenCalled();
     });
 
     it('an amount below one dollar still asks for the conversion preview', async () => {

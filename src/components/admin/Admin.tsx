@@ -56,10 +56,10 @@ export function Admin({ loading, onRefresh }: Props) {
         </AnimatePresence>
 
         {task === 'movement'
-          ? <MovementForm form={movement} status={statuses.movement} busy={busy === 'movement'} />
-          : <FundForm form={fund} status={statuses.fund} busy={busy === 'fund'} />}
-        <ParticipantsPanel state={participants} status={statuses.participants} busy={busy === 'participants'} />
-        <ImportPanel state={importer} status={statuses.import} busy={busy === 'import'} />
+          ? <MovementForm form={movement} status={statuses.movement} busy={busy === 'movement'} locked={busy !== ''} />
+          : <FundForm form={fund} status={statuses.fund} busy={busy === 'fund'} locked={busy !== ''} />}
+        <ParticipantsPanel state={participants} status={statuses.participants} busy={busy === 'participants'} locked={busy !== ''} />
+        <ImportPanel state={importer} status={statuses.import} busy={busy === 'import'} locked={busy !== ''} />
       </div>
 
       <ConfirmDialog

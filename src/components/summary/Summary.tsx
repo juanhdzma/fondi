@@ -4,7 +4,7 @@ import { EMPTY_HERO_RANGE, S } from '../../state/state';
 import { staggered, reveal } from '../../theme/motion';
 import { compactCop, COP, fmt0, fmtQuotaUsd, fmtRate, fmtPct, fmtRate0, fmtSigned, fmtSignedPct } from '../../utils/format';
 import { fmtDateShort } from '../../utils/dates';
-import { gainPhrase, wholeGain } from '../../utils/gain-phrase';
+import { gainPhrase } from '../../utils/gain-phrase';
 import { tone, toneColor } from '../../utils/tone';
 import { cssVar, useTheme } from '../../theme/theme';
 import { HeroChart } from '../charts/HeroChart';
@@ -37,9 +37,9 @@ export function Summary({ loading, trmCached, onGoAdmin }: { loading: boolean; t
   useEffect(() => setHover(null), [range, hero]);
 
   const shownPoint = hover ?? points.at(-1);
-  const periodGain = wholeGain(shownPoint?.ganancia_periodo ?? 0);
+  const periodGain = shownPoint?.ganancia_periodo ?? 0;
   const periodPct = shownPoint?.cambio_pct ?? null;
-  const gainTone = tone(periodGain);
+  const gainTone = tone(periodGain, fmt0);
 
   const colors = useMemo(() => ({ pos: cssVar('--pos'), neg: cssVar('--neg'), muted: cssVar('--muted') }), [theme]);
 

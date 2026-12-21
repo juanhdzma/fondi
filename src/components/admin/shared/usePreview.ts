@@ -17,6 +17,7 @@ export function usePreview<I extends object, T>(input: I | null, load: (input: I
       return;
     }
     if (key === settled.current) return;
+    settled.current = '';
     const controller = new AbortController();
     setState(current => (current.data || current.error ? { data: null, error: '' } : current));
     load(JSON.parse(key) as I, controller.signal).then(

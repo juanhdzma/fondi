@@ -148,9 +148,10 @@ def last_snapshot(conn):
 def replace_all(historial, movimientos, participantes_config):
     with get_conn() as conn:
         begin_write(conn)
-        backup_db(db_path(), PREIMPORT)
+        backup = backup_db(db_path(), PREIMPORT)
         for table in TABLES:
             conn.execute(f"DELETE FROM {table}")
         _insert_rows(conn, "historial_fondo", historial)
         _insert_rows(conn, "movimientos", movimientos)
         _insert_rows(conn, "participantes_config", participantes_config)
+    return backup

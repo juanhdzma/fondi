@@ -899,14 +899,14 @@
        "arriba": 600,
        "puesto": 400,
        "ganancia": 73.33000000000004,
-       "ganancia_pct": 26.669999999999995
+       "ganancia_pct": 18.33250000000001
       },
       {
        "moneda": "cop",
        "arriba": 2017986,
        "puesto": 1600000,
        "ganancia": 417986,
-       "ganancia_pct": 33.00349999999999
+       "ganancia_pct": 26.124125
       }
      ],
      "periodos": {
@@ -1730,14 +1730,14 @@
        "arriba": 1170,
        "puesto": 890,
        "ganancia": 280,
-       "ganancia_pct": 30.000000000000004
+       "ganancia_pct": 28.000000000000004
       },
       {
        "moneda": "cop",
        "arriba": 4691700,
        "puesto": 3458900,
        "ganancia": 1232800,
-       "ganancia_pct": 33.666666666666664
+       "ganancia_pct": 31.61025641025641
       }
      ],
      "periodos": {
@@ -2172,7 +2172,7 @@
        "arriba": 3600000,
        "puesto": 480000,
        "ganancia": 3120000,
-       "ganancia_pct": 80
+       "ganancia_pct": 78.0
       }
      ],
      "periodos": {
@@ -5040,14 +5040,14 @@
        "arriba": 930.88,
        "puesto": 772.72,
        "ganancia": 158.16000000000008,
-       "ganancia_pct": 16.359999999999996
+       "ganancia_pct": 15.816000000000008
       },
       {
        "moneda": "cop",
        "arriba": 3793336,
        "puesto": 2980000,
        "ganancia": 813336,
-       "ganancia_pct": 21.581282051282052
+       "ganancia_pct": 20.85476923076923
       }
      ],
      "periodos": {
@@ -5366,14 +5366,14 @@
        "arriba": 1090.9,
        "puesto": 1000,
        "ganancia": 90.90000000000009,
-       "ganancia_pct": 16.359999999999996
+       "ganancia_pct": 9.090000000000009
       },
       {
        "moneda": "cop",
        "arriba": 4363600,
        "puesto": 3950000,
        "ganancia": 413600,
-       "ganancia_pct": 20.04227848101266
+       "ganancia_pct": 10.470886075949368
       }
      ],
      "periodos": {

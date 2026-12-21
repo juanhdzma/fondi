@@ -179,3 +179,25 @@ def test_the_uncompressed_limit_is_exact(monkeypatch):
     monkeypatch.setattr(xlsx, "MAX_XLSX_UNCOMPRESSED_BYTES", size - 1)
     with pytest.raises(InvalidWorkbook):
         parse_workbook(content)
+
+
+def test_the_declared_dimension_is_checked_before_any_row_is_read(monkeypatch):
+    from openpyxl.worksheet._read_only import ReadOnlyWorksheet
+
+    def never(*args, **kwargs):
+        raise AssertionError("rows were read")
+
+    monkeypatch.setattr(ReadOnlyWorksheet, "iter_rows", never)
+
+    with pytest.raises(InvalidWorkbook, match="30 columnas"):
+        parse_workbook(sheet_with_far_cell("XFD1"))
+    with pytest.raises(InvalidWorkbook, match="60.000 filas"):
+        parse_workbook(sheet_with_far_cell("A1048576"))
+
+
+def test_columns_beyond_the_limit_are_cut_off_when_the_file_declares_no_dimension():
+    wide = xlsx_bytes({"movimientos": [["c"] * 31, ["x"] * 31]})
+    content = rewrite_sheet_xml(wide, lambda data: re.sub(rb"<dimension[^>]*/>", b"", data))
+
+    with pytest.raises(InvalidWorkbook, match="30 columnas"):
+        parse_workbook(content)

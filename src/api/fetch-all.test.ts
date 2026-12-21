@@ -73,6 +73,21 @@ describe('fetchAll and the summary', () => {
   });
 });
 
+describe('fetchAll after a failed load', () => {
+  it('does not ask again for the figures when the rate settles later', async () => {
+    stubNetwork(url => {
+      if (url.includes('/api/trm')) return trmBody(4100);
+      if (url.includes('/api/all')) return json({ detail: 'Error' }, 500);
+      return json(url.includes('hero') ? HERO : url.includes('/api/participantes') ? [] : EMPTY_SUMMARY);
+    });
+    const { error, trm } = await fetchAll();
+    await trm;
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(error).toBeTruthy();
+    expect(calls.filter(url => url.includes('/api/resumen'))).toHaveLength(1);
+  });
+});
+
 describe('request timeouts', () => {
   it('every kind of request carries a signal so a hung backend cannot freeze the app', async () => {
     serve();
@@ -82,6 +97,16 @@ describe('request timeouts', () => {
     await postImportXlsx(new File(['x'], 'a.xlsx'), 'k');
     expect(inits).toHaveLength(4);
     expect(inits.every(init => init.signal instanceof AbortSignal)).toBe(true);
+  });
+
+  it('gives ordinary requests 15 s and the import 120 s', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    serve();
+    await postMovimiento({}, 'k');
+    await fetchFundPreview({ valor_total: 1 });
+    await postImportXlsx(new File(['x'], 'a.xlsx'), 'k');
+    expect(timeout.mock.calls.map(([ms]) => ms)).toEqual([15000, 15000, 120000]);
+    timeout.mockRestore();
   });
 
   it('a request that times out says the server was slow', async () => {

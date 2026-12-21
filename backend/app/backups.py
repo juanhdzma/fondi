@@ -11,21 +11,21 @@ BACKUPS_TO_KEEP = {AUTO: 14, PREIMPORT: 5}
 STAMP_FORMAT = "%Y%m%dT%H%M%S%fZ"
 
 
-def _pattern(path: str, kind: str) -> str:
-    return f"{path}.*.{kind}.bak"
+def _pattern(path: str, suffix: str) -> str:
+    return f"{glob.escape(path)}.*.{suffix}"
 
 
 # Untyped .bak files predate the split and count as pre-import: they are the ones protecting a restore.
 def _backups_of(path: str, kind: str) -> list[str]:
-    typed = set(glob.glob(_pattern(path, kind)))
+    typed = set(glob.glob(_pattern(path, f"{kind}.bak")))
     if kind == AUTO:
         return sorted(typed)
-    legacy = set(glob.glob(f"{path}.*.bak")) - set(glob.glob(_pattern(path, AUTO)))
+    legacy = set(glob.glob(_pattern(path, "bak"))) - set(glob.glob(_pattern(path, f"{AUTO}.bak")))
     return sorted(typed | legacy)
 
 
 def remove_orphan_tmp(path: str) -> None:
-    for orphan in glob.glob(f"{path}.*.bak.tmp"):
+    for orphan in glob.glob(_pattern(path, "bak.tmp")):
         try:
             os.remove(orphan)
         except OSError:

@@ -12,8 +12,8 @@ def _thin(series, ts):
     return [series[i] for i in lttb_indices(ts, series, SPARKLINE_MAX_POINTS)]
 
 
-def _participant(name, movs, snapshots, price, trm, share_of, active, ts):
-    f = person_figures(movs, price, trm)
+def _participant(name, movs, snapshots, price, trm, cop_of, share_of, active, ts):
+    f = person_figures(movs, price, trm, cop_of)
     series = [shares * h["precio_cuota"] - usd for h, shares, usd, _ in cumulative(movs, snapshots, lambda m: 0)]
     return {
         "nombre": name,
@@ -40,7 +40,8 @@ def build_resumen(historial, movimientos, participantes_log, trm_sent=None):
 
     contributed = net(movimientos, lambda m: m["monto"])
     net_cop = net(movimientos, cop_of)
-    pct, cop_pct = returns(movimientos, price, trm)
+    gain, gain_cop = value - contributed, value * trm - net_cop
+    pct, cop_pct = returns(movimientos, gain, gain_cop)
     fund = graph_rows(snapshots, movimientos, trm, is_live_trm(trm_sent))
 
     total_shares = sum(m["cuotas"] for m in movimientos)
@@ -48,7 +49,7 @@ def build_resumen(historial, movimientos, participantes_log, trm_sent=None):
     active = set(active_names(participantes_log))
     by_person = group_by_person(movimientos)
     people = [
-        _participant(name, by_person.get(name, []), snapshots, price, trm, share_of, active, ts)
+        _participant(name, by_person.get(name, []), snapshots, price, trm, cop_of, share_of, active, ts)
         for name in visible_names(participantes_log, movimientos)
     ]
     people = sorted((p for p in people if has_shares(p["cuotas"])), key=lambda p: -p["cuotas"])
@@ -62,9 +63,9 @@ def build_resumen(historial, movimientos, participantes_log, trm_sent=None):
         "valor_cop": value * trm,
         "precio_cuota": price,
         "aportado": contributed,
-        "ganancia": value - contributed if current else 0.0,
+        "ganancia": gain if current else 0.0,
         "ganancia_pct": pct,
-        "ganancia_cop": value * trm - net_cop if current else 0.0,
+        "ganancia_cop": gain_cop if current else 0.0,
         "ganancia_cop_pct": cop_pct,
         "series": {
             key: _thin([row[key] for row in fund], ts)

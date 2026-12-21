@@ -1,4 +1,3 @@
-import pytest
 import io
 
 from openpyxl import load_workbook

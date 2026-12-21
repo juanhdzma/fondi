@@ -49,6 +49,14 @@ describe('useDateTimePick', () => {
     expect(result.current.error).toBe('Selecciona una fecha');
   });
 
+  it('sends midnight when the time was cleared, never a date ending in "T"', () => {
+    const { result } = renderHook(() => useDateTimePick());
+    act(() => result.current.setMode('custom'));
+    act(() => { result.current.setDate('2026-06-01'); result.current.setTime(''); });
+    expect(result.current.fecha).toBe('2026-06-01T00:00');
+    expect(result.current.error).toBe('');
+  });
+
   it('goes back to "now" after a save so the next write does not reuse the custom date', () => {
     const { result } = renderHook(() => useDateTimePick());
     act(() => result.current.setMode('custom'));

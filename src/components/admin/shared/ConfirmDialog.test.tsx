@@ -26,6 +26,13 @@ describe('ConfirmDialog', () => {
     expect(show).not.toHaveBeenCalled();
   });
 
+  it('paints a destructive confirmation red and a plain one like the primary action', () => {
+    const { rerender } = render(dialog());
+    expect(screen.getByRole('button', { name: 'Importar', hidden: true }).className).toBe('btn btn-danger');
+    rerender(dialog({ tone: 'primary' }));
+    expect(screen.getByRole('button', { name: 'Importar', hidden: true }).className).toBe('btn btn-green');
+  });
+
   it('stays closed while open is false', () => {
     render(dialog({ open: false }));
     expect(showModal).not.toHaveBeenCalled();

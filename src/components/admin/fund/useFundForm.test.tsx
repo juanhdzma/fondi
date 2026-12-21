@@ -114,3 +114,20 @@ describe('useFundForm', () => {
     expect(api.postFondo).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('useFundForm, errors and a worthless fund', () => {
+  it('clears the error as soon as the value is edited', async () => {
+    const { result } = mount();
+    await act(() => result.current.form.request());
+    expect(result.current.actions.statuses.fund?.tone).toBe('err');
+    act(() => result.current.form.setValue('5'));
+    expect(result.current.actions.statuses.fund?.message ?? '').toBe('');
+  });
+
+  it('accepts a value of zero: a fund that lost everything while still having shares', async () => {
+    const { result } = mount();
+    act(() => result.current.form.setValue('0'));
+    await act(() => result.current.form.request());
+    expect(api.postFondo).toHaveBeenCalledWith({ valor_total: 0, trm: null }, 'key');
+  });
+});

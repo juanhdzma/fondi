@@ -167,10 +167,10 @@ def test_no_trm_and_no_history_responds_400(client):
     assert db_rows("historial_fondo") == []
 
 
-def test_standalone_fondo_requires_a_positive_value_but_the_movimiento_accepts_zero(client):
-    r = post(client, "/api/fondo", {"fecha": "2026-01-10", "valor_total": 0, "trm": 4000})
+def test_standalone_fondo_and_the_movimiento_share_the_value_rule(client):
+    r = post(client, "/api/fondo", {"fecha": "2026-01-10", "valor_total": -1, "trm": 4000})
     assert r.status_code == 422
-    assert r.json()["detail"] == "Valor del fondo: debe ser mayor que 0"
+    assert r.json()["detail"] == "Valor del fondo: debe ser mayor o igual a 0"
 
     post(client, "/api/movimiento", aporte())
     assert post(client, "/api/movimiento", retiro(retiro_total=True)).status_code == 201

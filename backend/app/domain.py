@@ -1,7 +1,7 @@
 import unicodedata
 from dataclasses import dataclass
 
-from . import messages
+from . import labels, messages
 
 # Converting USD to shares with floats leaves ~1e-13 residue: below this the fund (or person) counts
 # as having no shares. Without it an emptied fund kept 2e-13 shares and the next contribution priced
@@ -12,6 +12,7 @@ PRECIO_BASE = 1.0
 
 # Absurd caps, not natural ones: a finite but huge value overflows to inf when computing shares and
 # leaves reads answering 500 on an append-only log.
+MIN_USD = 0.01
 MAX_USD = 1e12
 MAX_COP = 1e16
 MAX_TRM = 1e9
@@ -31,12 +32,12 @@ ENUM_COLUMNS = {"tipo": TIPOS, "accion": ACCIONES}
 
 POSITIVE = {"gt": 0}
 NON_NEGATIVE = {"ge": 0}
-USD_BOUND = {**POSITIVE, "le": MAX_USD}
+AMOUNT_BOUND = {"ge": MIN_USD, "le": MAX_USD}
 TRM_BOUND = {**POSITIVE, "le": MAX_TRM}
 # Same table for the API (Field) and the xlsx import. `trm` here is the import's: the API requires
 # > 0 when present, but an old xlsx can carry rows with 0.
 COLUMN_BOUNDS = {
-    "monto": USD_BOUND,
+    "monto": AMOUNT_BOUND,
     "valor_total": {**NON_NEGATIVE, "le": MAX_USD},
     "precio_cuota": {**NON_NEGATIVE, "le": MAX_USD},
     "cuotas_circ": {**NON_NEGATIVE, "le": MAX_CUOTAS},
@@ -165,9 +166,9 @@ def calcular_valuacion(valor_total: float, cuotas_circ: float) -> ValuacionCalcu
 # "Latest" is resolved by the stored text (ORDER BY fecha, id): a write that sorts before the newest
 # record would be counted by the shares but ordered before it, leaving the current state inconsistent.
 # An import is exempt.
-def validate_not_before(fecha: str, latest: str | None, subject: str) -> None:
+def validate_not_before(fecha: str, latest: str | None, subject: str, shown: str) -> None:
     if latest is not None and fecha < latest:
-        raise DomainError(messages.fecha_anterior(subject, latest))
+        raise DomainError(messages.fecha_anterior(subject, shown))
 
 
 def clean_name(value: str) -> str:
@@ -176,7 +177,7 @@ def clean_name(value: str) -> str:
         raise DomainError(messages.nombre_vacio())
     if len(name) > NAME_MAX_LENGTH:
         raise DomainError(messages.nombre_largo(NAME_MAX_LENGTH))
-    if any(unicodedata.category(c) in ("Cc", "Cf") for c in name):
+    if any(unicodedata.category(c) in ("Cc", "Cf", "Cs") for c in name):
         raise DomainError(messages.nombre_con_control())
     if not name.strip(". "):
         raise DomainError(messages.nombre_solo_puntos())
@@ -197,6 +198,20 @@ def validate_aporte_conversion(tipo: str, monto_cop: float, trm_dia: float) -> N
 # Withdrawals store no COP of their own: they use the rate of the valuation recorded with them.
 # A contribution needs only one of the two values: the other is derived from the amount.
 def cop_del_movimiento(tipo: str, monto: float, monto_cop: float, trm_dia: float, trm: float) -> tuple[float, float]:
+    cop, rate = _cop_and_rate(tipo, monto, monto_cop, trm_dia, trm)
+    _check_derived(cop, "monto_cop")
+    _check_derived(rate, "trm_dia")
+    return cop, rate
+
+
+def _check_derived(value: float, column: str) -> None:
+    try:
+        check_bound(value, column)
+    except DomainError as error:
+        raise DomainError(f"{labels.FIELD_LABELS[column]}: {error}") from None
+
+
+def _cop_and_rate(tipo: str, monto: float, monto_cop: float, trm_dia: float, trm: float) -> tuple[float, float]:
     if tipo == "retiro":
         return monto * trm, trm
     if monto_cop > 0 and trm_dia > 0:

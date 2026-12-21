@@ -42,7 +42,12 @@ describe('ParticipantBars', () => {
     expect(html).toContain('En marzo de 2026 Ana tiene US$ 1.100,00 con US$ 1.000,00 aportado; el período ganó US$ 100,00 en dólares y ganó $ 400.000 en pesos.');
   });
 
-  it('does not read a peso loss as a gain and rounds like the hero', () => {
+  it('says the same amount the screen shows: 2,60 reads as 2,60, not as 3', () => {
+    expect(render([point({ periodo: 2.6 })])).toContain('el período ganó US$ 2,60 en dólares');
+    expect(render([point({ periodo: 0.4 })])).toContain('el período ganó US$ 0,40 en dólares');
+  });
+
+  it('does not read a peso loss as a gain and keeps the shown zero as no change', () => {
     expect(render([point({ periodo: 10, periodo_cop: -40000 })])).toContain('ganó US$ 10,00 en dólares y perdió $ 40.000 en pesos');
     expect(render([point({ periodo: -10, periodo_cop: 0.4 })])).toContain('perdió US$ 10,00 en dólares y no ganó ni perdió en pesos');
   });

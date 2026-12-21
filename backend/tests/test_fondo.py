@@ -58,11 +58,19 @@ def test_shares_just_above_tolerance_still_count_as_outstanding(client):
     assert history(client)[-1]["cuotas_circ"] == pytest.approx(1.0000001e-6)
 
 
-def test_zero_value_is_a_validation_error_not_a_domain_error(client):
-    r = post_fondo(client, 0)
+def test_a_worthless_fund_with_shares_records_a_zero_price(client):
+    client.post("/api/movimiento", headers=ADMIN, json=aporte(monto=1000, fondo={"valor_total": 1000, "trm": 4000}))
+
+    assert post_fondo(client, 0).status_code == 201
+
+    assert history(client)[-1]["precio_cuota"] == 0
+
+
+def test_a_negative_value_is_a_validation_error_not_a_domain_error(client):
+    r = post_fondo(client, -1)
 
     assert r.status_code == 422
-    assert r.json()["detail"] == "Valor del fondo: debe ser mayor que 0"
+    assert r.json()["detail"] == "Valor del fondo: debe ser mayor o igual a 0"
     assert history(client) == []
 
 

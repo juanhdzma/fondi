@@ -68,3 +68,26 @@ describe('useDebounced', () => {
     expect(result.current).toBe('ab');
   });
 });
+
+describe('useRemote scope', () => {
+  it('drops the data of another scope when the new request fails, but keeps it for a refetch of the same scope', async () => {
+    const load = vi.fn()
+      .mockResolvedValueOnce('filtro a')
+      .mockRejectedValueOnce(new Error('falló b'))
+      .mockRejectedValueOnce(new Error('falló otra vez'));
+    const { result, rerender } = renderHook(({ filter, revision }) => useRemote(load, [filter, revision], true, filter), { initialProps: { filter: 'a', revision: 0 } });
+    await waitFor(() => expect(result.current.data).toBe('filtro a'));
+    rerender({ filter: 'b', revision: 0 });
+    await waitFor(() => expect(result.current.error).toBe('falló b'));
+    expect(result.current.data).toBeNull();
+  });
+
+  it('keeps the data of the same scope when only the revision changes and the refetch fails', async () => {
+    const load = vi.fn().mockResolvedValueOnce('viejo').mockRejectedValueOnce(new Error('falló'));
+    const { result, rerender } = renderHook(({ revision }) => useRemote(load, [revision], true, 'a'), { initialProps: { revision: 0 } });
+    await waitFor(() => expect(result.current.data).toBe('viejo'));
+    rerender({ revision: 1 });
+    await waitFor(() => expect(result.current.error).toBe('falló'));
+    expect(result.current.data).toBe('viejo');
+  });
+});

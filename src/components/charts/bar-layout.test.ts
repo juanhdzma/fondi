@@ -13,6 +13,12 @@ describe('zeroAlignedRanges', () => {
     expect(cop.max).toBeGreaterThanOrEqual(900_000);
   });
 
+  it('pins the headroom and the cap on the share below zero with concrete numbers', () => {
+    expect(zeroAlignedRanges([[100, 0]])[0].max).toBeCloseTo(115, 6);
+    const [capped] = zeroAlignedRanges([[1, -1000]]);
+    expect(capped.min / (capped.max - capped.min)).toBeCloseTo(-0.9, 5);
+  });
+
   it('starts at zero when nothing is negative', () => {
     for (const range of zeroAlignedRanges([[0, 10], [0, 40_000]])) expect(range.min).toBeCloseTo(0, 10);
   });

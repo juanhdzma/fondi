@@ -10,7 +10,6 @@ const UNREADABLE_RESPONSE = 'El servidor respondió algo que no entiendo; intent
 const withTimeout = (ms: number, signal?: AbortSignal) =>
   signal ? AbortSignal.any([signal, AbortSignal.timeout(ms)]) : AbortSignal.timeout(ms);
 
-export type { WriteResult };
 type Payload = Record<string, unknown>;
 
 export async function parseResponse<T = unknown>(r: Response): Promise<T> {
@@ -66,10 +65,12 @@ const TRM_TIMEOUT_MS = 6000;
 const FALLBACK_TRM = 4000;
 const TRM_CACHE_KEY = 'fondi:last-trm';
 
-function lastTrm() {
+const TRM_CACHE_MAX_AGE_MS = 7 * 24 * 3600 * 1000;
+
+function lastTrm(now = Date.now()) {
   try {
-    const trm = Number(localStorage.getItem(TRM_CACHE_KEY));
-    return Number.isFinite(trm) && trm > 0 ? trm : null;
+    const { trm, at } = JSON.parse(localStorage.getItem(TRM_CACHE_KEY) ?? 'null') ?? {};
+    return Number.isFinite(trm) && trm > 0 && now - at <= TRM_CACHE_MAX_AGE_MS ? (trm as number) : null;
   } catch {
     return null;
   }
@@ -80,7 +81,7 @@ export async function fetchTRM() {
     const { trm, fresca } = await getJSON<TrmResponse>('/api/trm', {}, AbortSignal.timeout(TRM_TIMEOUT_MS));
     S.trm = trm;
     S.trmReal = true;
-    try { localStorage.setItem(TRM_CACHE_KEY, String(trm)); } catch {}
+    try { localStorage.setItem(TRM_CACHE_KEY, JSON.stringify({ trm, at: Date.now() })); } catch {}
     return { cached: !fresca, real: true };
   } catch {
     const cached = lastTrm();

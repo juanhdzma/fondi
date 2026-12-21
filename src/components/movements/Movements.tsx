@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { fetchMovementsView, fetchParticipantPanel } from '../../api/backend';
 import { typeFilterOptions } from '../../utils/movement-types';
@@ -33,8 +33,11 @@ export function Movements({ loading, revision, active }: { loading: boolean; rev
     signal => fetchMovementsView({ person: selected, type: typeChoice, query: searchText, period: periodChoice }, signal),
     [selected, typeChoice, searchText, periodChoice, revision],
     active,
+    JSON.stringify([selected, typeChoice, searchText, periodChoice]),
   );
-  const chips = view.data?.participantes ?? [];
+  const knownChips = useRef<MovementsView['participantes']>([]);
+  if (view.data) knownChips.current = view.data.participantes;
+  const chips = knownChips.current;
   const selectedName = chips.some(chip => chip.nombre === selected) ? selected : '';
   const panel = useRemote<ParticipantPanel | null>(
     signal => (selectedName ? fetchParticipantPanel(selectedName, signal) : Promise.resolve(null)),
@@ -83,7 +86,7 @@ export function Movements({ loading, revision, active }: { loading: boolean; rev
         <label className="mov-search">
           <Icon name="search" />
           <span className="sr-only">Buscar movimientos</span>
-          <input type="search" maxLength={S.meta.nombre_max || undefined} placeholder="Buscar por nombre o monto" value={query} onChange={event => setQuery(event.target.value)} />
+          <input type="search" placeholder="Buscar por nombre o monto" value={query} onChange={event => setQuery(event.target.value)} />
         </label>
         <Segmented
           className="mov-type"

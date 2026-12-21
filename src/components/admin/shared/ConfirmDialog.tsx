@@ -1,12 +1,13 @@
 import { useEffect, useId, useRef } from 'react';
 
-export function ConfirmDialog({ open, onOpenChange, title, description, action, onConfirm }: {
+export function ConfirmDialog({ open, onOpenChange, title, description, action, onConfirm, tone = 'danger' }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
   description: string;
   action: string;
   onConfirm: () => void;
+  tone?: 'danger' | 'primary';
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -28,7 +29,7 @@ export function ConfirmDialog({ open, onOpenChange, title, description, action, 
         </div>
         <div className="dialog-footer">
           <button className="btn btn-dim" type="button" onClick={() => onOpenChange(false)}>Cancelar</button>
-          <button className="btn btn-danger" type="button" onClick={onConfirm}>{action}</button>
+          <button className={tone === 'danger' ? 'btn btn-danger' : 'btn btn-green'} type="button" onClick={onConfirm}>{action}</button>
         </div>
       </div>
     </dialog>

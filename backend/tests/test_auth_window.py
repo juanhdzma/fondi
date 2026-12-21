@@ -1,17 +1,8 @@
 import logging
 
-import pytest
-
-from app import auth, config
+from app import config
 
 from .helpers import verify
-
-
-@pytest.fixture
-def clock(monkeypatch):
-    now = [1000.0]
-    monkeypatch.setattr(auth.time, "monotonic", lambda: now[0])
-    return now
 
 
 def test_another_clients_failure_does_not_unlock_a_blocked_one(proxied):

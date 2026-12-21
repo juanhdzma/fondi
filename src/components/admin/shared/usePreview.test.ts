@@ -107,3 +107,20 @@ describe('usePreview', () => {
     expect(result.current.data).toBe(12);
   });
 });
+
+describe('usePreview, returning to a preset key', () => {
+  it('asks again when the input comes back to the one that was set by hand, so another input\'s answer never stays', async () => {
+    const load = vi.fn(async (input: { monto: number }) => input.monto * 2);
+    const { result, rerender } = renderHook(({ monto }) => usePreview({ monto }, load), { initialProps: { monto: 1 } });
+    await flush();
+    act(() => result.current.set(10));
+    rerender({ monto: 2 });
+    await flush();
+    expect(result.current.data).toBe(4);
+    load.mockClear();
+    rerender({ monto: 1 });
+    await flush();
+    expect(load).toHaveBeenCalledWith({ monto: 1 }, expect.any(AbortSignal));
+    expect(result.current.data).toBe(2);
+  });
+});

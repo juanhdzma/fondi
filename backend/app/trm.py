@@ -5,7 +5,7 @@ import threading
 import time
 import urllib.request
 
-from .config import TRM_MAX_RESPONSE_BYTES, TRM_RETRY_S, TRM_TIMEOUT_S, TRM_TTL_S, TRM_URL
+from .config import TRM_MAX_RESPONSE_BYTES, TRM_MAX_STALE_S, TRM_RETRY_S, TRM_TIMEOUT_S, TRM_TTL_S, TRM_URL
 from .domain import MAX_TRM
 
 log = logging.getLogger("fondi")
@@ -59,4 +59,6 @@ class TrmProvider:
         return False, None
 
     def _stale(self):
-        return None if self._trm is None else {"trm": self._trm, "fresca": False}
+        if self._trm is None or self._clock() - self._fetched_at > TRM_MAX_STALE_S:
+            return None
+        return {"trm": self._trm, "fresca": False}

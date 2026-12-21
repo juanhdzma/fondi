@@ -5,7 +5,7 @@ import { fmt, fmtSigned } from '../../utils/format';
 import { movementTypeInfo } from '../../utils/movement-types';
 import { tone } from '../../utils/tone';
 
-const typeTone = (type: string) => movementTypeInfo(type)?.tono ?? 'pos';
+const itemTone = (movement: MovementRow) => movementTypeInfo(movement.tipo)?.tono ?? (movement.monto_firmado < 0 ? 'neg' : 'pos');
 
 function Entry({ movement }: { movement: MovementRow }) {
   return (
@@ -29,7 +29,7 @@ export function MovementTimeline({ groups }: { groups: MovementGroup[] }) {
       </div>
       <ol className="timeline">
         {group.items.map(movement => (
-          <li key={movement.id} className={`timeline-item ${typeTone(movement.tipo)}`}>
+          <li key={movement.id} className={`timeline-item ${itemTone(movement)}`}>
             <Entry movement={movement} />
           </li>
         ))}

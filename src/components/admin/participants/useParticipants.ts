@@ -1,14 +1,18 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { postParticipante } from '../../../api/backend';
 import { S, type Participant, type ParticipantAction } from '../../../state/state';
 import { SAVING } from '../shared/types';
 import type { AdminActions } from '../shared/useAdminActions';
 
 export function useParticipants(actions: AdminActions, adminKey: string) {
-  const { status, mutate } = actions;
+  const { status, clearError, mutate } = actions;
   const [open, setOpen] = useState(false);
   const [newName, setNewName] = useState('');
   const [removeName, setRemoveName] = useState('');
+
+  useEffect(() => {
+    clearError('participants');
+  }, [newName]);
 
   const active: Participant[] = S.participantes.filter(participant => participant.activo);
 

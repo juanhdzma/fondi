@@ -9,7 +9,7 @@ from app.domain import SPARKLINE_MAX_POINTS
 from app.figures import resolve_trm
 from app.summary import build_resumen
 
-from .helpers import ADMIN, aporte, assert_same
+from .helpers import ADMIN, aporte, assert_same, retiro
 
 CASES = json.loads((Path(__file__).parent / "fixtures" / "resumen-cases.json").read_text())
 for _case in CASES:
@@ -145,3 +145,28 @@ def test_long_histories_are_thinned_to_the_sparkline_budget_keeping_the_extremes
         assert len(series) == SPARKLINE_MAX_POINTS
     assert r["series"]["precio_cuota"][0] == hist[0]["precio_cuota"] and r["series"]["precio_cuota"][-1] == hist[-1]["precio_cuota"]
     assert max(r["series"]["ganancia"]) == 500
+
+
+@pytest.mark.team
+def test_the_return_has_the_sign_of_the_gain_after_leaving_and_coming_back(client):
+    def post(path, body):
+        assert client.post(path, headers=ADMIN, json=body).status_code == 201
+
+    post("/api/movimiento", aporte(fecha="2026-01-10T00:00", monto=100, trm_dia=4000, fondo={"valor_total": 100, "trm": 4000}))
+    post("/api/fondo", {"fecha": "2026-01-11T00:00", "valor_total": 200, "trm": 4000})
+    post("/api/movimiento", {
+        **retiro(fecha="2026-01-12T00:00", monto=200, fondo={"valor_total": 0, "trm": 4000}), "retiro_total": True,
+    })
+    post("/api/movimiento", aporte(fecha="2026-01-13T00:00", monto=100, trm_dia=4000, fondo={"valor_total": 100, "trm": 4000}))
+    post("/api/fondo", {"fecha": "2026-01-14T00:00", "valor_total": 50, "trm": 4000})
+
+    resumen = client.get("/api/resumen").json()
+    person = resumen["participantes"][0]
+    panel = client.get("/api/participantes/Ana").json()["lados"]
+    assert resumen["ganancia"] == pytest.approx(50)
+    assert resumen["ganancia_pct"] == pytest.approx(50 / 200 * 100)
+    assert person["ganancia_monto"] == pytest.approx(50)
+    assert person["ganancia_pct"] == pytest.approx(25)
+    assert panel[0]["ganancia"] == pytest.approx(50)
+    assert panel[0]["ganancia_pct"] == pytest.approx(25)
+    assert panel[1]["ganancia_pct"] == pytest.approx(25)

@@ -4,7 +4,7 @@ import time
 import pytest
 
 from app import trm as trm_module
-from app.config import TRM_RETRY_S
+from app.config import TRM_MAX_STALE_S, TRM_RETRY_S
 from app.domain import MAX_TRM
 from app.trm import TrmProvider
 
@@ -192,3 +192,15 @@ def test_a_response_larger_than_the_cap_counts_as_a_failure(monkeypatch):
     monkeypatch.setattr(trm_module.urllib.request, "urlopen", lambda url, timeout: Response(big))
     with pytest.raises(ValueError):
         trm_module.fetch_remote()
+
+
+def test_a_rate_older_than_the_stale_limit_is_not_served_when_the_source_fails(remote):
+    _, outcomes = remote
+    outcomes.extend([4100.0, TimeoutError("lento"), TimeoutError("lento")])
+    clock = Clock()
+    provider = TrmProvider(clock)
+    provider.get()
+    clock.now += TRM_MAX_STALE_S
+    assert provider.get() == {"trm": 4100.0, "fresca": False}
+    clock.now += 61
+    assert provider.get() is None
