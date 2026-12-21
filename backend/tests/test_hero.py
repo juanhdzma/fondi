@@ -125,6 +125,9 @@ def test_a_range_with_a_single_point_has_no_rate_change(client, today):
     one = client.get("/api/grafica/hero?trm=4200").json()["rangos"]["todo"]
     assert len(one["puntos"]) == 1
     assert one["cambio_trm_pct"] is None
+    assert one["cambio_pct"] is None and one["cambio_cop_pct"] is None
+    assert one["puntos"][0]["ganancia_periodo"] == 0 and one["puntos"][0]["cambio_pct"] is None
+    assert one["spots"] == {"usd": None, "cop": None, "trm": None}
 
 
 def test_points_only_carry_what_the_chart_reads(client, today):

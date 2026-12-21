@@ -18,6 +18,7 @@ MAX_COP = 1e16
 MAX_TRM = 1e9
 MAX_CUOTAS = 1e15
 TRM_FALLBACK = 1.0
+MIN_FECHA = "2000-01-01"
 COP_COHERENCE_TOLERANCE = 0.01
 COP_COHERENCE_MIN = 1.0
 
@@ -76,8 +77,6 @@ def _precio(valor: float, cuotas: float) -> float:
 
 def check_bound(value: float, column: str) -> None:
     bound = COLUMN_BOUNDS.get(column, {})
-    if "gt" in bound and not value > bound["gt"]:
-        raise DomainError(messages.must_be_greater(bound["gt"]))
     if "ge" in bound and not value >= bound["ge"]:
         raise DomainError(messages.must_be_at_least(bound["ge"]))
     if "le" in bound and not value <= bound["le"]:
@@ -119,7 +118,16 @@ def calcular_movimiento(
         cuotas = -cuotas
     cuotas_nuevas = cuotas_actuales + cuotas
     _validate_cuotas(cuotas, cuotas_nuevas)
-    return MovimientoCalculado(precio_antes, cuotas, cuotas_nuevas, _precio(valor_fondo, cuotas_nuevas))
+    return _with_prices(precio_antes, cuotas, cuotas_nuevas, valor_fondo)
+
+
+# The share price is derived (value / shares): with dust shares a valid value gives an absurd price that the
+# import would then refuse in this very export.
+def _with_prices(precio_antes: float, cuotas: float, cuotas_nuevas: float, valor_fondo: float) -> MovimientoCalculado:
+    precio_despues = _precio(valor_fondo, cuotas_nuevas)
+    _check_derived(precio_antes, "precio_cuota_dia")
+    _check_derived(precio_despues, "precio_cuota")
+    return MovimientoCalculado(precio_antes, cuotas, cuotas_nuevas, precio_despues)
 
 
 def _validate_cuotas(*cuotas: float) -> None:
@@ -135,9 +143,7 @@ def _retiro_total(monto, valor_fondo, cuotas_actuales, cuotas_persona):
     cuotas_nuevas = cuotas_actuales - cuotas_persona
     if not has_shares(cuotas_nuevas):
         cuotas_nuevas = 0
-    return MovimientoCalculado(
-        monto / cuotas_persona, -cuotas_persona, cuotas_nuevas, _precio(valor_fondo, cuotas_nuevas),
-    )
+    return _with_prices(monto / cuotas_persona, -cuotas_persona, cuotas_nuevas, valor_fondo)
 
 
 def validate_retiro_total(tipo: str, retiro_total: bool) -> None:
@@ -164,7 +170,9 @@ def calcular_valuacion(valor_total: float, cuotas_circ: float) -> ValuacionCalcu
     if not has_shares(cuotas_circ):
         raise DomainError(messages.sin_cuotas_en_circulacion())
     _validate_cuotas(cuotas_circ)
-    return ValuacionCalculada(_precio(valor_total, cuotas_circ), cuotas_circ)
+    price = _precio(valor_total, cuotas_circ)
+    _check_derived(price, "precio_cuota")
+    return ValuacionCalculada(price, cuotas_circ)
 
 
 # "Latest" is resolved by the stored text (ORDER BY fecha, id): a write that sorts before the newest
@@ -186,6 +194,13 @@ def clean_name(value: str) -> str:
     if not any(c not in ". " and not unicodedata.category(c).startswith("M") for c in name):
         raise DomainError(messages.nombre_solo_puntos())
     return unicodedata.normalize("NFC", name)
+
+
+# The import loads history as-is, but a row whose sign contradicts its type is not a negative balance:
+# it is a typo that would unbalance every share figure.
+def validate_cuotas_sign(tipo: str, cuotas: float) -> None:
+    if (tipo == APORTE and cuotas < 0) or (tipo == RETIRO and cuotas > 0):
+        raise DomainError(messages.cuotas_con_signo_contrario(tipo))
 
 
 # A contribution's COP is its cost: without it the peso gain cannot be computed.
@@ -247,32 +262,17 @@ def money_gain(value: float, cop: bool = False) -> float:
     return 0.0 if abs(value) < (GAIN_NOISE_COP if cop else GAIN_NOISE_USD) else value
 
 
-def _pct_of(gain: float, capital: float):
-    return gain / capital * 100 if capital > 0 else None
+def pct_of(gain: float, capital: float, default: float | None = None):
+    return gain / capital * 100 if capital > 0 else default
 
 
 def period_gain_pct(start_gain: float, end_gain: float, end_value: float):
     gained = end_gain - start_gain
-    return _pct_of(gained, end_value - gained)
+    return pct_of(gained, end_value - gained)
 
 
+# Gain over everything contributed, so its sign always matches the gain; the whole-history figure.
 def returns(movs: list[dict], gain: float, gain_cop: float) -> tuple[float, float]:
-    """Gain over everything contributed, so its sign always matches the gain; the whole-history figure."""
     aportes = [m for m in movs if m["tipo"] == APORTE]
     capital, capital_cop = sum(m["monto"] for m in aportes), sum(m["monto_cop"] for m in aportes)
-    return _pct_of(gain, capital) or 0.0, _pct_of(gain_cop, capital_cop) or 0.0
-
-
-def latest_positive_trm(historial: list[dict]) -> float | None:
-    return next((h["trm"] for h in reversed(sorted(historial, key=lambda row: row["fecha"])) if h["trm"] > 0), None)
-
-
-def reference_trm(sent: float | None, last: float | None) -> float | None:
-    return sent if sent is not None else last
-
-
-def resolve_write_trm(sent: float | None, last: float | None) -> float:
-    trm = reference_trm(sent, last)
-    if trm is None:
-        raise DomainError(messages.trm_requerida())
-    return trm
+    return pct_of(gain, capital) or 0.0, pct_of(gain_cop, capital_cop) or 0.0

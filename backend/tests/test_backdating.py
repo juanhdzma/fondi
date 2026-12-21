@@ -1,5 +1,7 @@
 import pytest
 
+from app.db import get_conn, insert_row
+
 from .helpers import ADMIN, aporte, db_rows
 
 pytestmark = pytest.mark.team
@@ -150,3 +152,32 @@ def test_a_participant_action_cannot_predate_their_last_movement(client, accion)
     assert r.status_code == 400
     assert r.json()["detail"] == "La fecha no puede ser anterior al último movimiento de Ana (1 feb, 09:00)"
     assert len(db_rows("participantes_config")) == before
+
+
+def test_a_later_movement_than_the_last_valuation_also_raises_the_floor(client):
+    client.post("/api/movimiento", headers=ADMIN, json=aporte(fecha="2026-03-01T09:00", monto=100))
+    with get_conn() as conn:
+        insert_row(conn, "movimientos", {
+            "fecha": "2026-03-05T09:00", "persona": "Ana", "tipo": "aporte", "monto": 1, "precio_cuota_dia": 1,
+            "cuotas": 1, "monto_cop": 4000, "trm_dia": 4000,
+        })
+
+    r = client.post("/api/fondo", headers=ADMIN, json={"fecha": "2026-03-03T09:00", "valor_total": 200, "trm": 4000})
+
+    assert r.status_code == 400
+    assert r.json()["detail"] == "La fecha no puede ser anterior al último movimiento (5 mar, 09:00)"
+    assert client.get("/api/all").json()["fondo"]["fecha_minima"] == "2026-03-05T09:00"
+
+
+def test_a_participant_action_before_the_last_movement_is_rejected_whatever_the_capitalization_or_accents(client):
+    with get_conn() as conn:
+        insert_row(conn, "participantes_config", {"fecha": "2026-01-01T00:00", "nombre": "Ángel", "accion": "agregar"})
+        insert_row(conn, "movimientos", {
+            "fecha": "2026-03-05T09:00", "persona": "ÁNGEL", "tipo": "aporte", "monto": 1, "precio_cuota_dia": 1,
+            "cuotas": 1, "monto_cop": 4000, "trm_dia": 4000,
+        })
+
+    r = client.post("/api/participante", headers=ADMIN, json={"nombre": "Ángel", "accion": "quitar", "fecha": "2026-03-01T09:00"})
+
+    assert r.status_code == 400
+    assert r.json()["detail"].startswith("La fecha no puede ser anterior al último movimiento de Ángel")

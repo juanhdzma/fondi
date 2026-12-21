@@ -1,9 +1,9 @@
 from . import messages
-from .domain import APORTE, FUND_CHANGE_NOTICE_PCT, TRM_DESVIACION_AVISO, calcular_valuacion, cop_del_movimiento, share_pct
+from .domain import APORTE, FUND_CHANGE_NOTICE_PCT, TRM_DESVIACION_AVISO, calcular_valuacion, cop_del_movimiento, pct_of, share_pct
 
 
 def change_pct(new, current):
-    return (new - current) / current * 100 if current > 0 else 0.0
+    return pct_of(new - current, current, 0.0)
 
 
 def preview_movimiento(m, prepared, current_price):

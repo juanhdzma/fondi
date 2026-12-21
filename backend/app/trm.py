@@ -11,9 +11,24 @@ from .domain import MAX_TRM
 log = logging.getLogger("fondi")
 
 
+# The socket timeout covers each operation, not the whole download: a server that drips one byte every few
+# seconds would hold _fetch_lock (and every thread waiting on it) for as long as it likes.
+def _read_with_deadline(response, deadline: float) -> bytes:
+    body = bytearray()
+    while len(body) <= TRM_MAX_RESPONSE_BYTES:
+        if time.monotonic() > deadline:
+            raise TimeoutError("la respuesta de la TRM tardó demasiado")
+        chunk = response.read(4096)
+        if not chunk:
+            break
+        body += chunk
+    return bytes(body[:TRM_MAX_RESPONSE_BYTES])
+
+
 def fetch_remote() -> float:
+    deadline = time.monotonic() + TRM_TIMEOUT_S
     with urllib.request.urlopen(TRM_URL, timeout=TRM_TIMEOUT_S) as response:
-        trm = float(json.loads(response.read(TRM_MAX_RESPONSE_BYTES))[0]["valor"])
+        trm = float(json.loads(_read_with_deadline(response, deadline))[0]["valor"])
     if not math.isfinite(trm) or not 0 < trm <= MAX_TRM:
         raise ValueError(f"TRM inválida: {trm}")
     return trm

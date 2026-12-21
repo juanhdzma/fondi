@@ -1,6 +1,6 @@
 from datetime import date, timedelta
 
-from . import labels, messages
+from . import labels, panel_messages
 from .dates import LONG_MONTHS, SHORT_MONTHS, add_months, day_of, short_date
 from .catalog import CHART_PERIODS
 from .domain import money_gain, period_gain_pct
@@ -75,7 +75,7 @@ def period_summary(rows: list[dict], grain: str, trm: float, today: date) -> lis
         points.append({
             **row,
             **period_labels(grain, start, row["fecha"]),
-            "span_texto": messages.periodo_span(grain, span) if span > 1 else "",
+            "span_texto": panel_messages.periodo_span(grain, span) if span > 1 else "",
             "trm": row_trm,
             "inicio": start.isoformat(),
             "periodo": gain_usd - previous["usd"],

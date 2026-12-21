@@ -1,10 +1,11 @@
 from datetime import date
 
-from . import messages
+from . import panel_messages
 from .dates import short_date, short_date_year
-from .domain import APORTE, RETIRO, current_price, has_shares, share_pct
-from .figures import by_fecha, cop_resolver, cumulative, daily_snapshots, is_live_trm, person_figures, resolve_trm, shares_by_person
+from .domain import APORTE, MIN_USD, RETIRO, current_price, has_shares, share_pct
+from .figures import by_fecha, cop_resolver, cumulative, daily_snapshots, person_figures, resolve_trm, shares_by_person
 from .people import active_names, hidden_names, known_names, visible_names
+from .rates import is_live_trm
 from .periods import GRAINS, PUBLIC_POINT_FIELDS, period_summary
 
 
@@ -22,6 +23,7 @@ def build_participantes(historial, movimientos, log):
         cuotas = shares.get(name, 0)
         value = cuotas * price
         can_withdraw_all = has_shares(cuotas)
+        received = max(value, MIN_USD)
         rows.append({
             "nombre": name,
             "activo": name in active,
@@ -30,7 +32,7 @@ def build_participantes(historial, movimientos, log):
             "cuotas": cuotas,
             "valor_actual": value,
             "posicion": position.get(name),
-            "retiro_total": {"monto": value, "valor_total_despues": max(0, fund_value - value)} if can_withdraw_all else None,
+            "retiro_total": {"monto": received, "valor_total_despues": max(0, fund_value - received)} if can_withdraw_all else None,
         })
     return rows
 
@@ -67,9 +69,9 @@ def _sides(closed, valor_actual, valor_cop, aportes, retiros, cop_invertido, gan
     return [
         {
             **side,
-            "titulo": messages.lado_titulo(side["moneda"], closed),
-            "etiqueta_puesto": messages.lado_etiqueta_puesto(closed),
-            "etiqueta_ganancia": messages.lado_etiqueta_ganancia(side["ganancia"], closed),
+            "titulo": panel_messages.lado_titulo(side["moneda"], closed),
+            "etiqueta_puesto": panel_messages.lado_etiqueta_puesto(closed),
+            "etiqueta_ganancia": panel_messages.lado_etiqueta_ganancia(side["ganancia"], closed),
         }
         for side in sides
     ]
@@ -102,11 +104,11 @@ def build_panel(name, historial, movimientos, log, trm_sent, today: date):
     return {
         "nombre": name,
         "estado": estado["estado"],
-        "etiqueta_estado": messages.estado_etiqueta(estado["estado"]),
-        "resumen": messages.panel_resumen(
+        "etiqueta_estado": panel_messages.estado_etiqueta(estado["estado"]),
+        "resumen": panel_messages.panel_resumen(
             estado["estado"], share, estado["aportes"], short_date_year(estado["desde"]) if estado["desde"] else "",
         ),
-        "aviso": messages.panel_aviso(estado["estado"], short_date(estado["ultimo_retiro"]) if estado["ultimo_retiro"] else ""),
+        "aviso": panel_messages.panel_aviso(estado["estado"], short_date(estado["ultimo_retiro"]) if estado["ultimo_retiro"] else ""),
         "participacion_pct": share,
         "lados": _sides(
             estado["estado"] == "cerrado", value, f["valor_cop"], aportes, retiros, cop_invertido,

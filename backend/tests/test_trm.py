@@ -90,7 +90,8 @@ class Response:
         return False
 
     def read(self, size=-1):
-        return self.body if size is None or size < 0 else self.body[:size]
+        chunk, self.body = self.body[:size] if size and size > 0 else self.body, b""
+        return chunk
 
 
 @pytest.mark.parametrize("body", [b'[{"valor": "0"}]', b'[{"valor": "abc"}]', b"[]", b'[{"valor": "nan"}]'])
@@ -204,3 +205,32 @@ def test_a_rate_older_than_the_stale_limit_is_not_served_when_the_source_fails(r
     assert provider.get() == {"trm": 4100.0, "fresca": False}
     clock.now += 61
     assert provider.get() is None
+
+
+class DrippingResponse:
+    def __init__(self, ticks):
+        self.reads = 0
+        self.ticks = ticks
+
+    def read(self, size):
+        self.reads += 1
+        self.ticks.append(1)
+        return b" "
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+def test_a_server_that_drips_bytes_cannot_hold_the_fetch_past_the_total_deadline(monkeypatch):
+    elapsed = []
+    response = DrippingResponse(elapsed)
+    monkeypatch.setattr(trm_module.urllib.request, "urlopen", lambda *a, **k: response)
+    monkeypatch.setattr(trm_module.time, "monotonic", lambda: len(elapsed))
+
+    with pytest.raises(TimeoutError):
+        trm_module.fetch_remote()
+
+    assert response.reads <= trm_module.TRM_TIMEOUT_S + 2

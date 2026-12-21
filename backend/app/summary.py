@@ -1,8 +1,9 @@
-from . import labels, messages
+from . import labels, panel_messages
 from .dates import day_of
-from .domain import HIDDEN_SHARE_MIN_PCT, returns, SPARKLINE_MAX_POINTS, current_price, has_shares, latest_positive_trm, money_gain, share_pct
+from .rates import is_live_trm, latest_positive_trm
+from .domain import HIDDEN_SHARE_MIN_PCT, returns, SPARKLINE_MAX_POINTS, current_price, has_shares, money_gain, share_pct
 from .figures import (
-    cop_resolver, cumulative, daily_snapshots, graph_rows, group_by_person, is_live_trm, lttb_indices, net, person_figures,
+    cop_resolver, cumulative, daily_snapshots, graph_rows, group_by_person, lttb_indices, net, person_figures,
     resolve_trm,
 )
 from .people import active_names, visible_names
@@ -64,7 +65,7 @@ def build_resumen(historial, movimientos, participantes_log, trm_sent=None):
     hidden = max(0.0, 100 - sum(p["participacion_pct"] for p in people))
     people = [{key: value for key, value in p.items() if key != "cuotas"} for p in people]
 
-    steps = messages.pasos_configuracion(bool(active), bool(movimientos), current is not None)
+    steps = panel_messages.pasos_configuracion(bool(active), bool(movimientos), current is not None)
     return {
         "tiene_valuacion": current is not None,
         "trm": trm,

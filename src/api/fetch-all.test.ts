@@ -15,6 +15,29 @@ beforeEach(() => {
 
 afterEach(() => vi.unstubAllGlobals());
 
+describe('overlapping loads', () => {
+  it('a slow load that started first does not overwrite the figures of the one that started last', async () => {
+    const old = { ...EMPTY_SUMMARY, valor_total: 1 };
+    const fresh = { ...EMPTY_SUMMARY, valor_total: 2 };
+    let release: (reply: Response) => void = () => {};
+    let resumenCalls = 0;
+    stubNetwork(url => {
+      if (url.includes('/api/resumen')) return ++resumenCalls === 1 ? new Promise<Response>(resolve => { release = resolve; }) : json(fresh);
+      if (url.includes('/api/grafica/hero')) return json(HERO);
+      if (url.includes('/api/participantes')) return json([]);
+      return json({ ahora: '2026-06-10T09:30', fondo: {}, meta: EMPTY_META, avisos: [], participantes_resumen: '' });
+    });
+
+    const first = fetchAll({ trm: false });
+    await vi.waitFor(() => expect(resumenCalls).toBe(1));
+    await fetchAll({ trm: false });
+    release(json(old));
+    await first;
+
+    expect(S.resumen.valor_total).toBe(2);
+  });
+});
+
 describe('fetchAll and the summary', () => {
   const resumen = { ...EMPTY_SUMMARY, tiene_valuacion: true, valor_total: 1234 };
   const resumenCall = () => calls.find(url => url.includes('/api/resumen'));

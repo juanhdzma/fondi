@@ -25,5 +25,10 @@ export function CountUp({ value, format }: { value: number; format: (value: numb
     return () => controls.stop();
   }, [value, reduced]);
 
-  return <>{format(animated.current ? value : shown)}</>;
+  return (
+    <>
+      <span aria-hidden="true">{format(animated.current ? value : shown)}</span>
+      <span className="sr-only">{format(value)}</span>
+    </>
+  );
 }

@@ -33,9 +33,17 @@ def test_non_real_dates_or_other_formats_are_rejected(raw):
         normalize_fecha(raw)
 
 
+@pytest.mark.parametrize("raw", ["0205-01-02", "1999-12-31", "1999-12-31T23:59"])
+def test_a_date_before_the_floor_is_rejected_so_a_year_typo_cannot_be_saved(raw):
+    with pytest.raises(DomainError, match="no puede ser anterior al 2000-01-01"):
+        normalize_fecha(raw)
+
+
+def test_the_floor_itself_is_accepted():
+    assert normalize_fecha("2000-01-01") == "2000-01-01"
+
+
 def test_today_local_is_the_bogota_date_not_the_utc_one():
-
-
     assert today_local(datetime(2026, 1, 1, 2, 0, tzinfo=timezone.utc)) == date(2025, 12, 31)
     assert today_local(datetime(2026, 1, 1, 5, 0, tzinfo=timezone.utc)) == date(2026, 1, 1)
 

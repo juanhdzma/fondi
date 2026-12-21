@@ -5,21 +5,19 @@ from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException
-from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .auth import AdminGuard
 from .backups import AUTO, backup_db, seconds_until_next_auto_backup
 from .config import (
-    BACKUP_STARTUP_GRACE_S, CSP, DEFAULT_ADMIN_PASSWORD, JSON_BODY_MAX_BYTES, MAX_IMPORT_BYTES, MIN_PASSWORD_LENGTH,
-    LOOPBACK_HOSTS, PERMISSIONS_POLICY, REQUEST_BODY_MARGIN_BYTES, Settings, load_settings,
+    BACKUP_STARTUP_GRACE_S, DEFAULT_ADMIN_PASSWORD, JSON_BODY_MAX_BYTES, MAX_IMPORT_BYTES, MIN_PASSWORD_LENGTH,
+    LOOPBACK_HOSTS, REQUEST_BODY_MARGIN_BYTES, Settings, load_settings,
 )
 from .db import db_path, init_db
 from .domain import DomainError
 from .errors import domain_error_handler, http_error_handler, unexpected_error_handler, validation_error_handler
-from .limits import BodySizeLimit
+from .limits import AllowedHosts, BodySizeLimit, JsonCORSMiddleware, SecurityHeaders
 from .routes import build_router
 
 log = logging.getLogger("fondi")
@@ -69,21 +67,12 @@ def _make_lifespan(settings: Settings):
     return lifespan
 
 
-# The CSP is a header, not a <meta>: the same HTML is served by Vite in dev against another port.
-async def security_headers(request: Request, call_next):
+# ServerErrorMiddleware sits outside every middleware: without this the 500 and 503 skip the CORS headers.
+async def answer_unexpected_errors(request: Request, call_next):
     try:
-        response = await call_next(request)
+        return await call_next(request)
     except Exception as exc:
-        # ServerErrorMiddleware sits outside every middleware: without this the 500 and 503 skip the headers.
-        response = await unexpected_error_handler(request, exc)
-    response.headers["Content-Security-Policy"] = CSP
-    response.headers["X-Content-Type-Options"] = "nosniff"
-    response.headers["Referrer-Policy"] = "no-referrer"
-    response.headers["X-Frame-Options"] = "DENY"
-    response.headers["Permissions-Policy"] = PERMISSIONS_POLICY
-    if request.url.path.startswith("/api/"):
-        response.headers["Cache-Control"] = "no-store"
-    return response
+        return await unexpected_error_handler(request, exc)
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -96,16 +85,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_middleware(
         BodySizeLimit, max_bytes=JSON_BODY_MAX_BYTES, per_path={"/api/import": MAX_IMPORT_BYTES + REQUEST_BODY_MARGIN_BYTES},
     )
-    app.middleware("http")(security_headers)
+    app.middleware("http")(answer_unexpected_errors)
     # Rejects a Host the operator did not list (DNS rebinding against the public reads). Empty = accept any.
     # Loopback stays allowed: the container healthcheck calls it by address.
     if settings.allowed_hosts:
-        app.add_middleware(TrustedHostMiddleware, allowed_hosts=[*settings.allowed_hosts, *LOOPBACK_HOSTS])
+        app.add_middleware(AllowedHosts, hosts=[*settings.allowed_hosts, *LOOPBACK_HOSTS])
     # Only used in dev (frontend on :8080, backend on :8000); X-Admin-Key forces a preflight on every POST.
-    # Outside security_headers so the 4xx/5xx it builds also carry the CORS headers.
+    # Outside answer_unexpected_errors so the 5xx it builds also carry the CORS headers.
     app.add_middleware(
-        CORSMiddleware, allow_origins=settings.allowed_origins, allow_methods=["*"], allow_headers=["*"],
+        JsonCORSMiddleware, allow_origins=settings.allowed_origins, allow_methods=["*"], allow_headers=["*"],
     )
+    app.add_middleware(SecurityHeaders)
     app.add_exception_handler(RequestValidationError, validation_error_handler)
     app.add_exception_handler(DomainError, domain_error_handler)
     app.add_exception_handler(HTTPException, http_error_handler)

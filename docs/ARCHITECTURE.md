@@ -57,6 +57,9 @@ Business logic lives in the backend: it validates and normalizes names and dates
 ```
 index.html                 Vite shell
 LICENSE, README.md         AGPL-3.0 and the project overview
+.github/                   The CI workflow and SECURITY.md (how to report a vulnerability)
+package.json, package-lock.json, vite.config.ts, tsconfig*.json  Frontend build, tests and typecheck (the tsconfig files and the playwright config are in the CI paths filter)
+.dockerignore              What the image build context leaves out
 CLAUDE.md                  Guide for Claude Code: commands, invariants and the reasons behind them
 docs/                      This documentation (ARCHITECTURE, DEPLOYMENT, DEVELOPMENT) and the README screenshots in docs/img
 docker-compose.yml         Local build and the published image on :8080, with the container hardening
@@ -100,7 +103,9 @@ backend/
     catalog.py             The movement and chart periods and the hero ranges (named tuples), and the period check
     domain.py              Every business rule: share calculation, column bounds and enums, COP of a movement, warnings (`DomainError`)
     dates.py               Date validation and normalization, the Colombian clock and `add_months`
-    messages.py            Success messages in Spanish
+    messages.py            Success messages and validation texts in Spanish
+    panel_messages.py      The texts of the person panel, the freshness line, period spans and the setup steps
+    rates.py               Which TRM a read or a write uses: the browser's, the last valuation's, or the one typed for a first contribution
     labels.py              Period and "everyone" labels, and the field names used in validation errors
     xlsx_messages.py       The Spanish messages of the xlsx import (sheet, row and column of a failure)
     http_messages.py       Texts of the auth, size and unexpected-error responses
@@ -109,7 +114,7 @@ backend/
     db.py                  Schema, connection helper, queries and the import swap (`replace_all`)
     backups.py             Atomic snapshots and rotation
     xlsx.py                xlsx export/import format, limits and validation (`InvalidWorkbook` is a `DomainError`)
-  tests/                   pytest by feature (auth, backups, config, write messages, contract shapes, dates, db, domain, errors, export and import, limits, messages, ordering, movements, valuations, participants, views); see DEVELOPMENT.md; conftest.py and helpers.py are shared; fixtures/*.json hold cases generated from the old frontend formulas (shares, resumen, participants, hero); they must not be regenerated to make a suite pass
+  tests/                   pytest by feature (one `test_*.py` per area: auth, backups, backdating, bounds, conversion, hero, import, participants, preview, trm and so on); see DEVELOPMENT.md; conftest.py and helpers.py are shared; fixtures/*.json hold cases generated from the old frontend formulas (shares, resumen, participants, hero); they must not be regenerated to make a suite pass
   requirements*.txt        Direct dependencies
   requirements*.lock       Pinned with hashes, what the image and CI install
 playwright.config.ts       At the repo root on purpose: it is part of the CI paths filter and `npm run e2e` runs from there

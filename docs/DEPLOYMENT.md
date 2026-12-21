@@ -13,6 +13,7 @@ services:
     environment:
       - ADMIN_PASSWORD=${ADMIN_PASSWORD}
       - TRUST_PROXY=1
+      - ALLOWED_HOSTS=${ALLOWED_HOSTS:-}
     volumes:
       - fondi-db:/data
     networks:
@@ -51,6 +52,7 @@ volumes:
 Fondi is built for a trusted network.
 
 - Port 8080 from `docker-compose.yml` is plain HTTP and is meant for a LAN only. The admin password travels in the `X-Admin-Key` header on every write, so on any other network it is readable.
+- Set `ALLOWED_HOSTS` to the names users type (for example `fondi.example.com`) so a web page cannot read the public endpoints through DNS rebinding: any other `Host` answers `400`. Loopback is always allowed for the container healthcheck.
 - Any other use needs a reverse proxy with TLS in front, and the stack above (no published port, `TRUST_PROXY=1`) is the way to run it.
 - Every `GET` is public by design (`/api/all`, `/api/resumen`, `/api/participantes`, `/api/movimientos/vista`, `/api/grafica/hero`, `/api/export`): anyone who can reach the URL reads every contribution and each person's shares. None has its own rate limit and none is paginated (measured with 5,000 rows per table: `/api/export` 0.6 s, `/api/movimientos/vista` 0.9 MB), so the proxy should limit request rate as well as authenticate. Decided not to add HSTS, `--no-server-header`, pagination or per-route body limits in the app: TLS and request shaping belong to the proxy, and the volumes are small. Whoever publishes the app must add authentication in the proxy (basic auth, SSO, or a VPN such as Tailscale); the app's own password only protects writes.
 
@@ -120,11 +122,11 @@ All variables are optional; the defaults run. This is the only full list: `.env.
 |---|---|---|
 | `ADMIN_PASSWORD` | `admin` | Admin panel password. Set your own; the default exists so a missing variable never makes the app unusable, and an empty value falls back to it. The backend logs a warning at startup while it is `admin` or `change-me`, or shorter than 12 characters. |
 | `TRUST_PROXY` | off | Read the last `X-Forwarded-For` address for the login rate limit (`1`, `true` or `yes`). Only behind a reverse proxy. |
-| `BACKUP_INTERVAL_H` | `24` | Hours between automatic DB snapshots. `0` disables them. A value that is not a finite number >= 0 stops the start with a clear message (`nan` or a negative would have disabled the backups silently). Automatic snapshots are checked with `PRAGMA quick_check` before they replace anything. |
+| `BACKUP_INTERVAL_H` | `24` | Hours between automatic DB snapshots. `0` disables them. A value that is not a finite number >= 0 stops the start with a clear message (`nan` or a negative would have disabled the backups silently). Automatic snapshots are checked with `PRAGMA quick_check` before they replace anything. The pre-import snapshot is not checked on purpose: an import is how a damaged database gets replaced, so it must not stop because the old file is damaged. |
 | `LOG_LEVEL` | `INFO` | Backend log level; an unknown name stops the start with a clear message. |
 | `APP_VERSION` | `dev` | Label written in the startup log line (`version=...`). It is a build argument of the `Dockerfile` (`--build-arg APP_VERSION=...`, forwarded by `docker-compose.yml`); CI sets it to the short commit sha, so the published image logs `version=<sha>` and a local build logs `version=dev`. |
 | `ENABLE_DOCS` | empty (off) | Set to `1` to serve `/docs`, `/redoc` and `/openapi.json`. Off by default: the contract is in `docs/ARCHITECTURE.md` and the API has no use for them in production. |
-| `ALLOWED_HOSTS` | empty (any Host) | Comma-separated `Host` headers the app answers to, without port (`fondi.lan,192.168.78.250`; `*.example.com` wildcards work). `127.0.0.1` and `localhost` are always allowed because the container healthcheck uses them. Set it to stop a web page from reading the public endpoints through DNS rebinding; a wrong value answers `400 Invalid host header` to everything else, so list every name users type. |
+| `ALLOWED_HOSTS` | empty (any Host) | Comma-separated `Host` headers the app answers to, without port (`fondi.lan,192.168.78.250`; `*.example.com` wildcards work). `127.0.0.1` and `localhost` are always allowed because the container healthcheck uses them. Set it to stop a web page from reading the public endpoints through DNS rebinding; a wrong value answers `400 {"detail": "Host no permitido"}` to everything else, so list every name users type. |
 | `ALLOWED_ORIGINS` | empty (same origin only) | Comma-separated CORS origins. Only needed when the frontend runs on another origin (`npm run dev`, or a split deploy). The compose file sets it empty. |
 | `SERVE_STATIC` | `1` | `0`, `false` or `no` stops the backend from serving the frontend. |
 | `VITE_API_BASE_URL` | same origin | Build-time API URL for a separately hosted frontend. |

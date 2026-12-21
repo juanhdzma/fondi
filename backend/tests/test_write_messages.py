@@ -157,7 +157,7 @@ def test_missing_trm_uses_the_latest_from_the_history(client):
 
 
 def test_no_trm_and_no_history_responds_400(client):
-    r = post(client, "/api/movimiento", aporte(fondo={"valor_total": 100}))
+    r = post(client, "/api/movimiento", retiro(fondo={"valor_total": 0}))
     assert r.status_code == 400
     assert r.json()["detail"] == "No hay una TRM disponible; ingresa una"
 

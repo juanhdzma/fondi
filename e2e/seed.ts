@@ -12,7 +12,8 @@ export async function openAdmin(page: Page, key = ADMIN_KEY) {
 
 export async function ensureFund(page: Page): Promise<number> {
   const all = await (await page.request.get('/api/all')).json();
-  if (all.fondo.ultima) return all.fondo.ultima.valor_total;
+  const people: { retiro_total: unknown }[] = await (await page.request.get('/api/participantes')).json();
+  if (all.fondo.ultima && people.some(person => person.retiro_total)) return all.fondo.ultima.valor_total;
 
   const headers = { 'X-Admin-Key': ADMIN_KEY };
   await page.request.post('/api/participante', { headers, data: { nombre: 'Fondo', accion: 'agregar' } });

@@ -1,7 +1,7 @@
 import unicodedata
 from datetime import date
 
-from . import labels, messages
+from . import labels, messages, panel_messages
 from .dates import SHORT_MONTHS, range_cutoff, short_datetime
 from .catalog import MOVEMENT_PERIOD_CUTOFFS, MOVEMENT_PERIOD_DEFAULT, MOVEMENT_TYPE_ALL, check_period
 from .domain import check_enum
@@ -86,7 +86,7 @@ def build_vista(movimientos, log, participantes, today: date, *, persona="", tip
             groups.append(_group(month))
         groups[-1]["items"].append(row)
     for group in groups:
-        group["conteo"] = messages.conteo_movimientos(len(group["items"]))
+        group["conteo"] = panel_messages.conteo_movimientos(len(group["items"]))
 
     filtered = bool(persona or q.strip() or tipo != MOVEMENT_TYPE_ALL or periodo != MOVEMENT_PERIOD_DEFAULT)
     chips = sorted((p for p in participantes if p["posicion"] is not None), key=lambda p: p["posicion"])

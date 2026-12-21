@@ -36,6 +36,12 @@ describe('fetchTRM', () => {
     expect(await fetchTRM()).toEqual({ cached: true, real: true });
   });
 
+  it('an expired rate from the backend is not cached: the week clock must not restart', async () => {
+    serve({ trm: trmBody(4000, false) });
+    await fetchTRM();
+    expect(store.has('fondi:last-trm')).toBe(false);
+  });
+
   it.each([
     ['502', () => json({ detail: 'No se pudo obtener la TRM' }, 502)],
     ['timeout', () => { throw new DOMException('timeout', 'TimeoutError'); }],

@@ -1,7 +1,8 @@
 from .dates import day_of, range_cutoff
 from .catalog import HERO_RANGES
 from .domain import HERO_MAX_LINE_POINTS, period_gain_pct, returns
-from .figures import daily_snapshots, graph_rows, is_live_trm, lttb_indices, resolve_trm
+from .rates import is_live_trm
+from .figures import daily_snapshots, graph_rows, lttb_indices, resolve_trm
 
 POINT_FIELDS = ("fecha", "eje", "ganancia_periodo", "cambio_pct")
 DAY_MS = 86_400_000

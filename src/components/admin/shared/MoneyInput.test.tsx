@@ -25,8 +25,22 @@ describe('MoneyInput paste', () => {
     expect(paste('1,234.56').onChange).toHaveBeenCalledWith('1.234,56');
   });
 
-  it('leaves a local thousands pasted value to the normal input handling', () => {
-    const { onChange, prevented } = paste('1.234');
+  it.each([
+    ['US$ 12.50', '12,50'],
+    ['$1,234.56', '1.234,56'],
+    ['4123.456', '4.123,45'],
+    ['0.123', '0,12'],
+    ['00012', '12'],
+    ['1.234', '1.234'],
+  ])('pastes %s as %s', (text, shown) => {
+    const { onChange, input, prevented } = paste(text);
+    expect(prevented).toBe(true);
+    expect(onChange).toHaveBeenCalledWith(shown);
+    expect(input.value).toBe(shown);
+  });
+
+  it('lets a paste without digits through', () => {
+    const { onChange, prevented } = paste('abc');
     expect(prevented).toBe(false);
     expect(onChange).not.toHaveBeenCalled();
   });
@@ -49,5 +63,12 @@ describe('MoneyInput typing', () => {
 
   it('turns a typed decimal point into the decimal comma: 1250.50 is 1.250,50, not 125.050', () => {
     expect(typeInto('1250.50').input.value).toBe('1.250,50');
+  });
+});
+
+describe('MoneyInput description', () => {
+  it('is described by the hint that explains the figure it shows', () => {
+    render(<MoneyInput id="amount" value="" onChange={() => {}} describedBy="amount-hint" />);
+    expect(screen.getByRole('textbox').getAttribute('aria-describedby')).toBe('amount-hint');
   });
 });

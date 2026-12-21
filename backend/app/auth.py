@@ -7,7 +7,7 @@ import time
 from fastapi import Header, HTTPException, Request
 
 from . import http_messages
-from .config import AUTH_MAX_FAILS, AUTH_WINDOW_S, Settings
+from .config import AUTH_MAX_FAILS, AUTH_MAX_TRACKED, AUTH_WINDOW_S, Settings
 
 log = logging.getLogger("fondi")
 
@@ -50,6 +50,19 @@ class AdminGuard:
         for stale in [k for k, (_, ts) in self._fails.items() if now - ts > AUTH_WINDOW_S]:
             del self._fails[stale]
 
+    # A bounded map: a flood of distinct /64 prefixes cannot grow it without limit. When full it forgets the
+    # oldest counter that is not blocked yet; if every one is blocked a newcomer is simply not tracked.
+    def _record_failure(self, key: str, attempts: int, since: float, now: float) -> None:
+        if key not in self._fails and len(self._fails) >= AUTH_MAX_TRACKED:
+            self._purged_at = float("-inf")
+            self._purge_expired(now)
+            while len(self._fails) >= AUTH_MAX_TRACKED:
+                victim = next((k for k, (n, _) in self._fails.items() if n < AUTH_MAX_FAILS), None)
+                if victim is None:
+                    return
+                del self._fails[victim]
+        self._fails[key] = (attempts + 1, since)
+
     # compare_digest on str raises TypeError for non-ASCII keys (an "ñ" gave a 500 instead of a 401). HTTP headers
     # arrive decoded as Latin-1, so the original bytes come back with encode("latin-1"): the client sends the
     # UTF-8 bytes of the key (the browser cannot put a character above U+00FF in a header any other way).
@@ -70,6 +83,6 @@ class AdminGuard:
 
             if not secrets.compare_digest(x_admin_key.encode("latin-1", "replace"), self._password.encode()):
                 self._purge_expired(now)
-                self._fails[key] = (attempts + 1, since)
+                self._record_failure(key, attempts, since, now)
                 log.warning("auth fallida ip=%r intentos=%d", ip, attempts + 1)
                 raise HTTPException(status_code=401, detail=http_messages.WRONG_KEY)

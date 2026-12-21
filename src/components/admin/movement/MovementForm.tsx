@@ -90,8 +90,8 @@ function AmountsStep({ form }: { form: MovementFormState }) {
       )}
       <div className="form-group">
         <label className="form-label" htmlFor="f-monto">{amountLabel(totalWithdrawal)} (USD)</label>
-        <MoneyInput id="f-monto" value={usd} onChange={setUsd} prefix="US$" />
-        {totalWithdrawal && sharePreview?.nota && <div className="form-hint">{sharePreview.nota}</div>}
+        <MoneyInput id="f-monto" value={usd} onChange={setUsd} prefix="US$" describedBy={totalWithdrawal && sharePreview?.nota ? 'f-monto-hint' : undefined} />
+        {totalWithdrawal && sharePreview?.nota && <div className="form-hint" id="f-monto-hint">{sharePreview.nota}</div>}
       </div>
       {needsConversion && (
         <div className="form-group conversion-group">
@@ -103,17 +103,17 @@ function AmountsStep({ form }: { form: MovementFormState }) {
             <div className="conversion-field">
               <label className="sr-only" htmlFor={conversionMode === 'cop' ? 'f-monto-cop' : 'f-trm'}>{conversionMode === 'cop' ? 'Monto pagado en COP' : 'TRM aplicada al aporte'}</label>
               {conversionMode === 'cop'
-                ? <MoneyInput id="f-monto-cop" value={cop} onChange={setCop} decimals={0} suffix="COP" placeholder="0" />
-                : <MoneyInput id="f-trm" value={exchangeRate} onChange={setExchangeRate} suffix="COP/USD" placeholder="4.000,00" />}
+                ? <MoneyInput id="f-monto-cop" value={cop} onChange={setCop} decimals={0} suffix="COP" placeholder="0" describedBy="f-conversion-hint" />
+                : <MoneyInput id="f-trm" value={exchangeRate} onChange={setExchangeRate} suffix="COP/USD" placeholder="4.000,00" describedBy="f-conversion-hint" />}
             </div>
           </div>
-          <div className={`form-hint${conversion?.aviso ? ' notice' : ''}`} role="status">{trmHint}</div>
+          <div className={`form-hint${conversion?.aviso ? ' notice' : ''}`} id="f-conversion-hint" role="status">{trmHint}</div>
         </div>
       )}
       <div className="form-group">
         <label className="form-label" htmlFor="f-valor-mov">Valor del fondo después (USD) <span className="required">*</span></label>
-        <MoneyInput id="f-valor-mov" value={fundAfter} onChange={setFundAfter} prefix="US$" />
-        <div className="form-hint">{hint || (lastValue !== undefined ? `Antes del movimiento: ${fmt(lastValue)}` : '')}</div>
+        <MoneyInput id="f-valor-mov" value={fundAfter} onChange={setFundAfter} prefix="US$" describedBy="f-valor-mov-hint" />
+        <div className="form-hint" id="f-valor-mov-hint">{hint || (lastValue !== undefined ? `Antes del movimiento: ${fmt(lastValue)}` : '')}</div>
       </div>
     </>
   );

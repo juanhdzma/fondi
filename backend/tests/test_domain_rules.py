@@ -6,10 +6,11 @@ from app.domain import (
     COP_COHERENCE_MIN,
     ACCIONES, AVISO_CUOTAS_DIFERENCIA, COLUMN_BOUNDS, ENUM_COLUMNS, PRECIO_BASE, TIPO_FLAGS, TIPOS,
     TOLERANCIA_CUOTAS, DomainError, build_avisos, check_bound, check_enum, clean_name, cop_del_movimiento,
-    current_price, has_shares, money_gain, period_gain_pct, resolve_write_trm, share_pct,
+    current_price, has_shares, money_gain, period_gain_pct, share_pct,
 )
 from app.figures import cop_resolver, daily_snapshots, resolve_trm
 from app.messages import TIPO_LABELS, _PARTICIPANTE
+from app.rates import resolve_write_trm
 
 
 NON_NEGATIVE = [column for column, bound in COLUMN_BOUNDS.items() if bound.get("ge") == 0 and column not in ("precio_cuota", "cuotas_circ")]
@@ -187,3 +188,27 @@ def test_a_withdrawal_without_cop_takes_the_rate_of_the_valuation_of_its_day_in_
 
     assert cop_resolver(snapshots, 4000)(withdrawal) == 42000
     assert cop_resolver(snapshots, 4000)({**withdrawal, "fecha": "2026-01-11"}) == 40000
+
+
+def test_the_latest_positive_rate_is_the_same_in_sql_and_in_python(db):
+    import random
+
+    from app.db import fetch_all, get_conn, insert_row, last_trm
+    from app.rates import latest_positive_trm
+
+    rng = random.Random(7)
+    for _ in range(40):
+        with get_conn() as conn:
+            insert_row(conn, "historial_fondo", {
+                "fecha": f"2026-01-{rng.randint(1, 5):02d}T{rng.randint(0, 2):02d}:00", "valor_total": 1, "precio_cuota": 1,
+                "cuotas_circ": 1, "trm": rng.choice([0, 0, 3900.0, 4000.0, 4100.0]),
+            })
+        with get_conn() as conn:
+            assert last_trm(conn) == latest_positive_trm(fetch_all()["historial_fondo"])
+
+
+def test_money_gain_zeroes_noise_but_keeps_the_first_real_amount():
+    from app.domain import GAIN_NOISE_COP, GAIN_NOISE_USD
+
+    assert money_gain(GAIN_NOISE_USD / 2) == 0 and money_gain(GAIN_NOISE_USD) == GAIN_NOISE_USD
+    assert money_gain(GAIN_NOISE_COP / 2, cop=True) == 0 and money_gain(GAIN_NOISE_COP, cop=True) == GAIN_NOISE_COP

@@ -1,4 +1,5 @@
-from .domain import APORTE, RETIRO, TRM_FALLBACK, latest_positive_trm, money_gain, returns
+from .domain import APORTE, RETIRO, TRM_FALLBACK, money_gain, returns
+from .rates import is_live_trm, latest_positive_trm
 
 
 def lttb_indices(ts, values, budget):
@@ -33,10 +34,6 @@ def daily_snapshots(historial):
     for h in by_fecha(historial):
         per_day[h["fecha"][:10]] = h
     return list(per_day.values())
-
-
-def is_live_trm(sent):
-    return sent is not None and sent > 0
 
 
 def resolve_trm(sent, historial):

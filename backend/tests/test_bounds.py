@@ -144,3 +144,12 @@ def test_a_lone_surrogate_in_a_name_never_answers_500(client):
     for path, body in bodies.items():
         r = client.post(path, content=body.encode(), headers=json_headers)
         assert r.status_code < 500, path
+
+
+def test_a_derived_share_price_above_the_cap_is_rejected_like_the_import_would(client):
+    with pytest.raises(DomainError, match="Precio de la cuota: debe ser menor o igual"):
+        calcular_valuacion(1e9, 2e-5)
+    with pytest.raises(DomainError, match="Precio de la cuota del día"):
+        calcular_movimiento("aporte", 1, 1e12, 2e-6)
+    with pytest.raises(DomainError, match="Precio de la cuota: debe ser menor o igual"):
+        calcular_movimiento("retiro", 1, 1e12, 2e-6 + 1e-6, cuotas_retiro_total=1e-6 + 1e-9)

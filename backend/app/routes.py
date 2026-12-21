@@ -4,16 +4,18 @@ import sqlite3
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
 from starlette.datastructures import UploadFile
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from fastapi.responses import Response
 
 from .auth import AdminGuard
-from . import dates, messages
+from . import dates, http_messages, messages, panel_messages
 from .meta import build_meta
 from .config import MAX_IMPORT_BYTES
-from .db import fetch_all, get_conn, last_snapshot, last_trm, participant_log, read_conn, replace_all, total_cuotas
+from .db import fetch_all, get_conn, last_any_movement_date, last_snapshot, last_trm, participant_log, read_conn, replace_all, total_cuotas
 from .errors import required_message
 from .catalog import MOVEMENT_PERIOD_DEFAULT, MOVEMENT_TYPE_ALL
-from .domain import COLUMN_BOUNDS, NAME_MAX_LENGTH, TRM_BOUND, build_avisos, current_price, reference_trm
+from .rates import aporte_rate, reference_trm
+from .domain import COLUMN_BOUNDS, NAME_MAX_LENGTH, TRM_BOUND, build_avisos, current_price
 from .movement_flow import prepare_movement
 from .movements_view import build_vista, validate_vista_query
 from .participants import build_panel, build_participantes
@@ -59,14 +61,15 @@ def build_router(guard: AdminGuard, trm_provider: TrmProvider | None = None) -> 
         with read_conn() as conn:
             ultima = last_snapshot(conn)
             total = total_cuotas(conn)
+            last_movement = last_any_movement_date(conn)
             events = participant_log(conn)
         now = dates.utc_now()
         return {
-            "participantes_resumen": messages.participantes_resumen(*people_counts(events)),
+            "participantes_resumen": panel_messages.participantes_resumen(*people_counts(events)),
             "ahora": dates.now_local(now),
             "fondo": {
                 "ultima": {"valor_total": ultima["valor_total"]} if ultima else None,
-                "fecha_minima": ultima["fecha"] if ultima else None,
+                "fecha_minima": max(filter(None, (ultima["fecha"] if ultima else None, last_movement)), default=None),
                 "frescura": dates.freshness(ultima["fecha"], dates.today_local(now)) if ultima else None,
             },
             "meta": build_meta(),
@@ -88,7 +91,10 @@ def build_router(guard: AdminGuard, trm_provider: TrmProvider | None = None) -> 
     @router.post("/movimiento/preview")
     def post_movimiento_preview(m: MovimientoPreview):
         with read_conn() as conn:
-            prepared = prepare_movement(conn, m.persona, m.tipo, m.monto, m.valor_total, m.retiro_total, m.trm)
+            prepared = prepare_movement(
+                conn, m.persona, m.tipo, m.monto, m.valor_total, m.retiro_total, m.trm,
+                aporte_rate(m.tipo, m.monto, m.monto_cop, m.trm_dia),
+            )
             if m.fecha:
                 validate_movement_date(conn, m.fecha, prepared.persona)
             current = last_snapshot(conn)
@@ -181,11 +187,17 @@ def build_router(guard: AdminGuard, trm_provider: TrmProvider | None = None) -> 
     @router.post("/import", dependencies=admin)
     async def import_xlsx(request: Request):
         # Reading the form here, not as a parameter, so require_admin answers before FastAPI spools the upload to disk.
-        async with request.form() as form:
+        try:
+            form = await request.form()
+        except StarletteHTTPException:
+            raise HTTPException(status_code=400, detail=http_messages.UPLOAD_UNREADABLE) from None
+        try:
             file = form.get("file")
             if not isinstance(file, UploadFile):
                 raise HTTPException(status_code=422, detail=required_message("file"))
             content = await _read_capped(file)
+        finally:
+            await form.close()
         parsed = await asyncio.to_thread(parse_workbook, content)
         backup = await asyncio.to_thread(
             replace_all, parsed["historial_fondo"], parsed["movimientos"], parsed["participantes_config"],

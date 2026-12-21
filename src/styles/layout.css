@@ -16,6 +16,7 @@
 .logo { width: 42px; height: 42px; border-radius: 12px; object-fit: cover; flex-shrink: 0; }
 .header-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
 .header-nav { display: flex; flex-direction: column; gap: 6px; }
+.nav-tabs { display: flex; flex-direction: inherit; gap: inherit; }
 
 .nav-btn {
   position: relative;

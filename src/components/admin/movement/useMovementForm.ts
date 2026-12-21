@@ -39,12 +39,13 @@ export function useMovementForm(actions: AdminActions, adminKey: string) {
   const totalAfter = parseMoneyValue(fundAfter);
   const todayTrm = currentTrm();
 
+  const typedConversion = conversionMode === 'cop' ? { monto_cop: amountCop } : { trm_dia: manualRate };
   const conversionInput = needsConversion && amountUsd > 0 && (conversionMode === 'cop' ? amountCop > 0 : manualRate > 0)
-    ? { monto: amountUsd, ...(conversionMode === 'cop' ? { monto_cop: amountCop } : { trm_dia: manualRate }), ...(todayTrm && { trm: todayTrm }) }
+    ? { monto: amountUsd, ...typedConversion, ...(todayTrm && { trm: todayTrm }) }
     : null;
   const conversion = usePreview<NonNullable<typeof conversionInput>, ConversionPreview>(conversionInput, fetchConversionPreview);
   const previewInput = selectedPerson && amountUsd > 0 && (fundAfter || totalWithdrawal)
-    ? { persona: selectedPerson, tipo: type, monto: amountUsd, valor_total: totalAfter, retiro_total: totalWithdrawal, ...(todayTrm && { trm: todayTrm }), ...(pick.fecha && { fecha: pick.fecha }) }
+    ? { persona: selectedPerson, tipo: type, monto: amountUsd, valor_total: totalAfter, retiro_total: totalWithdrawal, ...(conversionInput && typedConversion), ...(todayTrm && { trm: todayTrm }), ...(pick.fecha && { fecha: pick.fecha }) }
     : null;
   const preview = usePreview<NonNullable<typeof previewInput>, MovementPreview>(previewInput, fetchMovementPreview);
   const sharePreview = preview.data;
@@ -81,7 +82,7 @@ export function useMovementForm(actions: AdminActions, adminKey: string) {
         preview.set(movement);
         if (converted) conversion.set(converted);
       } catch (failure) {
-        return status('movement', errorMessage(failure), 'err');
+        if (pick.mode !== 'custom') return status('movement', errorMessage(failure), 'err');
       }
     }
     status('movement', '');

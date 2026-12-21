@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from app import messages
+from app import messages, panel_messages
 from app.dates import freshness, short_date, short_date_year
 from app.participants import build_panel, build_participantes
 from app.periods import period_labels
@@ -50,7 +50,7 @@ def test_the_participants_summary_counts_only_active_people_as_hidden(client):
 
 @pytest.mark.parametrize("active,hidden,text", [(1, 0, "1 activo"), (3, 0, "3 activos"), (2, 1, "2 activos · 1 oculto"), (4, 2, "4 activos · 2 ocultos")])
 def test_participants_summary_plurals(active, hidden, text):
-    assert messages.participantes_resumen(active, hidden) == text
+    assert panel_messages.participantes_resumen(active, hidden) == text
 
 
 def test_the_lock_warning_comes_from_the_configured_limits(client):
@@ -94,7 +94,7 @@ def test_panel_texts_for_a_closed_and_a_new_person():
 
 @pytest.mark.parametrize("gain,closed,text", [(1, False, "Va ganando"), (-1, False, "Va perdiendo"), (0, False, "Va ganando"), (0, True, "Ganó"), (1, True, "Ganó"), (-1, True, "Perdió")])
 def test_gain_label(gain, closed, text):
-    assert messages.lado_etiqueta_ganancia(gain, closed) == text
+    assert panel_messages.lado_etiqueta_ganancia(gain, closed) == text
 
 
 @pytest.mark.parametrize("grain,start,fecha,expected", [
@@ -109,7 +109,7 @@ def test_period_labels(grain, start, fecha, expected):
 
 def test_a_gap_has_no_to_date_label_for_months_and_the_span_is_spelled_out():
     assert period_labels("month", date(2026, 2, 1), "")["etiqueta_actual"] == ""
-    assert [messages.periodo_span(g, 4) for g in ("week", "month", "year")] == ["4 semanas", "4 meses", "4 años"]
+    assert [panel_messages.periodo_span(g, 4) for g in ("week", "month", "year")] == ["4 semanas", "4 meses", "4 años"]
 
 
 def test_panel_points_carry_labels_and_the_span_text():

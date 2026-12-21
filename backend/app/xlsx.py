@@ -9,7 +9,7 @@ from . import messages, xlsx_messages
 from .config import MAX_XLSX_COLUMNS, MAX_XLSX_ROWS, MAX_XLSX_UNCOMPRESSED_BYTES
 from .dates import normalize_fecha, reject_future
 from .db import TABLES
-from .domain import ENUM_COLUMNS, DomainError, check_bound, check_enum, clean_name, validate_aporte_cop
+from .domain import ENUM_COLUMNS, DomainError, check_bound, check_enum, clean_name, validate_aporte_cop, validate_cuotas_sign
 
 NAME_COLUMNS = {"persona", "nombre"}
 
@@ -176,6 +176,7 @@ def _parse_sheet(wb, sheet_name, cols):
                 raise InvalidWorkbook(xlsx_messages.celda_invalida(sheet_name, n, col, exc)) from None
         try:
             validate_aporte_cop(item.get("tipo"), item.get("monto_cop", 0))
+            validate_cuotas_sign(item.get("tipo"), item.get("cuotas", 0))
         except DomainError as exc:
             raise InvalidWorkbook(xlsx_messages.fila_invalida(sheet_name, n, exc)) from None
         parsed.append(item)

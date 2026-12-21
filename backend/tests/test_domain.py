@@ -222,3 +222,9 @@ class TestExactToleranceBoundary:
         with pytest.raises(DomainError):
             calcular_valuacion(50, 1)
         assert calcular_valuacion(50, 2).precio_cuota == 25
+
+
+def test_validate_saldo_accepts_exactly_the_tolerance_and_rejects_just_past_it():
+    validate_saldo("Ana", 10, -(10 + 1e-6))
+    with pytest.raises(DomainError):
+        validate_saldo("Ana", 10, -(10 + 2e-6))

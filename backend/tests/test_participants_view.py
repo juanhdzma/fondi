@@ -133,3 +133,15 @@ def test_the_current_period_uses_the_live_rate_like_the_cop_side_of_the_panel(cl
 
     assert panel["lados"][1]["ganancia"] == pytest.approx(120 * 4400 - 100 * 4000)
     assert panel["periodos"]["month"][-1]["periodo_cop"] == pytest.approx(panel["lados"][1]["ganancia"])
+
+
+@pytest.mark.team
+def test_the_total_withdrawal_offered_for_dust_shares_is_one_the_write_accepts(client):
+    from .helpers import insert_raw_movement
+
+    insert_raw_movement(0.001)
+    offered = next(p for p in client.get("/api/participantes").json() if p["nombre"] == "Ana")["retiro_total"]
+    assert offered["monto"] == 0.01
+
+    body = {"persona": "Ana", "tipo": "retiro", "monto": offered["monto"], "valor_total": offered["valor_total_despues"], "retiro_total": True}
+    assert client.post("/api/movimiento/preview", json=body).status_code == 200

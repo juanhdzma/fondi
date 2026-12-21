@@ -18,8 +18,8 @@ export function FundForm({ form, status, busy, locked = false }: { form: FundFor
       <h2 className="section-title" id="fund-title">Actualizar valor del fondo</h2>
       <div className="form-group">
         <label className="form-label" htmlFor="f-valor">Valor total del portafolio (USD)</label>
-        <MoneyInput id="f-valor" value={value} onChange={setValue} prefix="US$" />
-        <div className="form-hint">{hint || (S.fondo.ultima ? `Último valor: ${fmt(S.fondo.ultima.valor_total)}` : '')}</div>
+        <MoneyInput id="f-valor" value={value} onChange={setValue} prefix="US$" describedBy="f-valor-hint" />
+        <div className="form-hint" id="f-valor-hint">{hint || (S.fondo.ultima ? `Último valor: ${fmt(S.fondo.ultima.valor_total)}` : '')}</div>
       </div>
       <DateTimeField pick={pick} />
       <div className="step-footer">

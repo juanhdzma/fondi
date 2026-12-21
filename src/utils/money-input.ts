@@ -6,7 +6,8 @@ export function fmtMoneyInput(el: HTMLInputElement, decimals: number) {
   let raw = el.value.replace(/[^\d,]/g, '');
   const parts = raw.split(',');
   if (parts.length > 2) raw = parts[0] + ',' + parts.slice(1).join('');
-  const intStr = (raw.split(',')[0] || '').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  const whole = (raw.split(',')[0] || '').replace(/^0+(?=\d)/, '');
+  const intStr = whole.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
   const decStr = decimals > 0 && raw.includes(',') ? ',' + (raw.split(',')[1] || '').slice(0, decimals) : '';
   el.value = intStr + decStr;
 
@@ -33,10 +34,26 @@ export function parseMoneyValue(value: string) {
   return parseFloat(raw) || 0;
 }
 
-const ENGLISH_DECIMAL = /^\s*(\d{1,3}(,\d{3})+|\d+)\.\d{1,2}\s*$/;
+const digitsOf = (text: string) => text.replace(/\D/g, '');
 
-// "1234.56" or "1,234.56" (pasted from a spreadsheet or another tool) would otherwise read as 123.456:
-// a dot followed by one or two digits is a decimal, while a Spanish thousand separator is followed by three.
+// A pasted amount comes from a spreadsheet, a bank page or a chat, in either convention. The last separator
+// is the decimal one when both kinds appear; a lone comma is the es-CO decimal; dots repeated or followed by
+// exactly three digits after 1-3 leading digits are thousands ("1.234"), anything else ("4123.456", "0.123",
+// "12.50") is a decimal point. Symbols and letters ("US$ 12.50 USD") are dropped.
 export function pastedAsLocalDecimal(text: string) {
-  return ENGLISH_DECIMAL.test(text) ? text.trim().replace(/,/g, '').replace('.', ',') : null;
+  const amount = text.replace(/[^\d.,]/g, '');
+  if (!/\d/.test(amount)) return null;
+  const dots = amount.split('.').length - 1;
+  const commas = amount.split(',').length - 1;
+  const lastDot = amount.lastIndexOf('.');
+  const lastComma = amount.lastIndexOf(',');
+  let decimalAt = -1;
+  if (dots && commas) decimalAt = Math.max(lastDot, lastComma);
+  else if (commas === 1) decimalAt = lastComma;
+  else if (dots === 1) {
+    const thousands = /^[1-9]\d{0,2}$/.test(amount.slice(0, lastDot)) && amount.length - lastDot - 1 === 3;
+    if (!thousands) decimalAt = lastDot;
+  }
+  if (decimalAt < 0) return digitsOf(amount);
+  return `${digitsOf(amount.slice(0, decimalAt))},${digitsOf(amount.slice(decimalAt + 1))}`;
 }

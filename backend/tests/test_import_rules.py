@@ -85,3 +85,15 @@ def test_a_future_date_is_rejected_with_its_sheet_and_row(client, sheet):
 
 def test_a_formula_cell_has_no_cached_value_so_it_never_imports_as_text_or_as_the_formula(client):
     assert_rechazado(client, mov_sheet(["2026-01-10", "Ana", "aporte", "=1+1", 1, 100, 400000, 4000]), "movimientos fila 2", "'monto' está vacío")
+
+
+@pytest.mark.parametrize("tipo, cuotas, sign", [("retiro", 5, "positivas"), ("retiro", 1e-9, "positivas"), ("aporte", -5, "negativas"), ("aporte", -1e-9, "negativas")])
+def test_a_row_whose_shares_have_the_wrong_sign_for_its_type_is_rejected(client, tipo, cuotas, sign):
+    row = ["2026-01-01", "Ana", tipo, 10, 1, cuotas, 4000, 4000]
+    assert_rechazado(client, mov_sheet(row), "movimientos fila 2", f"no puede tener cuotas {sign}")
+    assert_db_empty(client)
+
+
+@pytest.mark.parametrize("tipo, cuotas", [("retiro", 0), ("retiro", -5), ("aporte", 0), ("aporte", 5)])
+def test_the_matching_or_zero_sign_is_accepted(client, tipo, cuotas):
+    assert import_sheets(client, mov_sheet(["2026-01-01", "Ana", tipo, 10, 1, cuotas, 4000, 4000])).status_code == 200

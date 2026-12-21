@@ -46,6 +46,8 @@ FIELD_LABELS = {
     "monto_cop": "Monto en COP",
     "trm": "TRM",
     "trm_dia": "TRM del día",
+    "precio_cuota": "Precio de la cuota",
+    "precio_cuota_dia": "Precio de la cuota del día",
     "valor_total": "Valor del fondo",
     "fondo": "Fondo",
     "retiro_total": "Retiro total",

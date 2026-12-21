@@ -32,7 +32,7 @@ def rewrite_sheet_xml(content, rewrite):
 
 
 def with_rows(rows, keep_dimension):
-    base = xlsx_bytes({"movimientos": [HEADER, ["2026-01-01", "Ana", "retiro", 1, 1]]})
+    base = xlsx_bytes({"movimientos": [HEADER, ["2026-01-01", "Ana", "retiro", 1, -1]]})
 
     def rewrite(data):
         if not keep_dimension:
@@ -68,13 +68,13 @@ def test_a_far_away_column_is_rejected_by_the_column_limit(client):
 def test_the_limits_are_inclusive(monkeypatch):
     monkeypatch.setattr(xlsx, "MAX_XLSX_ROWS", 2)
     monkeypatch.setattr(xlsx, "MAX_XLSX_COLUMNS", 5)
-    ok = {"movimientos": [HEADER, ["2026-01-01", "Ana", "retiro", 1, 1]]}
+    ok = {"movimientos": [HEADER, ["2026-01-01", "Ana", "retiro", 1, -1]]}
     assert len(parse_workbook(xlsx_bytes(ok))["movimientos"]) == 1
 
     with pytest.raises(InvalidWorkbook, match="2 filas"):
-        parse_workbook(xlsx_bytes({"movimientos": [*ok["movimientos"], ["2026-01-02", "Ana", "retiro", 1, 1]]}))
+        parse_workbook(xlsx_bytes({"movimientos": [*ok["movimientos"], ["2026-01-02", "Ana", "retiro", 1, -1]]}))
     with pytest.raises(InvalidWorkbook, match="5 columnas"):
-        parse_workbook(xlsx_bytes({"movimientos": [[*HEADER, "extra"], ["2026-01-01", "Ana", "retiro", 1, 1, 1]]}))
+        parse_workbook(xlsx_bytes({"movimientos": [[*HEADER, "extra"], ["2026-01-01", "Ana", "retiro", 1, -1, 1]]}))
 
 
 def test_rows_beyond_the_limit_are_cut_off_when_the_file_declares_no_dimension(monkeypatch):
@@ -102,7 +102,7 @@ def test_sheet_limits_apply_to_every_sheet():
 
 
 def zip_bomb(rows):
-    base = xlsx_bytes({"movimientos": [HEADER, ["2026-01-01", "Ana", "retiro", 1, 1]]})
+    base = xlsx_bytes({"movimientos": [HEADER, ["2026-01-01", "Ana", "retiro", 1, -1]]})
 
     def rewrite(data):
         head = data[: data.index(b"<sheetData>") + 11]
@@ -136,7 +136,7 @@ def test_parse_workbook_accepts_a_normal_xlsx_and_rejects_a_corrupt_zip():
 
 
 def test_a_sheet_that_declares_xml_entities_is_rejected(client):
-    base = xlsx_bytes({"movimientos": [HEADER, ["2026-01-01", "Ana", "retiro", 1, 1]]})
+    base = xlsx_bytes({"movimientos": [HEADER, ["2026-01-01", "Ana", "retiro", 1, -1]]})
     doctype = b'<!DOCTYPE x [<!ENTITY a "aaaa">]>'
     bomb = rewrite_sheet_xml(base, lambda data: re.sub(rb"^(<\?xml[^>]*\?>)?", lambda m: (m.group(1) or b"") + doctype, data, count=1))
 
@@ -149,7 +149,7 @@ def test_a_sheet_that_declares_xml_entities_is_rejected(client):
 @pytest.mark.parametrize("limit,rows,fits", [(3, 3, True), (3, 4, False)])
 def test_the_row_limit_is_exact(monkeypatch, limit, rows, fits):
     monkeypatch.setattr(xlsx, "MAX_XLSX_ROWS", limit)
-    sheet = [HEADER, *[["2026-01-01", "Ana", "retiro", 1, 1]] * (rows - 1)]
+    sheet = [HEADER, *[["2026-01-01", "Ana", "retiro", 1, -1]] * (rows - 1)]
     if fits:
         assert len(parse_workbook(xlsx_bytes({"movimientos": sheet}))["movimientos"]) == rows - 1
     else:
@@ -161,7 +161,7 @@ def test_the_row_limit_is_exact(monkeypatch, limit, rows, fits):
 def test_the_column_limit_is_exact(monkeypatch, extra, fits):
     monkeypatch.setattr(xlsx, "MAX_XLSX_COLUMNS", len(HEADER))
     header = [*HEADER, *["extra"] * extra]
-    sheet = [header, ["2026-01-01", "Ana", "retiro", 1, 1, *[1] * extra]]
+    sheet = [header, ["2026-01-01", "Ana", "retiro", 1, -1, *[1] * extra]]
     if fits:
         parse_workbook(xlsx_bytes({"movimientos": sheet}))
     else:
@@ -170,7 +170,7 @@ def test_the_column_limit_is_exact(monkeypatch, extra, fits):
 
 
 def test_the_uncompressed_limit_is_exact(monkeypatch):
-    content = xlsx_bytes({"movimientos": [HEADER, ["2026-01-01", "Ana", "retiro", 1, 1]]})
+    content = xlsx_bytes({"movimientos": [HEADER, ["2026-01-01", "Ana", "retiro", 1, -1]]})
     with zipfile.ZipFile(io.BytesIO(content)) as z:
         size = sum(info.file_size for info in z.infolist())
 

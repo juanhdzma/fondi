@@ -4,7 +4,7 @@ import type { Status } from './types';
 
 export function StatusText({ status }: { status?: Status }) {
   return (
-    <span className="status-region" role="status">
+    <span className="status-region" aria-live="polite">
       <AnimatePresence mode="wait" initial={false}>
         {status?.message && (
           <motion.span

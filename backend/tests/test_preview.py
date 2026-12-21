@@ -131,9 +131,18 @@ def test_a_negative_balance_counts_as_no_share_of_the_fund(client):
 
 
 def test_preview_rejects_what_the_post_rejects_without_a_rate(client):
-    body = preview(client, trm=None)
-    posted = client.post("/api/movimiento", headers=ADMIN, json=aporte(monto=100, fondo={"valor_total": 100}))
+    body = preview(client, trm=None, tipo="retiro", valor_total=0)
+    posted = client.post("/api/movimiento", headers=ADMIN, json=retiro(monto=100, fondo={"valor_total": 0}))
     assert (body.status_code, body.json()) == (posted.status_code, posted.json()) == (400, {"detail": "No hay una TRM disponible; ingresa una"})
+
+
+@pytest.mark.parametrize("rate", [{"trm_dia": 3300}, {"monto_cop": 330000}])
+def test_a_first_contribution_without_a_browser_rate_uses_the_rate_the_admin_typed_for_it(client, rate):
+    body = preview(client, trm=None, **rate)
+    posted = client.post("/api/movimiento", headers=ADMIN, json=aporte(monto=100, fondo={"valor_total": 100}, monto_cop=rate.get("monto_cop", 0), trm_dia=rate.get("trm_dia", 0)))
+    assert (body.status_code, posted.status_code) == (200, 201)
+    assert db_rows("historial_fondo")[0]["trm"] == 3300
+    assert db_rows("movimientos")[0]["trm_dia"] == 3300
 
 
 def test_preview_and_post_agree_on_every_rejected_withdrawal(client):

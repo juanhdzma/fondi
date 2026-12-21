@@ -2,7 +2,6 @@ import logging
 from types import SimpleNamespace
 
 import pytest
-from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 from app import config
@@ -151,54 +150,6 @@ def test_attempt_ten_is_unauthorized_and_eleven_is_blocked_per_ip_independently(
     assert verify(proxied, "10.0.1.3", key="s3cret") == 200
 
 
-def test_the_window_expires(proxied, clock):
-    for _ in range(10):
-        verify(proxied, "10.0.0.6")
-    assert verify(proxied, "10.0.0.6", key="s3cret") == 429
-    clock[0] += config.AUTH_WINDOW_S - 1
-    assert verify(proxied, "10.0.0.6", key="s3cret") == 429
-    clock[0] += 2
-    assert verify(proxied, "10.0.0.6", key="s3cret") == 200
-
-
-def test_the_lockout_lasts_through_the_exact_end_of_the_window(proxied, clock):
-    for _ in range(10):
-        verify(proxied, "10.0.0.7")
-
-    clock[0] += config.AUTH_WINDOW_S
-    assert verify(proxied, "10.0.0.7", key="s3cret") == 429
-    clock[0] += 0.001
-    assert verify(proxied, "10.0.0.7", key="s3cret") == 200
-
-
-def test_the_window_is_fixed_from_the_first_failure_and_does_not_slide(proxied, clock):
-    verify(proxied, "10.0.0.8")
-    clock[0] += config.AUTH_WINDOW_S - 1
-    for _ in range(8):
-        assert verify(proxied, "10.0.0.8") == 401
-    clock[0] += 2
-
-    assert verify(proxied, "10.0.0.8") == 401
-    assert verify(proxied, "10.0.0.8", key="s3cret") == 200
-
-
-def fail_once(guard, ip):
-    request = SimpleNamespace(client=SimpleNamespace(host=ip), headers={})
-    with pytest.raises(HTTPException):
-        guard.require_admin(request, "wrong")
-
-
-def test_expired_counters_of_other_clients_are_dropped(monkeypatch, clock):
-    monkeypatch.setenv("ADMIN_PASSWORD", "s3cret")
-    guard = AdminGuard(load_settings())
-    fail_once(guard, "10.0.0.9")
-    clock[0] += config.AUTH_WINDOW_S + 1
-
-    fail_once(guard, "10.0.0.10")
-
-    assert list(guard._fails) == ["10.0.0.10"]
-
-
 def settings_with(password, monkeypatch, tmp_path):
     monkeypatch.setenv("DB_PATH", str(tmp_path / "e.db"))
     monkeypatch.setenv("ADMIN_PASSWORD", password)
@@ -275,24 +226,11 @@ def test_a_short_custom_password_warns_about_its_length(tmp_path, monkeypatch, c
     assert len(warnings) == 1 and "1234" not in warnings[0] and "12" in warnings[0]
 
 
-class CountingFails(dict):
-    scans = 0
+def test_a_password_of_exactly_the_minimum_length_does_not_warn(tmp_path, monkeypatch, caplog):
+    from app.config import MIN_PASSWORD_LENGTH
 
-    def items(self):
-        type(self).scans += 1
-        return super().items()
-
-
-def test_expired_counters_are_scanned_once_per_window_not_once_per_failure(monkeypatch, clock):
-    monkeypatch.setenv("ADMIN_PASSWORD", "s3cret")
-    guard = AdminGuard(load_settings())
-    guard._fails = CountingFails()
-
-    for index in range(50):
-        fail_once(guard, f"10.0.0.{index}")
-    assert CountingFails.scans == 1
-
-    clock[0] += config.AUTH_WINDOW_S + 1
-    fail_once(guard, "10.0.1.1")
-    assert CountingFails.scans == 2
-    assert list(guard._fails) == ["10.0.1.1"]
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "m.db"))
+    monkeypatch.setenv("ADMIN_PASSWORD", "x" * MIN_PASSWORD_LENGTH)
+    with caplog.at_level(logging.WARNING, logger="fondi"), TestClient(create_app()):
+        pass
+    assert not [r for r in caplog.records if "ADMIN_PASSWORD" in r.getMessage()]

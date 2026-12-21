@@ -2,8 +2,8 @@ import calendar
 import datetime as dt
 import re
 
-from . import messages
-from .domain import STALE_AFTER_DAYS, DomainError
+from . import messages, panel_messages
+from .domain import MIN_FECHA, STALE_AFTER_DAYS, DomainError
 
 # Colombia has no daylight saving: a fixed offset avoids depending on tzdata in the slim image.
 BOGOTA = dt.timezone(dt.timedelta(hours=-5))
@@ -23,6 +23,8 @@ def normalize_fecha(value: str) -> str:
             dt.time.fromisoformat(match[2])
     except ValueError:
         raise DomainError(messages.fecha_invalida()) from None
+    if match[1] < MIN_FECHA:
+        raise DomainError(messages.fecha_antigua(MIN_FECHA))
     time = match[2].removesuffix(":00") if match[2] and len(match[2]) == 8 else match[2]
     return f"{match[1]}T{time}" if time else match[1]
 
@@ -40,8 +42,7 @@ def today_local(now: dt.datetime | None = None) -> dt.date:
 
 
 def reject_future(fecha: str, now: dt.datetime | None = None) -> str:
-    limit = now_local(now) if len(fecha) > 10 else today_local(now).isoformat()
-    if fecha[:16] > limit:
+    if fecha[:16] > now_local(now):
         raise DomainError(messages.fecha_futura())
     return fecha
 
@@ -87,6 +88,6 @@ def short_datetime(fecha: str) -> str:
 def freshness(fecha: str, today: dt.date) -> dict:
     days = (today - day_of(fecha)).days
     return {
-        "texto": messages.frescura(days, short_datetime(fecha)),
+        "texto": panel_messages.frescura(days, short_datetime(fecha)),
         "obsoleta": days > STALE_AFTER_DAYS,
     }

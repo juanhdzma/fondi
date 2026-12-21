@@ -74,6 +74,8 @@ class MovimientoPreview(BaseModel):
     valor_total: float = Field(**COLUMN_BOUNDS["valor_total"], description="Valor del fondo después del movimiento.")
     retiro_total: bool = False
     trm: float | None = Field(default=None, **TRM_BOUND, description=TRM_DESCRIPTION)
+    monto_cop: float = Field(default=0, **COLUMN_BOUNDS["monto_cop"], description="COP pagados por el aporte; sirve de TRM si aún no hay valuación.")
+    trm_dia: float = Field(default=0, **COLUMN_BOUNDS["trm_dia"], description="TRM aplicada al aporte; sirve de TRM si aún no hay valuación.")
     fecha: Fecha | None = Field(default=None, description="Si viene, el preview rechaza lo mismo que rechazaría la escritura.")
 
     @model_validator(mode="after")

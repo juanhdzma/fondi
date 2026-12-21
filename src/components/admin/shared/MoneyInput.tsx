@@ -1,6 +1,6 @@
 import { fmtMoneyInput, pastedAsLocalDecimal, typedDotToComma } from '../../../utils/money-input';
 
-export function MoneyInput({ id, value, onChange, decimals = 2, suffix, prefix = '$', placeholder = '0,00' }: {
+export function MoneyInput({ id, value, onChange, decimals = 2, suffix, prefix = '$', placeholder = '0,00', describedBy }: {
   id: string;
   value: string;
   onChange: (value: string) => void;
@@ -8,6 +8,7 @@ export function MoneyInput({ id, value, onChange, decimals = 2, suffix, prefix =
   suffix?: string;
   prefix?: '$' | 'US$';
   placeholder?: string;
+  describedBy?: string;
 }) {
   return (
     <div className={`money-wrap${suffix ? ' money-wrap-suffix' : ''}${prefix === 'US$' ? ' money-wrap-usd' : ''}`}>
@@ -19,6 +20,7 @@ export function MoneyInput({ id, value, onChange, decimals = 2, suffix, prefix =
         id={id}
         value={value}
         placeholder={placeholder}
+        aria-describedby={describedBy}
         onChange={event => {
           typedDotToComma(event.currentTarget, (event.nativeEvent as InputEvent).data, decimals);
           fmtMoneyInput(event.currentTarget, decimals);

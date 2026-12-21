@@ -45,9 +45,9 @@ jobs:
           cache: pip
           cache-dependency-path: backend/requirements*.lock
       - run: pip install --require-hashes -r backend/requirements-dev.lock
+      - run: pip-audit -r backend/requirements.lock -r backend/requirements-dev.lock
       - run: python -m pytest -q
         working-directory: backend
-      - run: pip-audit -r backend/requirements.lock -r backend/requirements-dev.lock
 
       - uses: actions/setup-node@v7
         with:
@@ -55,8 +55,8 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npm audit --audit-level=high
-      - run: npm test
       - run: npm run typecheck
+      - run: npm test
       - id: playwright
         run: echo "version=$(npm ls @playwright/test --json | jq -r '.dependencies["@playwright/test"].version')" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v6
@@ -103,6 +103,8 @@ jobs:
             sleep 2
           done
           curl -sf http://127.0.0.1:8000/api/health
+          curl -sf http://127.0.0.1:8000/ | grep -q '<div id="root"'
+          curl -sf http://127.0.0.1:8000/theme.js > /dev/null
           test "$(docker exec smoke id -u)" = 10001
           docker logs smoke 2>&1 | grep -q "version=$APP_VERSION"
 

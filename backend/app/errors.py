@@ -24,6 +24,8 @@ STATUS_MESSAGES = {
     HTTP_405_METHOD_NOT_ALLOWED: "Método no permitido",
 }
 
+FRAMEWORK_DETAILS = {"There was an error parsing the body": http_messages.BODY_UNREADABLE}
+
 _MESSAGES = {
     "greater_than": lambda ctx: messages.must_be_greater(ctx["gt"]),
     "greater_than_equal": lambda ctx: messages.must_be_at_least(ctx["ge"]),
@@ -75,6 +77,7 @@ async def http_error_handler(request: Request, exc: HTTPException):
         detail = exc.detail
         if detail == HTTPStatus(exc.status_code).phrase:
             detail = STATUS_MESSAGES.get(exc.status_code, detail)
+        detail = FRAMEWORK_DETAILS.get(detail, detail)
         return JSONResponse({"detail": detail}, status_code=exc.status_code, headers=exc.headers)
     return Response(status_code=exc.status_code, headers=exc.headers)
 

@@ -76,22 +76,24 @@ export function App() {
           <img className="logo" src="/fondi.svg" width="32" height="32" alt="" />
           <span className="header-title">Fondi</span>
         </div>
-        <nav className="header-nav" role="tablist" aria-label="Secciones">
-          {tabs.map((item, index) => {
-            const active = tab === item.id;
-            return (
-              <button
-                key={item.id}
-                className={`nav-btn${active ? ' active' : ''}`}
-                {...tabProps(item.id, index, active, `tab-${item.id}`)}
-                onClick={() => setTab(item.id)}
-              >
-                {active && <motion.span className="nav-active" layoutId="active-navigation" transition={springTransition} />}
-                <Icon name={item.icon} className="nav-icon" />
-                <span className="nav-label">{item.label}</span>
-              </button>
-            );
-          })}
+        <nav className="header-nav" aria-label="Principal">
+          <div className="nav-tabs" role="tablist" aria-label="Secciones">
+            {tabs.map((item, index) => {
+              const active = tab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  className={`nav-btn${active ? ' active' : ''}`}
+                  {...tabProps(item.id, index, active, `tab-${item.id}`)}
+                  onClick={() => setTab(item.id)}
+                >
+                  {active && <motion.span className="nav-active" layoutId="active-navigation" transition={springTransition} />}
+                  <Icon name={item.icon} className="nav-icon" />
+                  <span className="nav-label">{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
         </nav>
         <div className="header-right">
           <div className="theme-toggle" role="group" aria-label="Tema">

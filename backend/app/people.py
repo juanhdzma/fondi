@@ -41,9 +41,13 @@ def visible_names(log, movimientos):
     return [name for name in known_names(log, movimientos) if name not in hidden]
 
 
+def same_name(a, b):
+    return a.casefold() == b.casefold()
+
+
 def _find(name, candidates):
     exact = next((c for c in candidates if c == name), None)
-    return exact or next((c for c in candidates if c.casefold() == name.casefold()), None)
+    return exact or next((c for c in candidates if same_name(c, name)), None)
 
 
 def resolve_active(name, log):

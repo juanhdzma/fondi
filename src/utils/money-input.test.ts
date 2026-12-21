@@ -88,23 +88,51 @@ describe('parseMoneyValue', () => {
 });
 
 describe('pastedAsLocalDecimal', () => {
+  const pasteInto = (pasted: string, decimals: number) => {
+    const el = fakeInput(pastedAsLocalDecimal(pasted) ?? '');
+    fmtMoneyInput(el, decimals);
+    return el.value;
+  };
+
   it.each([
-    ['1234.56', '1234,56'],
-    ['1,234.56', '1234,56'],
+    ['1234.56', '1.234,56'],
+    ['1,234.56', '1.234,56'],
+    ['US$ 12.50', '12,50'],
+    ['12.50 USD', '12,50'],
+    ['$1,234.56', '1.234,56'],
+    ['4123.456', '4.123,45'],
+    ['0.123', '0,12'],
     ['0.5', '0,5'],
     [' 12.5 ', '12,5'],
-  ])('reads %s as a decimal number', (pasted, expected) => {
-    expect(pastedAsLocalDecimal(pasted)).toBe(expected);
+    ['1.234', '1.234'],
+    ['1.234.567', '1.234.567'],
+    ['1,234,567', '1.234.567'],
+    ['12.345,67', '12.345,67'],
+    ['1234,56', '1.234,56'],
+    ['1,234', '1,23'],
+    ['00012', '12'],
+    ['1234.5678', '1.234,56'],
+  ])('pastes %s as %s in a field with cents', (pasted, expected) => {
+    expect(pasteInto(pasted, 2)).toBe(expected);
   });
 
-  it.each(['1.234', '1.234.567', '1234,56', '12.345,67', '1,234', 'abc', '1.2.3'])('leaves %s to the normal formatting', pasted => {
-    expect(pastedAsLocalDecimal(pasted)).toBeNull();
+  it.each([
+    ['1.234', '1.234'],
+    ['$1,234,567', '1.234.567'],
+    ['12.50', '12'],
+  ])('pastes %s as %s in a whole-peso field', (pasted, expected) => {
+    expect(pasteInto(pasted, 0)).toBe(expected);
   });
 
-  it('ends up as the right amount once formatted', () => {
-    const el = fakeInput(pastedAsLocalDecimal('1234.56')!);
-    fmtMoneyInput(el, 2);
-    expect(parseMoneyValue(el.value)).toBe(1234.56);
+  it('is the right amount once parsed', () => {
+    expect(parseMoneyValue(pasteInto('US$ 12.50', 2))).toBe(12.5);
+    expect(parseMoneyValue(pasteInto('$1,234.56', 2))).toBe(1234.56);
+    expect(parseMoneyValue(pasteInto('4123.456', 2))).toBe(4123.45);
+  });
+
+  it('has nothing to paste without digits', () => {
+    expect(pastedAsLocalDecimal('abc')).toBeNull();
+    expect(pastedAsLocalDecimal('.,')).toBeNull();
   });
 });
 

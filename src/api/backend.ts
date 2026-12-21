@@ -84,7 +84,7 @@ export async function fetchTRM() {
     const { trm, fresca } = await getJSON<TrmResponse>('/api/trm', {}, AbortSignal.timeout(TRM_TIMEOUT_MS));
     S.trm = trm;
     S.trmReal = true;
-    try { localStorage.setItem(TRM_CACHE_KEY, JSON.stringify({ trm, at: Date.now() })); } catch {}
+    if (fresca) try { localStorage.setItem(TRM_CACHE_KEY, JSON.stringify({ trm, at: Date.now() })); } catch {}
     return { cached: !fresca, real: true };
   } catch {
     const cached = lastTrm();
@@ -156,7 +156,11 @@ function applyRateFigures([resumen, hero]: Awaited<ReturnType<typeof fetchRateFi
 // The figures start at once with the rate the browser already has (none on the first load: the backend
 // uses the last valuation's); they are asked again only if the TRM that settles later is a different one,
 // so a slow third party never keeps the dashboard on skeletons.
+let latestLoad = 0;
+
+// Overlapping loads (Retry, a save while the rate settles) finish in any order: only the last one started writes S.
 export async function fetchAll({ trm = true, onTrm }: { trm?: boolean; onTrm?: () => void } = {}) {
+  const load = ++latestLoad;
   const trmReady: Promise<TrmInfo | null> = trm ? fetchTRM() : Promise.resolve(null);
   const usedRate = currentTrm();
   let error = null;
@@ -167,6 +171,7 @@ export async function fetchAll({ trm = true, onTrm }: { trm?: boolean; onTrm?: (
       fetchRateFigures(),
     ]);
 
+    if (load !== latestLoad) return { error: null, trm: trmReady };
     S.ahora = data.ahora;
     S.fondo = data.fondo;
     S.participantesResumen = data.participantes_resumen;
@@ -179,9 +184,11 @@ export async function fetchAll({ trm = true, onTrm }: { trm?: boolean; onTrm?: (
   }
   if (!error) {
     void trmReady.then(async () => {
-      if (currentTrm() === usedRate) return;
+      if (load !== latestLoad || currentTrm() === usedRate) return;
       try {
-        applyRateFigures(await fetchRateFigures());
+        const figures = await fetchRateFigures();
+        if (load !== latestLoad) return;
+        applyRateFigures(figures);
         onTrm?.();
       } catch {}
     });
