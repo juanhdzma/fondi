@@ -118,6 +118,7 @@ describe('useMovementForm', () => {
     });
     await act(() => result.current.form.submit());
 
+    expect(result.current.form.withdrawAll).toBe(false);
     expect(api.postMovimiento).toHaveBeenCalledWith(expect.objectContaining({ retiro_total: false }), 'key');
   });
 
@@ -225,5 +226,60 @@ describe('useMovementForm', () => {
     expect(result.current.form.selectedPerson).toBe('Beto');
     expect(result.current.form.withdrawAll).toBe(false);
     expect(result.current.form.totalWithdrawal).toBe(false);
+  });
+
+  it('never moves partial amounts to another person when the chosen one stops being eligible', async () => {
+    const { result, rerender } = mount();
+    act(() => result.current.form.selectPerson('Ana'));
+    act(() => {
+      result.current.form.setUsd('500');
+      result.current.form.setFundAfter('600');
+    });
+
+    S.participantes = [{ ...person('Ana', 660), elegible: false }, person('Beto', 330)];
+    rerender();
+
+    expect(result.current.form.usd).toBe('');
+    expect(result.current.form.fundAfter).toBe('');
+    expect(result.current.form.step).toBe(1);
+    expect(result.current.actions.statuses.movement?.message).toMatch(/«Ana» ya no está disponible/);
+    await act(() => result.current.form.submit());
+    expect(api.postMovimiento).not.toHaveBeenCalled();
+  });
+
+  it('does not reset the form when the person changes because the admin picked another one', () => {
+    const { result } = mount();
+    act(() => result.current.form.setUsd('500'));
+    act(() => result.current.form.selectPerson('Beto'));
+    expect(result.current.form.usd).toBe('500');
+    expect(result.current.form.selectedPerson).toBe('Beto');
+  });
+
+  it('clears the "figures changed" notice on the next edit even if the amounts were already empty', () => {
+    const { result, rerender } = mount();
+    act(() => result.current.form.selectType('retiro'));
+    act(() => result.current.form.chooseWithdrawMode('all'));
+    act(() => {
+      result.current.form.setUsd('');
+      result.current.form.setFundAfter('');
+    });
+    S.participantes = [person('Ana', 700), person('Beto', 330)];
+    rerender();
+    expect(result.current.actions.statuses.movement?.message).toMatch(/Cambiaron las cifras/);
+
+    act(() => result.current.form.setUsd('5'));
+    expect(result.current.actions.statuses.movement?.message).toBe('');
+  });
+
+  it('shows the "figures changed" notice every time it happens, not only the first', () => {
+    const { result, rerender } = mount();
+    act(() => result.current.form.selectType('retiro'));
+    for (const ana of [700, 720]) {
+      act(() => result.current.form.chooseWithdrawMode('all'));
+      S.participantes = [person('Ana', ana), person('Beto', 330)];
+      rerender();
+      expect(result.current.actions.statuses.movement?.message).toMatch(/Cambiaron las cifras/);
+      act(() => result.current.actions.status('movement', ''));
+    }
   });
 });

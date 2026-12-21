@@ -56,22 +56,48 @@ export function useMovementForm(actions: AdminActions, adminKey: string) {
   const shareChange = sharePreview && { antes: sharePreview.participacion_antes_pct, despues: sharePreview.participacion_despues_pct };
   const whenLabel = pick.mode === 'now' ? 'Ahora' : pick.date ? `${fmtDateShort(pick.date)} ${pick.date.slice(0, 4)}, ${pick.shownTime}` : '—';
 
-  const keepNotice = useRef(false);
+  const [notice, setNotice] = useState('');
+  const choosing = useRef(false);
+  const lastPerson = useRef(selectedPerson);
+
+  const resetForm = () => {
+    setUsd('');
+    setCop('');
+    setExchangeRate('');
+    setFundAfter('');
+    setWithdrawKey(null);
+    pick.reset();
+    setStep(1);
+  };
 
   useEffect(() => {
-    if (keepNotice.current) {
-      keepNotice.current = false;
-      return;
-    }
     clearError('movement');
   }, [usd, cop, exchangeRate, fundAfter, type, person, conversionMode]);
 
   useEffect(() => {
+    if (!notice) return;
+    status('movement', notice, 'err');
+    setNotice('');
+  }, [notice]);
+
+  useEffect(() => {
     if (withdrawKey === null || withdrawKey === withdrawAllNow) return;
-    keepNotice.current = true;
     clearWithdrawAll();
-    status('movement', 'Cambiaron las cifras de «Retirar todo»; elígelo de nuevo', 'err');
+    setNotice('Cambiaron las cifras de «Retirar todo»; elígelo de nuevo');
   }, [withdrawKey, withdrawAllNow]);
+
+  useEffect(() => {
+    const previous = lastPerson.current;
+    lastPerson.current = selectedPerson;
+    if (choosing.current) {
+      choosing.current = false;
+      return;
+    }
+    if (!previous || previous === selectedPerson) return;
+    resetForm();
+    setPerson('');
+    setNotice(`«${previous}» ya no está disponible; revisa los datos antes de continuar`);
+  }, [selectedPerson]);
 
   const amountsError = () => missingAmount({ needsConversion, amountUsd, conversionMode, amountCop, manualRate, fundAfter });
 
@@ -107,15 +133,7 @@ export function useMovementForm(actions: AdminActions, adminKey: string) {
     if (pick.error) return status('movement', pick.error, 'err');
 
     const payload = buildMovementPayload({ fecha: pick.fecha, person: selectedPerson, type, needsConversion, amountUsd, conversionMode, amountCop, manualRate, fundAfter: totalAfter, trm: todayTrm, totalWithdrawal });
-    await mutate('movement', SAVING, () => postMovimiento(payload, adminKey), () => {
-      setUsd('');
-      setWithdrawKey(null);
-      setCop('');
-      setExchangeRate('');
-      setFundAfter('');
-      pick.reset();
-      setStep(1);
-    });
+    await mutate('movement', SAVING, () => postMovimiento(payload, adminKey), resetForm);
   };
 
   const clearWithdrawAll = () => {
@@ -126,7 +144,10 @@ export function useMovementForm(actions: AdminActions, adminKey: string) {
   };
 
   const selectPerson = (name: string) => {
-    if (name !== selectedPerson) clearWithdrawAll();
+    if (name !== selectedPerson) {
+      choosing.current = true;
+      clearWithdrawAll();
+    }
     setPerson(name);
   };
 
@@ -138,7 +159,7 @@ export function useMovementForm(actions: AdminActions, adminKey: string) {
   const chooseWithdrawMode = (mode: 'partial' | 'all') => {
     clearError('movement');
     if (mode === 'partial') return clearWithdrawAll();
-    if (!selected?.retiro_total) return setWithdrawKey('');
+    if (!selected?.retiro_total) return;
     setWithdrawKey(withdrawAllNow);
     setUsd(fmtN(selected.retiro_total.monto));
     setFundAfter(fmtN(selected.retiro_total.valor_total_despues));

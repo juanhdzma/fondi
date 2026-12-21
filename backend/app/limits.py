@@ -1,14 +1,11 @@
 import logging
 
-from urllib.parse import urlsplit
-
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-
 from starlette.datastructures import Headers, MutableHeaders
 
 from . import http_messages
-from .config import CSP, PERMISSIONS_POLICY
+from .config import CSP, PERMISSIONS_POLICY, host_name
 
 log = logging.getLogger("fondi")
 
@@ -81,21 +78,11 @@ class SecurityHeaders:
         await self.app(scope, receive, send_with_headers)
 
 
-# Lower case, without port, brackets or the trailing dot: "Fondi.lan.:8080" and "[::1]:8000" are valid Host values.
-def host_name(header: str) -> str:
-    if any(char in header for char in "@\\/"):
-        return ""
-    try:
-        return (urlsplit(f"//{header}").hostname or "").rstrip(".")
-    except ValueError:
-        return ""
-
-
 # Starlette's TrustedHostMiddleware answers 400 in plain English text: the contract is {"detail": <Spanish>}.
 class AllowedHosts:
     def __init__(self, app, hosts: list[str]):
         self.app = app
-        self.hosts = [host_name(host) for host in hosts]
+        self.hosts = [name for name in map(host_name, hosts) if name]
 
     def _allowed(self, host: str) -> bool:
         return any(host == allowed or (allowed.startswith("*.") and host.endswith(allowed[1:])) for allowed in self.hosts)

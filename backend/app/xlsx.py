@@ -159,6 +159,9 @@ def _parse_sheet(wb, sheet_name, cols):
     if not rows:
         return []
     header = [str(h).strip().lower() if h is not None else "" for h in rows[0]]
+    repeated = sorted({name for name in header if name and header.count(name) > 1})
+    if repeated:
+        raise InvalidWorkbook(xlsx_messages.columnas_repetidas(xlsx_messages.hoja(sheet_name), repeated))
     source = _source_columns(sheet_name, set(header))
 
     missing = [c for c in REQUIRED_COLUMNS[sheet_name] if source[c] is None]

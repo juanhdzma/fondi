@@ -257,7 +257,9 @@ def test_the_first_valuation_takes_its_rate_from_the_contribution_when_the_brows
 def test_a_first_contribution_with_no_rate_anywhere_asks_for_one(client):
     body = aporte(monto=100, fondo={"valor_total": 100}, monto_cop=0, trm_dia=0)
 
-    assert client.post("/api/movimiento", headers=ADMIN, json=body).status_code in (400, 422)
+    r = client.post("/api/movimiento", headers=ADMIN, json=body)
+
+    assert r.status_code == 422 and "Un aporte necesita el monto en COP o la TRM aplicada" in r.json()["detail"]
     assert db_rows("historial_fondo") == []
 
 
@@ -271,3 +273,20 @@ def test_total_withdrawal_with_a_fund_value_from_before_a_newer_valuation_is_ref
 
     assert stale.status_code == 400 and "registra primero la valuación vigente" in stale.json()["detail"]
     assert fresh.status_code == 201
+
+
+def test_a_total_withdrawal_whose_amount_is_far_from_shares_times_price_is_refused_and_saves_nothing(client):
+    _mov(client, "2026-01-01T10:00", "Ana", "aporte", 100, 100)
+    _mov(client, "2026-01-02T10:00", "Beto", "aporte", 100, 200)
+    rows_before = len(db_rows("movimientos"))
+    body = {"fecha": "2026-01-03T10:00", "persona": "Ana", "tipo": "retiro", "monto": 500, "retiro_total": True,
+            "fondo": {"valor_total": 100, "trm": 4000}}
+
+    saved = client.post("/api/movimiento", headers=ADMIN, json=body)
+    previewed = client.post("/api/movimiento/preview", json={
+        "fecha": body["fecha"], "persona": "Ana", "tipo": "retiro", "monto": 500, "retiro_total": True, "valor_total": 100, "trm": 4000,
+    })
+
+    assert saved.status_code == 400 and "Sus cuotas valen cerca de" in saved.json()["detail"]
+    assert previewed.status_code == 400 and previewed.json() == saved.json()
+    assert len(db_rows("movimientos")) == rows_before

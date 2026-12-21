@@ -6,6 +6,8 @@ test('restoring an exported backup keeps the data and reports what was imported'
   const exported = await page.request.get('/api/export');
   expect(exported.ok()).toBe(true);
   const before = await (await page.request.get('/api/participantes')).json();
+  const fundBefore = (await (await page.request.get('/api/all')).json()).fondo.ultima;
+  const movementsBefore = await (await page.request.get('/api/movimientos/vista')).json();
   expect(before.length).toBeGreaterThan(0);
 
   await openAdmin(page);
@@ -18,4 +20,6 @@ test('restoring an exported backup keeps the data and reports what was imported'
 
   await expect(page.getByText(/Importación completada: \d+ valuaci/)).toBeVisible();
   expect(await (await page.request.get('/api/participantes')).json()).toEqual(before);
+  expect((await (await page.request.get('/api/all')).json()).fondo.ultima).toEqual(fundBefore);
+  expect(await (await page.request.get('/api/movimientos/vista')).json()).toEqual(movementsBefore);
 });

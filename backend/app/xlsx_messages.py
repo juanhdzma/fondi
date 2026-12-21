@@ -32,3 +32,7 @@ def fila_invalida(sheet: str, row: int, error) -> str:
 
 def hoja(name: str) -> str:
     return f"La hoja '{name}'"
+
+
+def columnas_repetidas(sheet: str, names: list[str]) -> str:
+    return f"{sheet}: hay columnas repetidas ({', '.join(names)}); deja una sola de cada una"

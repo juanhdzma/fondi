@@ -2,7 +2,7 @@ import pytest
 
 from app.idempotency import IDEMPOTENCY_REUSE_S, Idempotency
 
-from .helpers import ADMIN, aporte, db_rows
+from .helpers import ADMIN, MOV_HEADER, aporte, db_rows, import_sheets
 
 pytestmark = pytest.mark.team
 KEY = {"Idempotency-Key": "attempt-1"}
@@ -154,3 +154,15 @@ def test_a_retry_without_a_date_with_other_data_is_still_refused(client, moving_
     moving_clock[0] += dt.timedelta(seconds=75)
 
     assert post(client, {**body, "monto": 50, "monto_cop": 165000}).status_code == 409
+
+
+def test_a_destructive_import_forgets_the_remembered_answers_so_the_same_key_writes_again(client):
+    body = {"fecha": "2026-02-01T00:00", "nombre": "Zed", "accion": "agregar"}
+    headers = {**ADMIN, **KEY}
+    assert client.post("/api/participante", headers=headers, json=body).status_code == 201
+
+    assert import_sheets(client, {"movimientos": [MOV_HEADER]}).status_code == 200
+    assert db_rows("participantes_config") == []
+
+    assert client.post("/api/participante", headers=headers, json=body).status_code == 201
+    assert [p["nombre"] for p in db_rows("participantes_config")] == ["Zed"]

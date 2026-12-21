@@ -69,3 +69,15 @@ def test_the_password_never_shows_in_the_settings_repr(monkeypatch):
     monkeypatch.setenv("ADMIN_PASSWORD", "s3cret-value")
 
     assert "s3cret-value" not in repr(load_settings())
+
+
+@pytest.mark.parametrize("value", ["https://fondi.lan", "fondi.lan/app", "user@fondi.lan", "ok.lan,http://bad"])
+def test_a_malformed_allowed_host_stops_the_start_instead_of_opening_a_hole(monkeypatch, value):
+    monkeypatch.setenv("ALLOWED_HOSTS", value)
+    with pytest.raises(ValueError, match="ALLOWED_HOSTS"):
+        load_settings()
+
+
+def test_allowed_hosts_are_lowercased_and_wildcards_survive(monkeypatch):
+    monkeypatch.setenv("ALLOWED_HOSTS", " Fondi.LAN , *.example.com ")
+    assert load_settings().allowed_hosts == ["fondi.lan", "*.example.com"]

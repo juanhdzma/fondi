@@ -1,8 +1,10 @@
 import math
 import unicodedata
 
+from .kinds import APORTE, RETIRO
+
 NAME_SHOWN_MAX = 80
-TIPO_LABELS = {"aporte": ("Aporte", "Aportes"), "retiro": ("Retiro", "Retiros")}
+TIPO_LABELS = {APORTE: ("Aporte", "Aportes"), RETIRO: ("Retiro", "Retiros")}
 
 _PARTICIPANTE = {
     "agregar": "agregado",
@@ -126,7 +128,7 @@ def aporte_sin_conversion() -> str:
 
 
 def movimiento_detalle(tipo: str, saldo_pct: float | None, monto_cop: float, trm_dia: float) -> str:
-    if tipo == "retiro":
+    if tipo == RETIRO:
         return f"Retiró {_es(saldo_pct or 0.0, 2)}% de su saldo"
     return f"{cop(monto_cop) if monto_cop else '—'} · TRM {_es(trm_dia, 0) if trm_dia else '—'}"
 
@@ -172,7 +174,10 @@ def retiro_total_valor_desactualizado(esperado: float, valor_total: float) -> st
 
 
 def saldo_insuficiente(persona: str, tiene: float, pide: float) -> str:
-    return f"{persona} tiene {_es(tiene, 4)} cuotas y el retiro pide {_es(pide, 4)}"
+    decimals = 4
+    while decimals < 8 and _es(tiene, decimals) == _es(pide, decimals):
+        decimals += 1
+    return f"{persona} tiene {_es(tiene, decimals)} cuotas y el retiro pide {_es(pide, decimals)}"
 
 
 def sin_cuotas_en_circulacion() -> str:
@@ -192,7 +197,7 @@ def nombre_con_control() -> str:
 
 
 def cuotas_con_signo_contrario(tipo: str) -> str:
-    return f"Un {tipo} no puede tener cuotas {'negativas' if tipo == 'aporte' else 'positivas'}"
+    return f"Un {tipo} no puede tener cuotas {'negativas' if tipo == APORTE else 'positivas'}"
 
 
 def aporte_sin_cop() -> str:

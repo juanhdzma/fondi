@@ -126,6 +126,7 @@ describe('pastedAsLocalDecimal', () => {
     ['1,234', '1,23'],
     ['00012', '12'],
     ['1234.5678', '1.234,56'],
+    ['1.2345', '1,23'],
   ])('pastes %s as %s in a field with cents', (pasted, expected) => {
     expect(pasteInto(pasted, 2)).toBe(expected);
   });

@@ -2,6 +2,7 @@ import logging
 import math
 import os
 from dataclasses import dataclass, field
+from urllib.parse import urlsplit
 
 DEFAULT_ADMIN_PASSWORD = "admin"
 MAX_IMPORT_BYTES = 5 * 1024 * 1024
@@ -70,6 +71,24 @@ def _log_level(raw: str) -> str:
     return level
 
 
+# Lower case, without port, brackets or the trailing dot: "Fondi.lan.:8080" and "[::1]:8000" are valid Host values.
+def host_name(header: str) -> str:
+    if any(char in header for char in "@\\/"):
+        return ""
+    try:
+        return (urlsplit(f"//{header}").hostname or "").rstrip(".")
+    except ValueError:
+        return ""
+
+
+def _allowed_hosts(raw: str) -> list[str]:
+    hosts = [h.strip().lower() for h in raw.split(",") if h.strip()]
+    for host in hosts:
+        if not host_name(host):
+            raise ValueError(f"ALLOWED_HOSTS acepta solo nombres de host sin esquema, ruta ni usuario (fondi.lan, *.example.com); recibí {host!r}")
+    return hosts
+
+
 def load_settings() -> Settings:
     env = os.environ.get
     return Settings(
@@ -84,5 +103,5 @@ def load_settings() -> Settings:
         log_level=_log_level(env("LOG_LEVEL", "INFO")),
         app_version=env("APP_VERSION", "dev"),
         enable_docs=env("ENABLE_DOCS", "").strip().lower() in ("1", "true", "yes"),
-        allowed_hosts=[h.strip().lower() for h in env("ALLOWED_HOSTS", "").split(",") if h.strip()],
+        allowed_hosts=_allowed_hosts(env("ALLOWED_HOSTS", "")),
     )

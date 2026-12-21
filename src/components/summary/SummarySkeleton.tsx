@@ -2,7 +2,7 @@ import { Skeleton } from '../common/Skeleton';
 
 export function SummarySkeleton() {
   return (
-    <div className="resumen-grid" aria-busy="true" aria-label="Cargando resumen">
+    <div className="resumen-grid" role="status" aria-busy="true" aria-label="Cargando resumen">
       <div className="resumen-main">
         <div className="value-tiles">
           {[0, 1, 2].map(index => (

@@ -30,6 +30,11 @@ class Idempotency:
         self._done: OrderedDict[tuple[str, str], tuple[float, str, dict]] = OrderedDict()
         self._lock = threading.Lock()
 
+    # A destructive import replaces what a remembered answer claimed was saved.
+    def clear(self) -> None:
+        with self._lock:
+            self._done.clear()
+
     def run(self, scope: str, key: str | None, body: str, write: Callable[[], dict]) -> dict:
         if not key:
             return write()

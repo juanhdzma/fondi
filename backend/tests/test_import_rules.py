@@ -104,3 +104,11 @@ def test_the_current_minute_is_accepted_and_the_next_one_is_not(client, today):
     today("2026-06-15")
     assert import_sheets(client, {"historial_fondo": [HIST_HEADER, ["2026-06-15T12:00", *HISTORIAL_ROW[1:]]]}).status_code == 200
     assert_rechazado(client, {"historial_fondo": [HIST_HEADER, ["2026-06-15T12:01", *HISTORIAL_ROW[1:]]]}, "'fecha' no puede ser una fecha futura")
+
+
+def test_a_sheet_with_a_repeated_column_is_rejected_instead_of_keeping_the_last_value(client):
+    header = ["fecha", "persona", "tipo", "monto", "cuotas", "monto", "monto_cop"]
+    sheets = {"movimientos": [header, ["2026-01-01", "Ana", "aporte", 10, 10, 5, 40000]]}
+
+    assert_rechazado(client, sheets, "hay columnas repetidas (monto)")
+    assert_db_empty(client)

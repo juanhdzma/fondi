@@ -213,6 +213,7 @@ def build_router(guard: AdminGuard, trm_provider: TrmProvider | None = None) -> 
             replace_all, parsed["historial_fondo"], parsed["movimientos"], parsed["participantes_config"],
         )
 
+        idempotent.clear()
         counts = {k: len(v) for k, v in parsed.items()}
         log.warning("import destructivo aplicado archivo=%r counts=%s backup=%r", file.filename, counts, backup)
         return _ok(messages.import_aplicado(counts))

@@ -84,6 +84,12 @@ def test_share_pct_ignores_negative_balances_and_an_empty_fund():
     assert share_pct(5, 0) == 0
 
 
+def test_share_pct_of_the_only_holder_is_exactly_one_hundred_even_with_float_noise():
+    total = 0.1 + 0.2 + 0.3
+    assert share_pct(0.1 + 0.2 + 0.3 + 1e-15, total) <= 100.0
+    assert share_pct(total, total) == 100.0
+
+
 def test_share_pct_treats_share_dust_as_no_shares():
     assert share_pct(4.5e-13, 100) == 0
     assert share_pct(50, 4.5e-13) == 0
@@ -105,6 +111,12 @@ def test_the_write_rate_prefers_the_sent_one_and_needs_some_rate():
 @pytest.mark.parametrize("name", ["x\u202eevil", "a\u200bb", "ana\u2066"])
 def test_names_with_format_characters_are_rejected(name):
 
+    with pytest.raises(DomainError, match="control"):
+        clean_name(name)
+
+
+@pytest.mark.parametrize("name", ["a\u2028b", "a\u2029b", "a\ue000b", "a\u0378b"])
+def test_names_with_separators_private_use_or_unassigned_characters_are_rejected(name):
     with pytest.raises(DomainError, match="control"):
         clean_name(name)
 

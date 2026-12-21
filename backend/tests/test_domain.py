@@ -61,6 +61,11 @@ def test_validate_saldo_rejects_a_withdrawal_above_the_shares():
         validate_saldo("Ana", 10, -10.5)
 
 
+def test_validate_saldo_message_shows_more_decimals_when_both_figures_look_the_same():
+    with pytest.raises(DomainError, match=r"Ana tiene 10,000000 cuotas y el retiro pide 10,000002"):
+        validate_saldo("Ana", 10, -(10 + 2e-6))
+
+
 def test_validate_saldo_tolerates_residue_and_ignores_aportes():
     validate_saldo("Ana", 10, -(10 + 1e-7))
     validate_saldo("Ana", 0, 5)

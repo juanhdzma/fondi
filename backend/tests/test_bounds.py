@@ -1,6 +1,7 @@
 import pytest
 
-from app.domain import MAX_COP, MAX_CUOTAS, MAX_USD, DomainError, calcular_movimiento, calcular_valuacion, cop_del_movimiento
+from app.domain import MAX_COP, MAX_CUOTAS, MAX_USD, MIN_TRM, DomainError, calcular_movimiento, calcular_valuacion, cop_del_movimiento
+from app.schemas import FondoMovimiento
 
 from .helpers import ADMIN, HIST_HEADER, MOV_HEADER, aporte, assert_rechazado, db_rows, import_sheets
 
@@ -136,6 +137,7 @@ def test_a_derived_rate_above_the_cap_is_rejected_by_the_domain():
 
 
 def test_a_lone_surrogate_in_a_name_never_answers_500(client):
+    participants_before = len(db_rows("participantes_config"))
     json_headers = {**ADMIN, "content-type": "application/json"}
     bodies = {
         "/api/movimiento/preview": '{"persona":"\\ud800","tipo":"aporte","monto":10,"valor_total":10}',
@@ -143,7 +145,9 @@ def test_a_lone_surrogate_in_a_name_never_answers_500(client):
     }
     for path, body in bodies.items():
         r = client.post(path, content=body.encode(), headers=json_headers)
-        assert r.status_code < 500, path
+        assert r.status_code in (400, 422), path
+    assert_nothing_saved()
+    assert len(db_rows("participantes_config")) == participants_before
 
 
 def test_a_derived_share_price_above_the_cap_is_rejected_like_the_import_would(client):
@@ -153,6 +157,10 @@ def test_a_derived_share_price_above_the_cap_is_rejected_like_the_import_would(c
         calcular_movimiento("aporte", 1, 1e12, 2e-6)
     with pytest.raises(DomainError, match="Precio de la cuota: debe ser menor o igual"):
         calcular_movimiento("retiro", 1, 1e12, 2e-6 + 1e-6, cuotas_retiro_total=1e-6 + 1e-9)
+
+
+def test_a_rate_of_exactly_the_floor_is_accepted():
+    assert FondoMovimiento(valor_total=100, trm=MIN_TRM).trm == MIN_TRM
 
 
 @pytest.mark.parametrize("trm", [5e-324, 1e-300, 0.005])

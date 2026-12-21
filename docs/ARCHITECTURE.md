@@ -4,7 +4,7 @@ Fondi is a modular monolith: the Vite build and the FastAPI API run in one conta
 
 ## System context
 
-One household admin writes; a handful of participants read. The app runs as a single container on a home server, usually behind a reverse proxy, with a SQLite file on a Docker volume. The only external dependency is the daily COP/USD exchange rate from datos.gov.co. The backend fetches it (`GET /api/trm`, 4-second timeout, one-hour in-memory cache, last good rate when the source fails); if that endpoint fails too, the browser uses the last rate it saved, or 4000. The 4000 fallback is only a display value: it is never sent to the backend (`S.trmReal` is false), which then uses the last stored rate.
+One household admin writes; a handful of participants read. The app runs as a single container on a home server, usually behind a reverse proxy, with a SQLite file on a Docker volume. The only external dependency is the daily COP/USD exchange rate from datos.gov.co. The backend fetches it (`GET /api/trm`, 4-second timeout, one-hour in-memory cache, last good rate when the source fails); if that endpoint fails too, the browser uses the last rate it saved (less than a week old) or none. A rate the browser does not hold is never invented or sent: the backend then uses the last stored one, and the Resumen tile says which rate the figures use (`trm_origen`).
 
 ## Layer map and dependency rule
 
@@ -102,6 +102,8 @@ backend/
     summary.py             The Resumen figures (`build_resumen`): participants, shares, returns and series, ported from the old frontend formulas
     catalog.py             The movement and chart periods and the hero ranges (named tuples), and the period check
     domain.py              Every business rule: share calculation, column bounds and enums, COP of a movement, warnings (`DomainError`)
+    kinds.py               The movement and participant-action names (`aporte`, `retiro`, `agregar`...), a leaf module so messages and domain share them
+    withdraw_all.py        The "Retirar todo" suggestion and the validation of its amount and fund value (one rule, both sides)
     gains.py               Gain noise, `pct_of`, the period percentage and the whole-history returns (one capital for hero, Resumen and panel)
     dates.py               Date validation and normalization, the Colombian clock and `add_months`
     messages.py            Success messages and validation texts in Spanish

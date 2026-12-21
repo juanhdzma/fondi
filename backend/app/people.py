@@ -1,3 +1,5 @@
+import unicodedata
+
 from . import messages
 from .domain import AGREGAR, MOSTRAR, OCULTAR, QUITAR, DomainError
 from .dates import by_fecha
@@ -42,7 +44,7 @@ def visible_names(log, movimientos):
 
 
 def same_name(a, b):
-    return a.casefold() == b.casefold()
+    return unicodedata.normalize("NFKC", a).casefold() == unicodedata.normalize("NFKC", b).casefold()
 
 
 def _find(name, candidates):

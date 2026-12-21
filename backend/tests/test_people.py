@@ -2,7 +2,7 @@ import pytest
 
 from app.domain import TOLERANCIA_CUOTAS, DomainError
 from app.participants import participant_state
-from app.people import active_names, hidden_names, resolve_action, resolve_active, visible_names
+from app.people import same_name, active_names, hidden_names, resolve_action, resolve_active, visible_names
 
 
 def event(fecha, nombre, accion):
@@ -75,3 +75,9 @@ def test_an_exact_name_wins_over_a_case_variant():
     assert resolve_active("Ana", log) == "Ana"
     assert resolve_active("ANA", log) == "Ana"
 
+
+
+def test_full_width_and_composed_forms_are_the_same_name():
+    assert same_name("Ana", "\uff21na")
+    assert same_name("Strau\u00df", "STRAUSS")
+    assert not same_name("Ana", "Anna")

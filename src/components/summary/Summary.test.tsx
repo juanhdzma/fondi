@@ -34,7 +34,9 @@ const render = (props: Partial<Parameters<typeof Summary>[0]> = {}) =>
 
 describe('Summary', () => {
   it('shows a skeleton while loading', () => {
-    expect(render({ loading: true })).toContain('aria-busy');
+    const html = render({ loading: true });
+    expect(html).toContain('aria-busy');
+    expect(html).toMatch(/role="status"[^>]*aria-label="Cargando resumen"|aria-label="Cargando resumen"[^>]*role="status"/);
   });
 
   it('guides the setup when there is no valuation yet, marking the steps the backend reports as done', () => {

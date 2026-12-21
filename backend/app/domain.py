@@ -2,6 +2,7 @@ import unicodedata
 from dataclasses import dataclass
 
 from . import labels, messages
+from .kinds import AGREGAR, APORTE, MOSTRAR, OCULTAR, QUITAR, RETIRO, TIPOS
 
 # Converting USD to shares with floats leaves ~1e-13 residue: below this the fund (or person) counts
 # as having no shares. Without it an emptied fund kept 2e-13 shares and the next contribution priced
@@ -23,9 +24,6 @@ MIN_FECHA = "2000-01-01"
 COP_COHERENCE_TOLERANCE = 0.01
 COP_COHERENCE_MIN = 1.0
 
-APORTE, RETIRO = "aporte", "retiro"
-AGREGAR, QUITAR, OCULTAR, MOSTRAR = "agregar", "quitar", "ocultar", "mostrar"
-TIPOS = (APORTE, RETIRO)
 TIPO_DEFAULT = APORTE
 TIPO_FLAGS = {
     APORTE: {"requiere_conversion": True, "permite_retiro_total": False, "tono": "pos"},
@@ -34,7 +32,6 @@ TIPO_FLAGS = {
 ACCIONES = (AGREGAR, QUITAR, OCULTAR, MOSTRAR)
 ENUM_COLUMNS = {"tipo": TIPOS, "accion": ACCIONES}
 
-POSITIVE = {"gt": 0}
 NON_NEGATIVE = {"ge": 0}
 AMOUNT_BOUND = {"ge": MIN_USD, "le": MAX_USD}
 TRM_BOUND = {"ge": MIN_TRM, "le": MAX_TRM}
@@ -194,13 +191,17 @@ def validate_not_before(fecha: str, latest: str | None, subject: str, shown: str
         raise DomainError(messages.fecha_anterior(subject, shown))
 
 
+# Control, format, surrogate, line/paragraph separators, private use and unassigned: none renders as a visible letter.
+FORBIDDEN_NAME_CATEGORIES = ("Cc", "Cf", "Cs", "Zl", "Zp", "Co", "Cn")
+
+
 def clean_name(value: str) -> str:
     name = value.strip()
     if not name:
         raise DomainError(messages.nombre_vacio())
     if len(name) > NAME_MAX_LENGTH:
         raise DomainError(messages.nombre_largo(NAME_MAX_LENGTH))
-    if any(unicodedata.category(c) in ("Cc", "Cf", "Cs") for c in name):
+    if any(unicodedata.category(c) in FORBIDDEN_NAME_CATEGORIES for c in name):
         raise DomainError(messages.nombre_con_control())
     if not any(c not in ". " and not unicodedata.category(c).startswith("M") for c in name):
         raise DomainError(messages.nombre_solo_puntos())
@@ -268,7 +269,7 @@ def build_avisos(total_cuotas: float, ultima_cuotas_circ: float | None) -> list[
 
 
 def share_pct(part: float, total: float) -> float:
-    return max(0, part) / total * 100 if has_shares(total) and has_shares(part) else 0.0
+    return min(100.0, part / total * 100) if has_shares(total) and has_shares(part) else 0.0
 
 
 def current_price(snapshot: dict | None) -> float:
