@@ -17,9 +17,12 @@ export function useFundForm(actions: AdminActions, adminKey: string) {
 
   const submit = async () => {
     if (!totalValue) return status('fund', 'Ingresa el valor del fondo', 'err');
-    if (pick.fecha === '') return status('fund', 'Selecciona una fecha', 'err');
+    if (pick.error) return status('fund', pick.error, 'err');
     const payload = { ...(pick.fecha && { fecha: pick.fecha }), valor_total: totalValue, trm: currentTrm() };
-    await mutate('fund', SAVING, () => postFondo(payload, adminKey), () => setValue(''));
+    await mutate('fund', SAVING, () => postFondo(payload, adminKey), () => {
+      setValue('');
+      pick.reset();
+    });
   };
 
   return { value, setValue, pick, totalValue, preview, submit };

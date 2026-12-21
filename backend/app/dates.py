@@ -1,3 +1,4 @@
+import calendar
 import datetime as dt
 import re
 
@@ -20,16 +21,40 @@ def normalize_fecha(value: str) -> str:
         if match[2]:
             dt.time.fromisoformat(match[2])
     except ValueError:
-        raise DomainError("no es una fecha válida; usa AAAA-MM-DD o AAAA-MM-DDTHH:MM") from None
+        raise DomainError(messages.fecha_invalida()) from None
     return f"{match[1]}T{match[2]}" if match[2] else match[1]
 
 
+def utc_now() -> dt.datetime:
+    return dt.datetime.now(dt.timezone.utc)
+
+
 def now_local(now: dt.datetime | None = None) -> str:
-    return (now or dt.datetime.now(dt.timezone.utc)).astimezone(BOGOTA).strftime("%Y-%m-%dT%H:%M")
+    return (now or utc_now()).astimezone(BOGOTA).strftime("%Y-%m-%dT%H:%M")
 
 
 def today_local(now: dt.datetime | None = None) -> dt.date:
-    return (now or dt.datetime.now(dt.timezone.utc)).astimezone(BOGOTA).date()
+    return (now or utc_now()).astimezone(BOGOTA).date()
+
+
+def reject_future(fecha: str) -> str:
+    limit = now_local() if len(fecha) > 10 else today_local().isoformat()
+    if fecha[:16] > limit:
+        raise DomainError(messages.fecha_futura())
+    return fecha
+
+
+def _months_back(day: dt.date, months: int) -> dt.date:
+    year, month = divmod(day.year * 12 + day.month - 1 - months, 12)
+    month += 1
+    return dt.date(year, month, min(day.day, calendar.monthrange(year, month)[1]))
+
+
+def range_cutoff(cutoff: tuple[str, int] | None, today: dt.date) -> dt.date | None:
+    if cutoff is None:
+        return None
+    unit, amount = cutoff
+    return today - dt.timedelta(days=amount) if unit == "days" else _months_back(today, amount)
 
 
 SHORT_MONTHS = ("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic")

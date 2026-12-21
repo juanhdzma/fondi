@@ -5,10 +5,11 @@ from pathlib import Path
 import pytest
 
 from app.db import get_conn, insert_row
-from app.hero import _months_back, build_hero, downsample, period_gain_pct, range_spot
+from app.dates import _months_back
+from app.hero import build_hero, downsample, period_gain_pct, range_spot
 
 CASES = json.loads((Path(__file__).parent / "fixtures" / "hero-cases.json").read_text())
-FIELDS = ("fecha", "eje", "ganancia_periodo", "cambio_pct", "cambio_cop_pct")
+FIELDS = ("fecha", "eje", "ganancia_periodo", "cambio_pct")
 
 
 def assert_points(actual, expected, label):
@@ -29,13 +30,14 @@ def test_build_hero_matches_the_reference_cases(case):
 
 
 @pytest.mark.parametrize("case", CASES, ids=[c["name"] for c in CASES])
-def test_endpoint_matches_the_reference_cases(client, case):
+def test_endpoint_matches_the_reference_cases(client, case, today):
+    today(case["hoy"])
     with get_conn() as conn:
         for row in case["historial"]:
             insert_row(conn, "historial_fondo", row)
         for row in case["movimientos"]:
             insert_row(conn, "movimientos", row)
-    r = client.get(f"/api/grafica/hero?trm={case['trm']}&hoy={case['hoy']}")
+    r = client.get(f"/api/grafica/hero?trm={case['trm']}")
     assert r.status_code == 200
     for key, expected in case["rangos"].items():
         assert_points(r.json()["rangos"][key]["puntos"], expected, f"{case['name']}:{key}")
@@ -78,17 +80,17 @@ def test_empty_fund_returns_empty_ranges(client):
     assert all(r["puntos"] == [] and r["cambio_pct"] is None for r in body["rangos"].values())
 
 
-def test_invalid_trm_and_date_are_rejected(client):
+def test_an_invalid_trm_is_rejected(client):
     assert client.get("/api/grafica/hero?trm=abc").status_code == 422
-    assert client.get("/api/grafica/hero?hoy=ayer").status_code == 422
 
 
-def test_trm_spot_only_with_a_real_trm(client):
+def test_trm_spot_only_with_a_real_trm(client, today):
+    today("2026-06-15")
     with get_conn() as conn:
         for fecha, valor in (("2026-06-01", 1000), ("2026-06-10", 1100)):
             insert_row(conn, "historial_fondo", {"fecha": fecha, "valor_total": valor, "precio_cuota": 1, "cuotas_circ": valor, "trm": 4000})
-    without = client.get("/api/grafica/hero?hoy=2026-06-15").json()["rangos"]["todo"]
-    with_trm = client.get("/api/grafica/hero?hoy=2026-06-15&trm=4200").json()["rangos"]["todo"]
+    without = client.get("/api/grafica/hero").json()["rangos"]["todo"]
+    with_trm = client.get("/api/grafica/hero?trm=4200").json()["rangos"]["todo"]
     assert without["spots"]["trm"] is None and without["cambio_trm_pct"] is None
     assert with_trm["spots"]["trm"]["max"] == 4200
     assert with_trm["cambio_trm_pct"] == pytest.approx(5.0)
@@ -104,9 +106,10 @@ def _seed_three_valuations():
             insert_row(conn, "historial_fondo", {"fecha": fecha, "valor_total": valor, "precio_cuota": valor / 1000, "cuotas_circ": 1000, "trm": 4000})
 
 
-def test_spots_and_changes_of_a_range_use_the_matching_unit(client):
+def test_spots_and_changes_of_a_range_use_the_matching_unit(client, today):
+    today("2026-06-15")
     _seed_three_valuations()
-    whole = client.get("/api/grafica/hero?hoy=2026-06-15&trm=4200").json()["rangos"]["todo"]
+    whole = client.get("/api/grafica/hero?trm=4200").json()["rangos"]["todo"]
     assert whole["spots"]["usd"] == {"min": 1000, "max": 1200, "at": 50.0}
     assert whole["spots"]["cop"] == {"min": 4_000_000, "max": 4_800_000, "at": pytest.approx(77.5)}
     assert whole["cambio_pct"] == pytest.approx(10.0)
@@ -114,15 +117,17 @@ def test_spots_and_changes_of_a_range_use_the_matching_unit(client):
     assert whole["cambio_trm_pct"] == pytest.approx(5.0)
 
 
-def test_a_range_with_a_single_point_has_no_rate_change(client):
+def test_a_range_with_a_single_point_has_no_rate_change(client, today):
+    today("2026-06-01")
     with get_conn() as conn:
         insert_row(conn, "historial_fondo", {"fecha": "2026-06-01", "valor_total": 1000, "precio_cuota": 1, "cuotas_circ": 1000, "trm": 4000})
-    one = client.get("/api/grafica/hero?hoy=2026-06-01&trm=4200").json()["rangos"]["todo"]
+    one = client.get("/api/grafica/hero?trm=4200").json()["rangos"]["todo"]
     assert len(one["puntos"]) == 1
     assert one["cambio_trm_pct"] is None
 
 
-def test_points_only_carry_what_the_chart_reads(client):
+def test_points_only_carry_what_the_chart_reads(client, today):
+    today("2026-06-15")
     _seed_three_valuations()
-    point = client.get("/api/grafica/hero?hoy=2026-06-15").json()["rangos"]["todo"]["puntos"][0]
-    assert set(point) == {"fecha", "eje", "ganancia_periodo", "cambio_pct", "cambio_cop_pct"}
+    point = client.get("/api/grafica/hero").json()["rangos"]["todo"]["puntos"][0]
+    assert set(point) == {"fecha", "eje", "ganancia_periodo", "cambio_pct"}

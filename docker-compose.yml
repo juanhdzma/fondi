@@ -18,6 +18,8 @@ services:
       # Only behind a reverse proxy: counts failed logins per real client, not per proxy IP. See .env.example.
       - TRUST_PROXY=${TRUST_PROXY:-}
       - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      # Set to 1 to serve /docs, /redoc and /openapi.json (off by default).
+      - ENABLE_DOCS=${ENABLE_DOCS:-}
     volumes:
       - fondi-db:/data
     restart: unless-stopped

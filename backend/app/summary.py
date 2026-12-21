@@ -1,5 +1,6 @@
+from . import messages
 from .domain import TOLERANCIA_CUOTAS, current_price, share_pct
-from .figures import group_by_person, cop_resolver, cumulative, daily_snapshots, net, resolve_trm, returns
+from .figures import cop_resolver, cumulative, daily_snapshots, group_by_person, net, person_totals, resolve_trm, returns
 from .people import active_names, visible_names
 
 OCULTO_MIN_PCT = 0.5
@@ -10,8 +11,7 @@ def _participant(name, movs, snapshots, price, trm, share_of, active):
     value = cuotas * price
     pct, cop_pct = returns(movs, price, trm)
     series = [shares * h["precio_cuota"] - usd for h, shares, usd, _ in cumulative(movs, snapshots, lambda m: 0)]
-    withdrawn = sum(m["monto"] for m in movs if m["tipo"] == "retiro")
-    contributed = sum(m["monto"] for m in movs if m["tipo"] == "aporte")
+    contributed, withdrawn = person_totals(movs)
     return {
         "nombre": name,
         "cuotas": cuotas,
@@ -69,5 +69,5 @@ def build_resumen(historial, movimientos, participantes_log, trm_sent=None):
         },
         "participantes": people,
         "oculto_pct": hidden if hidden > OCULTO_MIN_PCT else 0.0,
-        "pasos": {"hay_participantes": bool(active), "hay_movimientos": bool(movimientos)},
+        "pasos": messages.pasos_configuracion(bool(active), bool(movimientos), current is not None),
     }

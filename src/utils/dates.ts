@@ -9,7 +9,7 @@ export function localNow() {
   return { day, time };
 }
 
-export function normDate(s: unknown) {
+function normDate(s: unknown) {
   if (!s) return '';
   const text = String(s).trim();
   const withTime = text.match(/^(\d{4}-\d{2}-\d{2})[T ](\d{1,2}):(\d{2})/);

@@ -2,16 +2,18 @@ from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
-from .dates import normalize_fecha, now_local
+from .dates import normalize_fecha, now_local, reject_future
 from .domain import (
     COLUMN_BOUNDS, ENUM_COLUMNS, TRM_BOUND, USD_BOUND, clean_name, validate_aporte_conversion, validate_retiro_total,
 )
 
-Fecha = Annotated[str, AfterValidator(normalize_fecha)]
+Fecha = Annotated[str, AfterValidator(normalize_fecha), AfterValidator(reject_future)]
 
 
+# Pydantic pasa los datos validados a un default_factory con un parámetro: now_local(now=None) los recibiría.
 def _now() -> str:
     return now_local()
+
 
 Name = Annotated[str, AfterValidator(clean_name)]
 
@@ -115,9 +117,9 @@ class ResumenSeries(BaseModel):
     precio_cuota: list[float]
 
 
-class ResumenPasos(BaseModel):
-    hay_participantes: bool
-    hay_movimientos: bool
+class ResumenPaso(BaseModel):
+    etiqueta: str
+    hecho: bool
 
 
 class Resumen(BaseModel):
@@ -133,4 +135,4 @@ class Resumen(BaseModel):
     series: ResumenSeries
     participantes: list[ResumenParticipante]
     oculto_pct: float
-    pasos: ResumenPasos
+    pasos: list[ResumenPaso]

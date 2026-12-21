@@ -53,7 +53,9 @@ def test_withdrawal_above_the_balance_uses_the_backend_message(client):
 def test_total_withdrawal_burns_the_exact_shares_and_flags_an_empty_fund(client):
     client.post("/api/movimiento", headers=ADMIN, json=aporte())
     body = preview(client, tipo="retiro", monto=120, valor_total=0, retiro_total=True).json()
-    assert body["cuotas"] == -100 and "cuotas_nuevas" not in body and body["fondo_huerfano"] is True
+    assert body["cuotas"] == -100 and "cuotas_nuevas" not in body
+    assert body["aviso"] == "No queda nadie con cuotas: los US$ 0,00 del fondo los toma el próximo aporte."
+    assert body["nota"] == "Se retiran sus 100,0000 cuotas. Saldo estimado: US$ 100,00; pon lo que recibió de verdad."
 
 
 def test_rejects_unknown_or_inactive_people_and_bad_input(client):
@@ -99,8 +101,8 @@ def test_all_carries_the_last_valuation_the_meta_and_no_raw_tables(client):
 def test_a_partial_withdrawal_that_empties_the_fund_is_not_flagged_as_orphan(client):
     client.post("/api/movimiento", headers=ADMIN, json=aporte(monto=100, fondo={"valor_total": 100, "trm": 3300}))
     body = preview(client, tipo="retiro", monto=100, valor_total=0, retiro_total=False).json()
-    assert body["fondo_huerfano"] is False
-    assert preview(client, tipo="retiro", monto=100, valor_total=0, retiro_total=True).json()["fondo_huerfano"] is True
+    assert (body["aviso"], body["nota"]) == (None, None)
+    assert preview(client, tipo="retiro", monto=100, valor_total=0, retiro_total=True).json()["aviso"] is not None
 
 
 def test_a_worthless_fund_previews_a_zero_change_instead_of_dividing_by_zero(client):

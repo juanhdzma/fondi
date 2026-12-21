@@ -1,0 +1,143 @@
+{
+  "all": [
+    "avisos",
+    "fondo",
+    "meta",
+    "participantes_resumen"
+  ],
+  "fondo": [
+    "frescura",
+    "ultima"
+  ],
+  "meta": [
+    "auth_aviso",
+    "busqueda_max",
+    "filtro_tipos_todos",
+    "periodo_grafica_defecto",
+    "periodo_movimientos_defecto",
+    "periodos_grafica",
+    "periodos_movimientos",
+    "rango_hero_defecto",
+    "rangos_hero",
+    "tipo_defecto",
+    "tipos"
+  ],
+  "tipo": [
+    "etiqueta",
+    "etiqueta_filtro",
+    "permite_retiro_total",
+    "requiere_conversion",
+    "valor"
+  ],
+  "resumen": [
+    "aportado",
+    "ganancia",
+    "ganancia_cop",
+    "ganancia_cop_pct",
+    "ganancia_pct",
+    "oculto_pct",
+    "participantes",
+    "pasos",
+    "precio_cuota",
+    "series",
+    "tiene_valuacion",
+    "valor_cop",
+    "valor_total"
+  ],
+  "resumen_participante": [
+    "activo",
+    "cuotas",
+    "ganancia_cop_pct",
+    "ganancia_monto",
+    "ganancia_pct",
+    "nombre",
+    "participacion_pct",
+    "serie_ganancia",
+    "valor_actual",
+    "valor_cop"
+  ],
+  "hero": [
+    "rangos"
+  ],
+  "hero_range": [
+    "cambio_cop_pct",
+    "cambio_pct",
+    "cambio_trm_pct",
+    "puntos",
+    "spots"
+  ],
+  "hero_point": [
+    "cambio_pct",
+    "eje",
+    "fecha",
+    "ganancia_periodo"
+  ],
+  "participante": [
+    "activo",
+    "cuotas",
+    "elegible",
+    "nombre",
+    "oculto",
+    "posicion",
+    "retiro_total",
+    "valor_actual"
+  ],
+  "panel": [
+    "aviso",
+    "estado",
+    "etiqueta_estado",
+    "lados",
+    "nombre",
+    "participacion_pct",
+    "periodos",
+    "resumen"
+  ],
+  "panel_lado": [
+    "arriba",
+    "etiqueta_ganancia",
+    "etiqueta_puesto",
+    "ganancia",
+    "ganancia_pct",
+    "moneda",
+    "puesto",
+    "titulo"
+  ],
+  "panel_punto": [
+    "actual",
+    "aporte",
+    "etiqueta",
+    "etiqueta_actual",
+    "etiqueta_larga",
+    "first",
+    "gap",
+    "inicio",
+    "invertido",
+    "periodo",
+    "periodo_cop",
+    "periodo_pct",
+    "span_texto",
+    "valor"
+  ],
+  "vista": [
+    "grupos",
+    "participantes"
+  ],
+  "vista_grupo": [
+    "anio",
+    "conteo",
+    "items",
+    "mes",
+    "titulo"
+  ],
+  "vista_fila": [
+    "cuando",
+    "detalle",
+    "etiqueta_tipo",
+    "fecha",
+    "id",
+    "monto",
+    "monto_firmado",
+    "persona",
+    "tipo"
+  ]
+}

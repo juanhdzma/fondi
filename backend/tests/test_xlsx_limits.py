@@ -54,7 +54,7 @@ def test_a_tiny_file_with_a_far_away_cell_is_rejected_without_materializing_the_
     r = post_import(client, content)
 
     assert r.status_code == 400
-    assert r.json()["detail"] == "La hoja 'movimientos' supera el máximo de 100.000 filas"
+    assert r.json()["detail"] == "La hoja 'movimientos' supera el máximo de 60.000 filas"
     assert db_rows("movimientos") == []
 
 
@@ -133,3 +133,14 @@ def test_parse_workbook_accepts_a_normal_xlsx_and_rejects_a_corrupt_zip():
     assert parse_workbook(xlsx_bytes({"historial_fondo": [HIST_HEADER, ["2026-01-01", 1, 1, 1, 3300]]}))["historial_fondo"]
     with pytest.raises(InvalidWorkbook, match="inválido"):
         parse_workbook(b"PK\x03\x04basura")
+
+
+def test_a_sheet_that_declares_xml_entities_is_rejected(client):
+    base = xlsx_bytes({"movimientos": [HEADER, ["2026-01-01", "Ana", "retiro", 1, 1]]})
+    doctype = b'<!DOCTYPE x [<!ENTITY a "aaaa">]>'
+    bomb = rewrite_sheet_xml(base, lambda data: re.sub(rb"^(<\?xml[^>]*\?>)?", lambda m: (m.group(1) or b"") + doctype, data, count=1))
+
+    r = post_import(client, bomb)
+
+    assert r.status_code == 400
+    assert db_rows("movimientos") == []

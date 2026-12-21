@@ -10,12 +10,22 @@ from app.summary import build_resumen
 from .helpers import ADMIN, aporte, assert_same
 
 CASES = json.loads((Path(__file__).parent / "fixtures" / "resumen-cases.json").read_text())
+for _case in CASES:
+    _case["setup"] = {**_case["expected"].pop("pasos"), "hay_valuacion": _case["expected"]["tiene_valuacion"]}
 
 
 @pytest.mark.parametrize("case", CASES, ids=[c["name"] for c in CASES])
 def test_build_resumen_matches_the_reference_cases(case):
     actual = build_resumen(case["historial"], case["movimientos"], case["participantes"], case["trm"])
     assert_same(actual, case["expected"])
+
+
+@pytest.mark.parametrize("case", CASES, ids=[c["name"] for c in CASES])
+def test_the_setup_steps_report_what_is_done(case):
+    actual = build_resumen(case["historial"], case["movimientos"], case["participantes"], case["trm"])["pasos"]
+    setup = case["setup"]
+    assert [step["hecho"] for step in actual] == [setup["hay_participantes"], setup["hay_movimientos"], setup["hay_valuacion"]]
+    assert [step["etiqueta"] for step in actual] == ["Agregar participantes", "Registrar los primeros aportes", "Registrar el valor del fondo"]
 
 
 @pytest.mark.parametrize("case", CASES, ids=[c["name"] for c in CASES])
@@ -46,7 +56,11 @@ def test_empty_fund_has_no_valuation_and_no_steps(client):
     body = client.get("/api/resumen").json()
     assert body["tiene_valuacion"] is False
     assert body["participantes"] == []
-    assert body["pasos"] == {"hay_participantes": False, "hay_movimientos": False}
+    assert body["pasos"] == [
+        {"etiqueta": "Agregar participantes", "hecho": False},
+        {"etiqueta": "Registrar los primeros aportes", "hecho": False},
+        {"etiqueta": "Registrar el valor del fondo", "hecho": False},
+    ]
 
 
 @pytest.mark.parametrize("query", ["?trm=abc", "?trm=inf", "?trm=nan", "?trm=1e12"])
@@ -84,3 +98,32 @@ def test_a_float_residue_of_shares_is_not_listed_as_a_participant():
     log = [{"fecha": "2026-01-01", "nombre": n, "accion": "agregar"} for n in ("Ana", "Dani", "Eva")]
     names = [p["nombre"] for p in build_resumen(historial, movs, log)["participantes"]]
     assert names == ["Ana", "Eva"]
+
+
+def test_resumen_with_movements_but_no_valuation_reports_no_gain():
+    movs = [{
+        "fecha": "2026-01-01", "persona": "Ana", "tipo": "aporte", "monto": 100, "precio_cuota_dia": 1,
+        "cuotas": 100, "monto_cop": 400000, "trm_dia": 4000,
+    }]
+    log = [{"fecha": "2026-01-01", "nombre": "Ana", "accion": "agregar"}]
+    resumen = build_resumen([], movs, log, None)
+    assert (resumen["tiene_valuacion"], resumen["ganancia"], resumen["ganancia_cop"], resumen["aportado"]) == (False, 0.0, 0.0, 100)
+
+
+@pytest.mark.parametrize("pct,shown", [(0.4, 0.0), (0.5, 0.0), (0.6, 0.6), (1.4, 1.4)])
+def test_the_hidden_slice_is_dropped_up_to_half_a_percent(pct, shown):
+    log = [{"fecha": "2026-01-01", "nombre": name, "accion": "agregar"} for name in ("Ana", "Beto")]
+    log.append({"fecha": "2026-01-02", "nombre": "Beto", "accion": "ocultar"})
+    hist = [{"fecha": "2026-01-01", "valor_total": 1000, "precio_cuota": 1, "cuotas_circ": 1000, "trm": 4000}]
+    base = {"fecha": "2026-01-01", "tipo": "aporte", "precio_cuota_dia": 1, "monto_cop": 1, "trm_dia": 4000}
+    movs = [
+        {**base, "persona": "Ana", "monto": 100 - pct, "cuotas": 100 - pct},
+        {**base, "persona": "Beto", "monto": pct, "cuotas": pct},
+    ]
+    assert build_resumen(hist, movs, log, 4000)["oculto_pct"] == pytest.approx(shown)
+
+
+def test_the_latest_rate_is_resolved_whatever_the_row_order():
+    rows = [{"fecha": "2026-02-01", "trm": 4100.0}, {"fecha": "2026-01-01", "trm": 3900.0}, {"fecha": "2026-03-01", "trm": 0.0}]
+    assert resolve_trm(None, rows) == 4100.0
+    assert resolve_trm(4200.0, rows) == 4200.0

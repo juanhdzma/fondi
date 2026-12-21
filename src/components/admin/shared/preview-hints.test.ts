@@ -22,7 +22,7 @@ describe('fundHint', () => {
 });
 
 describe('movementHint', () => {
-  const preview = { precio_antes: 1, cuotas: 5, cuotas_nuevas: 15, precio_despues: 1.2, cambio_precio_pct: 20, participacion_antes_pct: 0, participacion_despues_pct: 30, fondo_huerfano: false };
+  const preview = { precio_antes: 1, cuotas: 5, cuotas_nuevas: 15, precio_despues: 1.2, cambio_precio_pct: 20, participacion_antes_pct: 0, participacion_despues_pct: 30, aviso: null, nota: null };
 
   it('shows the price after the movement and its change', () => {
     expect(movementHint(preview, '')).toMatch(/^Nueva cuota → .*\(\+20[,.]0+%\)$/);

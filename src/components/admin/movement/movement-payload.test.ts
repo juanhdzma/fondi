@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildMovementPayload, missingAmount } from './movement-payload';
 
 const base = {
-  fecha: '2026-06-01T10:00', person: 'Ana', type: 'aporte', amountUsd: 100, conversionMode: 'cop' as const,
+  fecha: '2026-06-01T10:00', person: 'Ana', type: 'aporte', needsConversion: true, amountUsd: 100, conversionMode: 'cop' as const,
   amountCop: 400000, manualRate: 0, fundAfter: 1100, trm: 4000, totalWithdrawal: false,
 };
 
@@ -25,7 +25,7 @@ describe('buildMovementPayload', () => {
   });
 
   it('sends no conversion in a withdrawal and keeps the rate null when it is only an estimate', () => {
-    const payload = buildMovementPayload({ ...base, type: 'retiro', trm: null, totalWithdrawal: true });
+    const payload = buildMovementPayload({ ...base, type: 'retiro', needsConversion: false, trm: null, totalWithdrawal: true });
     expect(payload).not.toHaveProperty('monto_cop');
     expect(payload).not.toHaveProperty('trm_dia');
     expect(payload).toMatchObject({ fondo: { valor_total: 1100, trm: null }, retiro_total: true });
@@ -33,7 +33,7 @@ describe('buildMovementPayload', () => {
 });
 
 describe('missingAmount', () => {
-  const input = { isContribution: true, amountUsd: 100, conversionMode: 'cop' as const, amountCop: 400000, manualRate: 0, fundAfter: '1.100' };
+  const input = { needsConversion: true, amountUsd: 100, conversionMode: 'cop' as const, amountCop: 400000, manualRate: 0, fundAfter: '1.100' };
 
   it('accepts a complete form', () => {
     expect(missingAmount(input)).toBe('');
@@ -49,6 +49,6 @@ describe('missingAmount', () => {
   });
 
   it('does not ask for a conversion in a withdrawal', () => {
-    expect(missingAmount({ ...input, isContribution: false, amountCop: 0 })).toBe('');
+    expect(missingAmount({ ...input, needsConversion: false, amountCop: 0 })).toBe('');
   });
 });

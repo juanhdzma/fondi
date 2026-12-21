@@ -13,11 +13,12 @@ def test_dates_never_move_backwards():
     assert shifted_demo_data(date(2026, 9, 20))["historial_fondo"][-1]["fecha"] == "2026-09-28"
 
 
-def test_the_seeded_fund_serves_every_view(client):
+def test_the_seeded_fund_serves_every_view(client, today):
+    today("2026-10-10")
     seed_demo(date(2026, 10, 10))
 
     resumen = client.get("/api/resumen").json()
     assert resumen["tiene_valuacion"] and len(resumen["participantes"]) == 6
-    assert client.get("/api/grafica/hero?hoy=2026-10-10").json()["rangos"]["todo"]["puntos"]
-    assert client.get("/api/movimientos/vista?hoy=2026-10-10").json()["grupos"]
+    assert client.get("/api/grafica/hero").json()["rangos"]["todo"]["puntos"]
+    assert client.get("/api/movimientos/vista").json()["grupos"]
     assert client.get("/api/all").json()["avisos"] == []

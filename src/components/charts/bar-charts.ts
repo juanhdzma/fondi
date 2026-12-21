@@ -1,6 +1,6 @@
 import { Chart, type ChartDataset, type ChartOptions, type Plugin } from 'chart.js/auto';
 import { cssVar, withAlpha } from '../../theme/theme';
-import { alignedRanges, fitBarThickness } from './bar-layout';
+import { zeroAlignedRanges, fitBarThickness } from './bar-layout';
 import { CANVAS_FONT } from './chart-options';
 import type { PeriodPoint } from './period-points';
 
@@ -48,7 +48,7 @@ function periodChips(points: PeriodPoint[], withStart: boolean): Plugin<'bar'> {
       const slot = chartArea.width / Math.max(points.length, 1);
       const y = Math.min(chart.scales.y.getPixelForValue(0), chartArea.bottom - 11);
       ctx.save();
-      ctx.font = `650 10px ${CANVAS_FONT}`;
+      ctx.font = `650 12px ${CANVAS_FONT}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       points.forEach((point, index) => {
@@ -93,7 +93,7 @@ export function totalsChart(canvas: HTMLCanvasElement, points: PeriodPoint[], on
 export function gainChart(canvas: HTMLCanvasElement, points: PeriodPoint[], onArea: (pad: Pad) => void) {
   const usd = points.map(point => point.first || point.gap ? null : point.periodo);
   const cop = points.map(point => point.first || point.gap ? null : point.periodo_cop);
-  const [usdRange, copRange] = alignedRanges([usd.map(Number), cop.map(Number)]);
+  const [usdRange, copRange] = zeroAlignedRanges([usd.map(Number), cop.map(Number)]);
   const pos = cssVar('--pos');
   const neg = cssVar('--neg');
   const colors = (values: Array<number | null>, alpha: number) => values.map(value => withAlpha((value ?? 0) >= 0 ? pos : neg, alpha));

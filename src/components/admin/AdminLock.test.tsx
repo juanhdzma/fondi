@@ -30,8 +30,15 @@ describe('AdminLock', () => {
 });
 
 describe('Admin', () => {
+  it('shows a loading placeholder instead of an empty lock or form before the first load', () => {
+    const html = renderToStaticMarkup(<Admin loading onRefresh={async () => {}} />);
+    expect(html).toContain('Cargando administración');
+    expect(html).not.toContain('Ingresa la clave');
+    expect(html).not.toContain('No hay participantes visibles activos');
+  });
+
   it('stays behind the lock until a key is entered', () => {
-    const html = renderToStaticMarkup(<Admin onRefresh={async () => {}} />);
+    const html = renderToStaticMarkup(<Admin loading={false} onRefresh={async () => {}} />);
     expect(html).toContain('Ingresa la clave');
     expect(html).not.toContain('Nuevo movimiento');
   });

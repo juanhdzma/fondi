@@ -1,3 +1,5 @@
+TIPO_LABELS = {"aporte": ("Aporte", "Aportes"), "retiro": ("Retiro", "Retiros")}
+
 _PARTICIPANTE = {
     "agregar": "agregado",
     "quitar": "quitado",
@@ -23,7 +25,7 @@ def _plural(n: int, one: str, many: str) -> str:
 
 
 def movimiento_guardado(tipo: str, persona: str, monto: float, retiro_total: bool = False) -> str:
-    label = "Retiro total" if retiro_total else tipo.capitalize()
+    label = "Retiro total" if retiro_total else TIPO_LABELS[tipo][0]
     return f"{label} de {persona} por {usd(monto)} guardado"
 
 
@@ -169,3 +171,112 @@ def lado_etiqueta_ganancia(gain: float, closed: bool) -> str:
     if closed:
         return "Ganó" if gain >= 0 else "Perdió"
     return "Va ganando" if gain >= 0 else "Va perdiendo"
+
+
+def valor_despues_menor() -> str:
+    return "El valor del fondo después no puede ser menor que el aporte"
+
+
+def cuota_valor_cero() -> str:
+    return "No se puede calcular una cuota con valor cero"
+
+
+def sin_cuotas_para_retirar() -> str:
+    return "No tiene cuotas para retirar"
+
+
+def retiro_total_solo_retiro() -> str:
+    return "Retiro total solo aplica a un retiro"
+
+
+def saldo_insuficiente(persona: str, tiene: float, pide: float) -> str:
+    return f"{persona} tiene {tiene:.4f} cuotas y el retiro pide {pide:.4f}"
+
+
+def sin_cuotas_en_circulacion() -> str:
+    return "No hay cuotas en circulación — registra primero un aporte"
+
+
+def nombre_vacio() -> str:
+    return "no puede estar vacío"
+
+
+def nombre_largo(limit: int) -> str:
+    return f"no puede pasar de {limit} caracteres"
+
+
+def nombre_con_control() -> str:
+    return "no puede tener caracteres de control"
+
+
+def aporte_sin_cop() -> str:
+    return "Un aporte necesita un monto en COP mayor que 0"
+
+
+def conversion_incoherente() -> str:
+    return "El monto en COP y la TRM aplicada no son coherentes con el monto en USD"
+
+
+def fecha_futura() -> str:
+    return "no puede ser una fecha futura"
+
+
+def fecha_invalida() -> str:
+    return "no es una fecha válida; usa AAAA-MM-DD o AAAA-MM-DDTHH:MM"
+
+
+def no_es_numero(value) -> str:
+    return f"no es un número ('{value}')"
+
+
+def no_es_numero_finito(value) -> str:
+    return f"no es un número finito ('{value}')"
+
+
+def xlsx_invalido() -> str:
+    return "Archivo xlsx inválido"
+
+
+def columnas_faltantes(sheet: str, missing: list[str]) -> str:
+    return f"{sheet}: faltan columnas requeridas ({', '.join(missing)})"
+
+
+def celda_vacia(sheet: str, row: int, column: str) -> str:
+    return f"{sheet} fila {row}: '{column}' está vacío"
+
+
+def celda_invalida(sheet: str, row: int, column: str, error) -> str:
+    return f"{sheet} fila {row}: '{column}' {error}"
+
+
+def fila_invalida(sheet: str, row: int, error) -> str:
+    return f"{sheet} fila {row}: {error}"
+
+
+def hoja(name: str) -> str:
+    return f"La hoja '{name}'"
+
+
+def conteo_movimientos(n: int) -> str:
+    return f"{n} mov."
+
+
+def estado_etiqueta(estado: str) -> str:
+    return "Activo" if estado == "activo" else "Inactivo"
+
+
+def pasos_configuracion(hay_participantes: bool, hay_movimientos: bool, hay_valuacion: bool) -> list[dict]:
+    steps = (
+        ("Agregar participantes", hay_participantes),
+        ("Registrar los primeros aportes", hay_movimientos),
+        ("Registrar el valor del fondo", hay_valuacion),
+    )
+    return [{"etiqueta": label, "hecho": done} for label, done in steps]
+
+
+def fondo_huerfano(valor: float) -> str:
+    return f"No queda nadie con cuotas: los {usd(valor)} del fondo los toma el próximo aporte."
+
+
+def retiro_total_nota(cuotas: float, saldo: float) -> str:
+    return f"Se retiran sus {_es(cuotas, 4)} cuotas. Saldo estimado: {usd(saldo)}; pon lo que recibió de verdad."

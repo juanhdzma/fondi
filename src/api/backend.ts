@@ -67,8 +67,7 @@ function lastTrm() {
 
 export async function fetchTRM() {
   try {
-    const { trm, fresca } = await fetch(`${API_BASE_URL}/api/trm`, { signal: AbortSignal.timeout(TRM_TIMEOUT_MS) }).then(r => parseResponse<{ trm: number; fresca: boolean }>(r));
-    if (!Number.isFinite(trm) || trm <= 0) throw new Error('TRM inválida');
+    const { trm, fresca } = await getJSON<{ trm: number; fresca: boolean }>('/api/trm', {}, AbortSignal.timeout(TRM_TIMEOUT_MS));
     S.trm = trm;
     S.trmReal = true;
     try { localStorage.setItem(TRM_CACHE_KEY, String(trm)); } catch {}
@@ -83,10 +82,13 @@ export async function fetchTRM() {
 
 function queryString(params: Record<string, string | number | undefined>) {
   const query = new URLSearchParams();
-  for (const [key, value] of Object.entries(params)) if (value) query.set(key, String(value));
+  for (const [key, value] of Object.entries(params)) if (value !== undefined && value !== '') query.set(key, String(value));
   const text = query.toString();
   return text ? `?${text}` : '';
 }
+
+const getJSON = <T>(path: string, params: Record<string, string | number | undefined> = {}, signal?: AbortSignal) =>
+  fetch(`${API_BASE_URL}${path}${queryString(params)}`, { signal }).then(r => parseResponse<T>(r));
 
 export const currentTrm = () => (S.trmReal ? S.trm : null);
 
@@ -94,10 +96,6 @@ const trmParam = () => {
   const trm = currentTrm();
   return trm ? { trm } : {};
 };
-
-const summaryUrl = () => `${API_BASE_URL}/api/resumen${queryString(trmParam())}`;
-
-const heroUrl = () => `${API_BASE_URL}/api/grafica/hero${queryString(trmParam())}`;
 
 function postPreview<T>(path: string, body: Payload, signal?: AbortSignal): Promise<T> {
   return fetch(`${API_BASE_URL}${path}`, {
@@ -115,17 +113,16 @@ export const fetchConversionPreview = (body: Payload, signal?: AbortSignal) =>
   postPreview<ConversionPreview>('/api/movimiento/conversion', body, signal);
 
 export const fetchFundPreview = ({ valor_total }: { valor_total: number }, signal?: AbortSignal) =>
-  fetch(`${API_BASE_URL}/api/fondo/preview${queryString({ valor_total })}`, { signal }).then(r => parseResponse<FundPreview>(r));
+  getJSON<FundPreview>('/api/fondo/preview', { valor_total }, signal);
 
 type MovementsFilters = { person: string; type: string; query: string; period: string };
 
 export function fetchMovementsView({ person, type, query, period }: MovementsFilters, signal?: AbortSignal) {
-  const params = { persona: person, tipo: type, q: query.trim(), periodo: period };
-  return fetch(`${API_BASE_URL}/api/movimientos/vista${queryString(params)}`, { signal }).then(r => parseResponse<MovementsView>(r));
+  return getJSON<MovementsView>('/api/movimientos/vista', { persona: person, tipo: type, q: query.trim(), periodo: period }, signal);
 }
 
 export function fetchParticipantPanel(name: string, signal?: AbortSignal) {
-  return fetch(`${API_BASE_URL}/api/participantes/${encodeURIComponent(name)}${queryString(trmParam())}`, { signal }).then(r => parseResponse<ParticipantPanel>(r));
+  return getJSON<ParticipantPanel>(`/api/participantes/${encodeURIComponent(name)}`, trmParam(), signal);
 }
 
 type AllResponse = { fondo?: Fund; meta?: Partial<Meta>; avisos?: Notice[]; participantes_resumen?: string };
@@ -134,13 +131,12 @@ export async function fetchAll({ trm = true } = {}) {
   const trmReady = trm ? fetchTRM() : Promise.resolve(null);
   let error = null;
   try {
-    const load = <T>(url: string) => fetch(url).then(r => parseResponse<T>(r));
-    const afterTrm = <T>(url: () => string) => trmReady.then(() => load<T>(url()));
+    const afterTrm = <T>(path: string) => trmReady.then(() => getJSON<T>(path, trmParam()));
     const [data, resumen, participantes, heroData] = await Promise.all([
-      load<AllResponse>(`${API_BASE_URL}/api/all`),
-      afterTrm<FundSummary>(summaryUrl),
-      load<Participant[]>(`${API_BASE_URL}/api/participantes`),
-      afterTrm<{ rangos: Record<string, HeroRange> }>(heroUrl),
+      getJSON<AllResponse>('/api/all'),
+      afterTrm<FundSummary>('/api/resumen'),
+      getJSON<Participant[]>('/api/participantes'),
+      afterTrm<{ rangos: Record<string, HeroRange> }>('/api/grafica/hero'),
     ]);
 
     S.fondo = data.fondo ?? EMPTY_FUND;

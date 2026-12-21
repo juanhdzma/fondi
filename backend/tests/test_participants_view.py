@@ -4,21 +4,51 @@ from pathlib import Path
 
 import pytest
 
+from app import periods
 from app.db import get_conn, insert_row
 from app.movements_view import build_vista
 from app.participants import build_panel, build_participantes
 
-from .helpers import assert_same
+
+PUBLIC_POINT_FIELDS = set(periods.PUBLIC_POINT_FIELDS)
+REMOVED_ROW_FIELDS = ("saldo_pct", "monto_cop", "trm_dia")
+
+
+def _drop_removed_fields(node):
+    if isinstance(node, dict):
+        return {k: _drop_removed_fields(v) for k, v in node.items() if k not in REMOVED_ROW_FIELDS}
+    if isinstance(node, list):
+        return [_drop_removed_fields(v) for v in node]
+    return node
+
+
+def _newest_first_on_ties(expected):
+    for group in expected.get("grupos", []):
+        items = group["items"]
+        runs = {}
+        for item in items:
+            runs.setdefault(item["fecha"], []).append(item)
+        group["items"] = [item for fecha in dict.fromkeys(i["fecha"] for i in items) for item in reversed(runs[fecha])]
+    return expected
+
 
 CASES = json.loads((Path(__file__).parent / "fixtures" / "participants-cases.json").read_text())
+for _case in CASES:
+    _case["expected"] = _drop_removed_fields(_case["expected"])
+    for _panel in _case["expected"]["paneles"].values():
+        for _unread in ("aportes", "desde", "ultimo_retiro", "cuotas"):
+            _panel.pop(_unread, None)
+        _panel["periodos"] = {g: [{k: v for k, v in p.items() if k in PUBLIC_POINT_FIELDS} for p in points] for g, points in _panel["periodos"].items()}
+    for _entry in _case["expected"]["vistas"]:
+        _newest_first_on_ties(_entry["expected"])
 IDS = [c["name"] for c in CASES]
-from .helpers import ADMIN
+from .helpers import ADMIN, assert_same, with_ids
 
 
 def _vista(case, query):
     people = build_participantes(case["historial"], case["movimientos"], case["participantes"])
     result = build_vista(
-        case["movimientos"], case["participantes"], people, date.fromisoformat(case["hoy"]),
+        with_ids(case["movimientos"]), case["participantes"], people, date.fromisoformat(case["hoy"]),
         persona=query.get("persona", ""), tipo=query.get("tipo", "all"), q=query.get("q", ""),
         periodo=query.get("periodo", "todo"),
     )
@@ -57,25 +87,25 @@ def test_paneles_match_the_reference_cases(case):
 
 
 @pytest.mark.parametrize("case", [c for c in CASES if c["movimientos"] == sorted(c["movimientos"], key=lambda m: m["fecha"])], ids=lambda c: c["name"])
-def test_endpoints_match_the_reference_cases(client, case):
+def test_endpoints_match_the_reference_cases(client, case, today):
+    today(case["hoy"])
     _seed(case)
     trm = f"&trm={case['trm']}" if case["trm"] else ""
     assert_same(client.get("/api/participantes").json(), case["expected"]["participantes"])
     for entry in case["expected"]["vistas"]:
         query = "&".join(f"{k}={v}" for k, v in entry["query"].items())
-        body = client.get(f"/api/movimientos/vista?hoy={case['hoy']}&{query}").json()
+        body = client.get(f"/api/movimientos/vista?{query}").json()
         assert_same({**body, "participantes": [p["nombre"] for p in body["participantes"]]}, entry["expected"])
     for name, expected in case["expected"]["paneles"].items():
-        r = client.get(f"/api/participantes/{name}?hoy={case['hoy']}{trm}")
+        r = client.get(f"/api/participantes/{name}?{trm.lstrip("&")}")
         assert r.status_code == 200
         assert_same(r.json(), expected, name)
 
 
 def test_vista_rejects_unknown_filters_in_spanish(client):
-    assert client.get("/api/movimientos/vista?tipo=otro").json()["detail"] == "debe ser uno de estos valores: aporte, retiro"
+    assert client.get("/api/movimientos/vista?tipo=otro").json()["detail"] == "Tipo: debe ser uno de estos valores: aporte, retiro"
     detail = client.get("/api/movimientos/vista?periodo=2d").json()["detail"]
-    assert detail == "debe ser uno de estos valores: todo, 30d, 3m, 6m, 1a"
-    assert client.get("/api/movimientos/vista?hoy=ayer").status_code == 422
+    assert detail == "Período: debe ser uno de estos valores: todo, 30d, 3m, 6m, 1a"
 
 
 def test_panel_of_an_unknown_participant_is_404(client):

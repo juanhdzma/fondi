@@ -13,7 +13,7 @@ export const quickTransition: Transition = {
 
 export const staggered = (index: number): Transition => ({ ...springTransition, delay: Math.min(index, 8) * 0.07 });
 
-export const surfaceMotion: Variants = {
+const surfaceMotion: Variants = {
   hidden: {
     opacity: 0,
     filter: 'blur(4px)',

@@ -23,6 +23,8 @@ FIELD_LABELS = {
     "valor_total": "Valor del fondo",
     "fondo": "Fondo",
     "retiro_total": "Retiro total",
+    "q": "Búsqueda",
+    "periodo": "Período",
 }
 
 STATUS_MESSAGES = {

@@ -6,52 +6,44 @@ import { S, type MovementsView, type ParticipantPanel } from '../../state/state'
 import { quickTransition, revealWithExit } from '../../theme/motion';
 import { participantColorStyle } from '../../utils/participant-color';
 import { Icon } from '../common/Icon';
+import { Skeleton } from '../common/Skeleton';
 import { PageHeading } from '../common/PageHeading';
 import { Segmented } from '../common/Segmented';
-import { EmptyState } from '../common/States';
+import { EmptyState, InlineError } from '../common/States';
 import { SelectMenu } from '../common/SelectMenu';
-import { Skeleton } from '../common/Skeleton';
 import { useDebounced, useRemote } from '../common/useRemote';
 import type { Period } from '../charts/period-points';
 import { MovementTimeline } from './MovementTimeline';
 import { PersonPanel } from './PersonPanel';
+import { TimelineSkeleton } from './TimelineSkeleton';
 
 const SEARCH_DELAY_MS = 250;
 
-function TimelineSkeleton() {
-  return (
-    <div role="status" aria-busy="true" aria-label="Cargando movimientos">
-      {[0, 1, 2, 3].map(index => (
-        <div className="skeleton-row" key={index}>
-          <Skeleton width={48} height={32} />
-          <span className="skeleton-stack"><Skeleton width="35%" height={12} /><Skeleton width="25%" height={10} /></span>
-          <Skeleton width={90} height={16} />
-        </div>
-      ))}
-    </div>
-  );
-}
-
-export function Movements({ loading, revision }: { loading: boolean; revision: number }) {
+export function Movements({ loading, revision, active }: { loading: boolean; revision: number; active: boolean }) {
   const [selected, setSelected] = useState('');
-  const [type, setType] = useState('all');
+  const [typeChoice, setTypeChoice] = useState('');
   const [query, setQuery] = useState('');
-  const [period, setPeriod] = useState('todo');
-  const [chartPeriod, setChartPeriod] = useState<Period>('month');
+  const [periodChoice, setPeriodChoice] = useState('');
+  const [chartChoice, setChartChoice] = useState<Period | ''>('');
   const searchText = useDebounced(query, SEARCH_DELAY_MS);
+  const { filtro_tipos_todos: allTypes, periodo_movimientos_defecto: defaultPeriod, periodo_grafica_defecto: defaultChartPeriod } = S.meta;
+  const type = typeChoice || allTypes.valor;
+  const period = periodChoice || defaultPeriod;
 
   const view = useRemote<MovementsView>(
-    signal => fetchMovementsView({ person: selected, type, query: searchText, period }, signal),
-    [selected, type, searchText, period, revision],
+    signal => fetchMovementsView({ person: selected, type: typeChoice, query: searchText, period: periodChoice }, signal),
+    [selected, typeChoice, searchText, periodChoice, revision],
+    active,
   );
   const chips = view.data?.participantes ?? [];
   const selectedName = chips.some(chip => chip.nombre === selected) ? selected : '';
   const panel = useRemote<ParticipantPanel | null>(
     signal => (selectedName ? fetchParticipantPanel(selectedName, signal) : Promise.resolve(null)),
     [selectedName, revision],
+    active,
   );
   const groups = view.data?.grupos ?? [];
-  const filtered = Boolean(query || type !== 'all' || period !== 'todo');
+  const filtered = Boolean(query || typeChoice || periodChoice);
   const waiting = loading || (view.loading && !view.data);
 
   return (
@@ -77,10 +69,17 @@ export function Movements({ loading, revision }: { loading: boolean; revision: n
             exit={{ height: 0, opacity: 0, overflow: 'hidden' }}
             transition={quickTransition}
           >
-            <PersonPanel panel={panel.data} period={chartPeriod} setPeriod={setChartPeriod} />
+            <PersonPanel panel={panel.data} period={chartChoice || defaultChartPeriod} setPeriod={setChartChoice} />
           </motion.div>
         )}
       </AnimatePresence>
+
+      {selectedName && panel.loading && !panel.data && (
+        <div className="card person-panel-loading" role="status" aria-busy="true" aria-label="Cargando participante">
+          <Skeleton width="100%" height={300} />
+        </div>
+      )}
+      {selectedName && panel.error && <InlineError message={panel.error} onRetry={panel.reload} />}
 
       <div className="mov-filters">
         <label className="mov-search">
@@ -93,11 +92,13 @@ export function Movements({ loading, revision }: { loading: boolean; revision: n
           layoutId="movement-type-filter"
           ariaLabel="Tipo de movimiento"
           value={type}
-          onChange={setType}
-          options={typeFilterOptions(S.meta.tipos)}
+          onChange={value => setTypeChoice(value === allTypes.valor ? '' : value)}
+          options={typeFilterOptions(S.meta.tipos, allTypes)}
         />
-        <SelectMenu ariaLabel="Período" value={period} onChange={setPeriod} options={S.meta.periodos_movimientos.map(([value, label]) => ({ value, label }))} />
+        <SelectMenu ariaLabel="Período" value={period} onChange={value => setPeriodChoice(value === defaultPeriod ? '' : value)} options={S.meta.periodos_movimientos.map(([value, label]) => ({ value, label }))} />
       </div>
+
+      {view.error && view.data && <InlineError message={view.error} onRetry={view.reload} />}
 
       <AnimatePresence mode="wait" initial={false}>
         <motion.section key={`${selectedName}-${type}-${period}-${waiting ? 'loading' : 'ready'}`} className="card mov-timeline" aria-label="Movimientos" {...revealWithExit(quickTransition)}>

@@ -137,3 +137,8 @@ def test_build_workbook_writes_every_row_in_order_and_every_text_cell_as_text():
     assert [c.value for c in sheet["A"][1:]] == [r["fecha"] for r in rows]
     assert all(c.data_type == "s" for column in ("A", "B", "C") for c in sheet[column][1:])
     assert [c.value for c in sheet[1]] == ["fecha", "nombre", "accion"]
+
+
+def test_the_export_is_offered_as_a_named_download(client):
+    r = client.get("/api/export")
+    assert r.headers["content-disposition"] == "attachment; filename=fondi-export.xlsx"

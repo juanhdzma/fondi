@@ -55,9 +55,11 @@ def test_all_exposes_meta_from_the_real_constants(client):
     meta = client.get("/api/all").json()["meta"]
     assert meta == {
         "tipos": [
-            {"valor": "aporte", "etiqueta": "Aporte", "etiqueta_filtro": "Aportes"},
-            {"valor": "retiro", "etiqueta": "Retiro", "etiqueta_filtro": "Retiros"},
+            {"valor": "aporte", "etiqueta": "Aporte", "etiqueta_filtro": "Aportes", "requiere_conversion": True, "permite_retiro_total": False},
+            {"valor": "retiro", "etiqueta": "Retiro", "etiqueta_filtro": "Retiros", "requiere_conversion": False, "permite_retiro_total": True},
         ],
+        "tipo_defecto": "aporte",
+        "filtro_tipos_todos": {"valor": "all", "etiqueta": "Todos"},
         "auth_aviso": "Tras 10 intentos fallidos en 5 minutos, el acceso se bloquea unos minutos.",
         "busqueda_max": 80,
         "rango_hero_defecto": "1M",
@@ -65,7 +67,9 @@ def test_all_exposes_meta_from_the_real_constants(client):
             ["todo", "Todo el historial"], ["30d", "Últimos 30 días"], ["3m", "Últimos 3 meses"],
             ["6m", "Últimos 6 meses"], ["1a", "Último año"],
         ],
+        "periodo_movimientos_defecto": "todo",
         "periodos_grafica": [["week", "Semana"], ["month", "Mes"], ["year", "Año"]],
+        "periodo_grafica_defecto": "month",
         "rangos_hero": [
             {"valor": "1W", "nombre": "1 semana", "corto": "1S", "etiqueta": "1 semana", "frase": "En la última semana"},
             {"valor": "2W", "nombre": "2 semanas", "corto": "2S", "etiqueta": "2 semanas", "frase": "En las últimas 2 semanas"},

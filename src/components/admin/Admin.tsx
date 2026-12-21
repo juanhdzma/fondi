@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { S } from '../../state/state';
 import { quickTransition, revealWithExit } from '../../theme/motion';
 import { PageHeading } from '../common/PageHeading';
+import { Skeleton } from '../common/Skeleton';
 import { AdminLock } from './AdminLock';
 import { FundForm } from './fund/FundForm';
 import { useFundForm } from './fund/useFundForm';
@@ -16,9 +17,9 @@ import { ConfirmDialog } from './shared/ConfirmDialog';
 import { TaskButton } from './shared/TaskButton';
 import { useAdminActions } from './shared/useAdminActions';
 
-type Props = { onRefresh: () => Promise<void> };
+type Props = { loading: boolean; onRefresh: () => Promise<void> };
 
-export function Admin({ onRefresh }: Props) {
+export function Admin({ loading, onRefresh }: Props) {
   const actions = useAdminActions(onRefresh);
   const [adminKey, setAdminKey] = useState('');
   const [task, setTask] = useState<'fund' | 'movement'>('fund');
@@ -27,6 +28,15 @@ export function Admin({ onRefresh }: Props) {
   const participants = useParticipants(actions, adminKey);
   const importer = useImport(actions, adminKey);
   const { busy, statuses } = actions;
+
+  if (loading) {
+    return (
+      <>
+        <PageHeading title="Administración" />
+        <div className="card" role="status" aria-busy="true" aria-label="Cargando administración"><Skeleton width="100%" height={300} /></div>
+      </>
+    );
+  }
 
   if (!adminKey) return <AdminLock actions={actions} onUnlock={setAdminKey} />;
 

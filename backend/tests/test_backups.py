@@ -209,3 +209,42 @@ def test_import_backs_up_the_db(client, tmp_path):
     nombres = [row[0] for row in viejo.execute("SELECT nombre FROM participantes_config")]
     viejo.close()
     assert nombres == ["Viejo"]
+
+
+@pytest.mark.parametrize("hours,scheduled", [("0", False), ("1", True)])
+def test_the_periodic_backup_only_starts_with_a_positive_interval(tmp_path, monkeypatch, hours, scheduled):
+    from fastapi.testclient import TestClient
+
+    from app import main
+
+    calls = []
+
+    async def spy(interval_h):
+        calls.append(interval_h)
+
+    monkeypatch.setattr(main, "_periodic_backup", spy)
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "s.db"))
+    monkeypatch.setenv("BACKUP_INTERVAL_H", hours)
+
+    with TestClient(main.create_app()):
+        pass
+
+    assert bool(calls) is scheduled
+
+
+def test_a_backup_can_be_opened_and_has_the_rows_it_was_taken_with(db, tmp_path):
+    from app.db import get_conn, insert_row
+
+    with get_conn() as conn:
+        insert_row(conn, "participantes_config", {"fecha": "2026-01-01", "nombre": "Ana", "accion": "agregar"})
+        insert_row(conn, "historial_fondo", {"fecha": "2026-01-01", "valor_total": 100, "precio_cuota": 1, "cuotas_circ": 100, "trm": 4000})
+    target = backup_db(db, AUTO, now=T0)
+    with get_conn() as conn:
+        insert_row(conn, "participantes_config", {"fecha": "2026-01-02", "nombre": "Beto", "accion": "agregar"})
+
+    restored = sqlite3.connect(target)
+    try:
+        assert [row[0] for row in restored.execute("SELECT nombre FROM participantes_config")] == ["Ana"]
+        assert restored.execute("SELECT valor_total FROM historial_fondo").fetchone() == (100,)
+    finally:
+        restored.close()

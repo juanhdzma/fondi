@@ -11,7 +11,10 @@ from starlette.exceptions import HTTPException
 
 from .auth import AdminGuard
 from .backups import AUTO, backup_db, seconds_until_next_auto_backup
-from .config import BACKUP_STARTUP_GRACE_S, CSP, DEFAULT_ADMIN_PASSWORD, MAX_IMPORT_BYTES, REQUEST_BODY_MARGIN_BYTES, Settings, load_settings
+from .config import (
+    BACKUP_STARTUP_GRACE_S, CSP, DEFAULT_ADMIN_PASSWORD, MAX_IMPORT_BYTES, PERMISSIONS_POLICY, REQUEST_BODY_MARGIN_BYTES,
+    Settings, load_settings,
+)
 from .db import db_path, init_db
 from .domain import DomainError
 from .errors import domain_error_handler, http_error_handler, validation_error_handler
@@ -70,6 +73,7 @@ async def security_headers(request: Request, call_next):
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "no-referrer"
     response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Permissions-Policy"] = PERMISSIONS_POLICY
     if request.url.path.startswith("/api/"):
         response.headers["Cache-Control"] = "no-store"
     return response

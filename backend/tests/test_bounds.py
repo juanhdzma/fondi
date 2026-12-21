@@ -25,8 +25,21 @@ def test_the_valuation_above_the_cap_is_rejected(client):
     assert client.get(f"/api/fondo/preview?valor_total={MAX_USD * 10}").status_code == 422
 
 
+@pytest.mark.parametrize("field", ["trm_dia"])
+def test_the_rate_cap_is_exact(client, field):
+    ok = client.post("/api/movimiento/conversion", json={"monto": 1, field: 1_000_000_000})
+    over = client.post("/api/movimiento/conversion", json={"monto": 1, field: 1_000_000_001})
+    assert (ok.status_code, over.status_code) == (200, 422)
+
+
+def test_the_valuation_rate_cap_is_exact(client):
+    body = {"fecha": "2026-01-10T00:00", "valor_total": 100}
+    assert client.post("/api/fondo", json={**body, "trm": 1_000_000_000}, headers=ADMIN).status_code == 201
+    assert client.post("/api/fondo", json={**body, "trm": 1_000_000_001}, headers=ADMIN).status_code == 422
+
+
 def test_the_largest_allowed_amount_is_still_accepted(client):
-    r = client.post("/api/movimiento", json=aporte(monto=MAX_USD, monto_cop=MAX_COP, fondo={"valor_total": MAX_USD, "trm": 3300}), headers=ADMIN)
+    r = client.post("/api/movimiento", json=aporte(monto=MAX_USD, monto_cop=MAX_COP, trm_dia=0, fondo={"valor_total": MAX_USD, "trm": 3300}), headers=ADMIN)
     assert r.status_code == 201
     assert client.get("/api/all").status_code == 200 and client.get("/api/resumen").status_code == 200
 

@@ -3,19 +3,9 @@ from datetime import date
 from . import messages
 from .dates import short_date, short_date_year
 from .domain import TOLERANCIA_CUOTAS, current_price, share_pct
-from .figures import shares_by_person, by_fecha, cop_resolver, cumulative, daily_snapshots, net, resolve_trm, returns
-from .people import active_names, hidden_names, visible_names
-from .periods import GRAINS, UNREAD_FIELDS, period_summary
-
-
-def known_names(log, movimientos):
-    names = active_names(log)
-    seen = set(names)
-    for m in movimientos:
-        if m["persona"] not in seen:
-            seen.add(m["persona"])
-            names.append(m["persona"])
-    return names
+from .figures import by_fecha, cop_resolver, cumulative, daily_snapshots, net, person_totals, resolve_trm, returns, shares_by_person
+from .people import active_names, hidden_names, known_names, visible_names
+from .periods import GRAINS, PUBLIC_POINT_FIELDS, period_summary
 
 
 def build_participantes(historial, movimientos, log):
@@ -93,8 +83,7 @@ def build_panel(name, historial, movimientos, log, trm_sent, today: date):
     total = sum(m["cuotas"] for m in movimientos)
 
     cuotas = sum(m["cuotas"] for m in movs)
-    aportes = sum(m["monto"] for m in movs if m["tipo"] == "aporte")
-    retiros = sum(m["monto"] for m in movs if m["tipo"] == "retiro")
+    aportes, retiros = person_totals(movs)
     value = cuotas * price
     pct, cop_pct = returns(movs, price, trm)
     gain_cop = value * trm - net(movs, cop_of)
@@ -108,20 +97,19 @@ def build_panel(name, historial, movimientos, log, trm_sent, today: date):
     share = share_pct(cuotas, total)
     return {
         "nombre": name,
-        **estado,
-        "etiqueta_estado": "Activo" if estado["estado"] == "activo" else "Inactivo",
+        "estado": estado["estado"],
+        "etiqueta_estado": messages.estado_etiqueta(estado["estado"]),
         "resumen": messages.panel_resumen(
             estado["estado"], share, estado["aportes"], short_date_year(estado["desde"]) if estado["desde"] else "",
         ),
         "aviso": messages.panel_aviso(estado["estado"], short_date(estado["ultimo_retiro"]) if estado["ultimo_retiro"] else ""),
         "participacion_pct": share,
-        "cuotas": cuotas,
         "lados": _sides(
             estado["estado"] == "cerrado", value, value * trm, aportes, retiros, cop_invertido,
             value + retiros - aportes, gain_cop, pct, cop_pct,
         ),
         "periodos": {
-            grain: [{k: v for k, v in point.items() if k not in UNREAD_FIELDS} for point in period_summary(rows, grain, trm, today)]
+            grain: [{k: point[k] for k in PUBLIC_POINT_FIELDS} for point in period_summary(rows, grain, trm, today)]
             for grain in GRAINS
         },
     }

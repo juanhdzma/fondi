@@ -1,10 +1,11 @@
 import type { MovementType } from '../../../state/state';
 import type { ConversionMode } from '../shared/types';
 
-export function buildMovementPayload({ fecha, person, type, amountUsd, conversionMode, amountCop, manualRate, fundAfter, trm, totalWithdrawal }: {
+export function buildMovementPayload({ fecha, person, type, needsConversion, amountUsd, conversionMode, amountCop, manualRate, fundAfter, trm, totalWithdrawal }: {
   fecha: string | undefined;
   person: string;
   type: MovementType;
+  needsConversion: boolean;
   amountUsd: number;
   conversionMode: ConversionMode;
   amountCop: number;
@@ -19,14 +20,14 @@ export function buildMovementPayload({ fecha, person, type, amountUsd, conversio
     persona: person,
     tipo: type,
     monto: amountUsd,
-    ...(type === 'aporte' && conversion),
+    ...(needsConversion && conversion),
     fondo: { valor_total: fundAfter, trm },
     retiro_total: totalWithdrawal,
   };
 }
 
-export function missingAmount({ isContribution, amountUsd, conversionMode, amountCop, manualRate, fundAfter }: {
-  isContribution: boolean;
+export function missingAmount({ needsConversion, amountUsd, conversionMode, amountCop, manualRate, fundAfter }: {
+  needsConversion: boolean;
   amountUsd: number;
   conversionMode: ConversionMode;
   amountCop: number;
@@ -34,8 +35,8 @@ export function missingAmount({ isContribution, amountUsd, conversionMode, amoun
   fundAfter: string;
 }) {
   if (!amountUsd) return 'Ingresa el monto en USD';
-  if (isContribution && conversionMode === 'cop' && !amountCop) return 'Ingresa el monto en COP';
-  if (isContribution && conversionMode === 'trm' && !manualRate) return 'Ingresa la TRM aplicada';
+  if (needsConversion && conversionMode === 'cop' && !amountCop) return 'Ingresa el monto en COP';
+  if (needsConversion && conversionMode === 'trm' && !manualRate) return 'Ingresa la TRM aplicada';
   if (!fundAfter) return 'Ingresa el valor del fondo después';
   return '';
 }

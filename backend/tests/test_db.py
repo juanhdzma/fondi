@@ -108,3 +108,54 @@ def test_a_failed_backup_leaves_the_data_untouched(db, monkeypatch):
 
     with get_conn() as conn:
         assert [r[0] for r in conn.execute("SELECT nombre FROM participantes_config")] == ["Viejo"]
+
+
+def test_fetch_all_reads_one_consistent_snapshot(db, monkeypatch):
+    original = db_module._select
+
+    def select_then_let_another_request_write(conn, table, *args, **kwargs):
+        rows = original(conn, table, *args, **kwargs).fetchall()
+        if table == "historial_fondo":
+            with get_conn() as other:
+                insert_row(other, "movimientos", {
+                    "fecha": "2026-01-01", "persona": "Ana", "tipo": "aporte", "monto": 1, "precio_cuota_dia": 1,
+                    "cuotas": 1, "monto_cop": 4000, "trm_dia": 4000,
+                })
+        return rows
+
+    monkeypatch.setattr(db_module, "_select", select_then_let_another_request_write)
+
+    assert db_module.fetch_all()["movimientos"] == []
+
+
+def test_init_db_enables_wal_and_writes_the_probe(db):
+    with get_conn() as conn:
+        assert conn.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 1
+
+
+def test_init_db_fails_when_the_write_probe_cannot_write(db, monkeypatch):
+    real = db_module.get_conn
+
+    class Proxy:
+        def __init__(self, conn):
+            self.conn = conn
+
+        def execute(self, sql, *args):
+            if "user_version" in sql:
+                raise sqlite3.OperationalError("attempt to write a readonly database")
+            return self.conn.execute(sql, *args)
+
+        def executescript(self, sql):
+            return self.conn.executescript(sql)
+
+    from contextlib import contextmanager
+
+    @contextmanager
+    def failing_probe():
+        with real() as conn:
+            yield Proxy(conn)
+
+    monkeypatch.setattr(db_module, "get_conn", failing_probe)
+    with pytest.raises(sqlite3.OperationalError):
+        db_module.init_db()

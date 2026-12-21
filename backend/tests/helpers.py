@@ -30,9 +30,12 @@ def assert_rechazado(client, sheets, *fragmentos):
 
 
 def aporte(**over):
+    monto, trm_dia = over.get("monto", 100), over.get("trm_dia", 3300)
+    numbers = isinstance(monto, (int, float)) and isinstance(trm_dia, (int, float))
+    coherent = numbers and 0 < monto and 0 <= trm_dia and monto * trm_dia < 1e15
     return {
         "fecha": "2026-01-10T00:00", "persona": "Ana", "tipo": "aporte",
-        "monto": 100, "monto_cop": 330000, "trm_dia": 3300,
+        "monto": monto, "monto_cop": monto * trm_dia if coherent else 330000, "trm_dia": trm_dia,
         "fondo": {"valor_total": 100, "trm": 3300}, **over,
     }
 
@@ -66,16 +69,19 @@ def insert_raw_movement(cuotas, persona="Ana", fecha="2026-01-10T00:00"):
         insert_row(conn, "historial_fondo", {"fecha": fecha, "valor_total": 1, "precio_cuota": 1, "cuotas_circ": cuotas, "trm": 4000})
 
 
+def with_ids(rows):
+    return [{**row, "id": index + 1} for index, row in enumerate(rows)]
+
+
 def db_rows(table):
-    return fetch_all()[table]
+    return [{k: v for k, v in row.items() if k != "id"} for row in fetch_all()[table]]
 
 
 def db_all():
-    data = fetch_all()
     return {
-        "historial": daily_snapshots(data["historial_fondo"]),
-        "movimientos": data["movimientos"],
-        "participantes_config": data["participantes_config"],
+        "historial": daily_snapshots(db_rows("historial_fondo")),
+        "movimientos": db_rows("movimientos"),
+        "participantes_config": db_rows("participantes_config"),
     }
 
 

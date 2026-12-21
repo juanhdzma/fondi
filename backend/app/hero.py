@@ -1,26 +1,13 @@
-import calendar
-from datetime import date, timedelta
+from datetime import date
 
+from .dates import range_cutoff
 from .domain import HERO_RANGES, period_gain_pct
 from .figures import cop_resolver, cumulative, daily_snapshots, resolve_trm
 
 MAX_LINE_POINTS = 150
-POINT_FIELDS = ("fecha", "eje", "ganancia_periodo", "cambio_pct", "cambio_cop_pct")
+POINT_FIELDS = ("fecha", "eje", "ganancia_periodo", "cambio_pct")
 DAY_MS = 86_400_000
 HALF_DAY_MS = DAY_MS // 2
-
-
-def _months_back(today, months):
-    year, month = divmod(today.year * 12 + today.month - 1 - months, 12)
-    month += 1
-    return date(year, month, min(today.day, calendar.monthrange(year, month)[1]))
-
-
-def range_cutoff(cutoff, today):
-    if cutoff is None:
-        return None
-    unit, amount = cutoff
-    return today - timedelta(days=amount) if unit == "days" else _months_back(today, amount)
 
 
 def _day(fecha):

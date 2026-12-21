@@ -4,11 +4,12 @@ import type { SummaryParticipant } from '../../state/state';
 import { staggered, reveal } from '../../theme/motion';
 import { COP, fmt0, fmtShare, fmtSignedPct } from '../../utils/format';
 import { participantColorStyle } from '../../utils/participant-color';
+import { toneColor } from '../../utils/tone';
 import { Sparkline } from '../charts/Sparkline';
 import { EmptyState } from '../common/States';
 import { Delta } from './Delta';
 
-type Colors = { pos: string; neg: string };
+type Colors = { pos: string; neg: string; muted: string };
 
 export function ParticipantsCard({ participants, hiddenPercentage, colors }: { participants: SummaryParticipant[]; hiddenPercentage: number; colors: Colors }) {
   const [highlighted, setHighlighted] = useState('');
@@ -72,7 +73,7 @@ export function ParticipantsCard({ participants, hiddenPercentage, colors }: { p
                 >
                   <span className="p-share" style={participantColorStyle(nombre)}>{fmtShare(participant.participacion_pct)}</span>
                   <span className="p-name">{nombre}{!participant.activo && <span className="p-hist">histórico</span>}</span>
-                  <span className="p-spark"><Sparkline values={participant.serie_ganancia} color={participant.ganancia_monto >= 0 ? colors.pos : colors.neg} /></span>
+                  <span className="p-spark"><Sparkline values={participant.serie_ganancia} color={toneColor(participant.ganancia_monto, colors)} /></span>
                   <span className="p-monto">{fmt0(participant.valor_actual)}</span>
                   <Delta value={participant.ganancia_pct} lead />
                   <span className="p-cop">{COP(participant.valor_cop)}</span>

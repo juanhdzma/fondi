@@ -30,13 +30,18 @@ def test_get_all_empty(client):
 
 def test_security_headers_carry_the_exact_policy(client):
     r = client.get("/api/health")
-    csp = r.headers["content-security-policy"]
-    assert "default-src 'self'" in csp
-    assert "connect-src 'self';" in csp
-    assert "datos.gov.co" not in csp
-    assert "style-src 'self' 'unsafe-inline'" in csp
-    assert "script-src 'self'" in csp
-    assert "frame-ancestors 'none'" in csp
+    directives = dict(part.split(" ", 1) for part in r.headers["content-security-policy"].split("; "))
+    assert directives == {
+        "default-src": "'self'",
+        "connect-src": "'self'",
+        "img-src": "'self' data:",
+        "style-src": "'self' 'unsafe-inline'",
+        "script-src": "'self'",
+        "base-uri": "'none'",
+        "form-action": "'none'",
+        "frame-ancestors": "'none'",
+    }
+    assert r.headers["permissions-policy"] == "camera=(), microphone=(), geolocation=()"
     assert r.headers["x-content-type-options"] == "nosniff"
     assert r.headers["x-frame-options"] == "DENY"
     assert r.headers["referrer-policy"] == "no-referrer"

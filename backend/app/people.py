@@ -21,15 +21,19 @@ def hidden_names(log):
     return hidden
 
 
-def visible_names(log, movimientos):
-    hidden = hidden_names(log)
-    names = [name for name in active_names(log) if name not in hidden]
+def known_names(log, movimientos):
+    names = active_names(log)
     seen = set(names)
     for m in movimientos:
         if m["persona"] not in seen:
             seen.add(m["persona"])
             names.append(m["persona"])
-    return [name for name in names if name not in hidden]
+    return names
+
+
+def visible_names(log, movimientos):
+    hidden = hidden_names(log)
+    return [name for name in known_names(log, movimientos) if name not in hidden]
 
 
 def _find(name, candidates):

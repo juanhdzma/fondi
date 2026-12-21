@@ -1,10 +1,11 @@
 import math
 import unicodedata
-from datetime import date, timedelta
+from datetime import date
 
 from . import messages
-from .dates import SHORT_MONTHS, short_date
-from .domain import MOVEMENT_PERIOD_DAYS, TIPO_LABELS
+from .dates import SHORT_MONTHS, range_cutoff, short_date
+from .domain import MOVEMENT_PERIOD_CUTOFFS, MOVEMENT_TYPE_ALL
+from .messages import TIPO_LABELS
 from .people import visible_names
 
 
@@ -24,16 +25,14 @@ def _withdrawal_share_pct(movimientos):
     return pct
 
 
-ROW_FIELDS = ("fecha", "persona", "tipo", "monto", "monto_cop", "trm_dia")
+ROW_FIELDS = ("id", "fecha", "persona", "tipo", "monto")
 
 
 def _row(m, saldo_pct):
-    saldo_pct = saldo_pct if m["tipo"] == "retiro" else None
     time = m["fecha"][11:16]
     return {
         **{field: m[field] for field in ROW_FIELDS},
         "monto_firmado": m["monto"] if m["tipo"] == "aporte" else -m["monto"],
-        "saldo_pct": saldo_pct,
         "etiqueta_tipo": TIPO_LABELS[m["tipo"]][0],
         "cuando": f"{short_date(m['fecha'])}{', ' + time if time else ''}",
         "detalle": messages.movimiento_detalle(m["tipo"], saldo_pct, m["monto_cop"], m["trm_dia"]),
@@ -53,11 +52,11 @@ def _matcher(query: str):
     return lambda m: text in _plain(m["persona"]) or bool(digits and digits in str(math.floor(m["monto"] + 0.5)))
 
 
-def build_vista(movimientos, log, participantes, today: date, *, persona="", tipo="all", q="", periodo="todo"):
+def build_vista(movimientos, log, participantes, today: date, *, persona="", tipo=MOVEMENT_TYPE_ALL, q="", periodo="todo"):
     visible = set(visible_names(log, movimientos))
     pct = _withdrawal_share_pct(movimientos)
-    days = MOVEMENT_PERIOD_DAYS[periodo]
-    since = (today - timedelta(days=days)).isoformat() if days else ""
+    cutoff = range_cutoff(MOVEMENT_PERIOD_CUTOFFS[periodo], today)
+    since = cutoff.isoformat() if cutoff else ""
     matches = _matcher(q)
 
     rows = [
@@ -65,11 +64,12 @@ def build_vista(movimientos, log, participantes, today: date, *, persona="", tip
         for i, m in enumerate(movimientos)
         if m["persona"] in visible
         and (not persona or m["persona"] == persona)
-        and (tipo == "all" or m["tipo"] == tipo)
+        and (tipo == MOVEMENT_TYPE_ALL or m["tipo"] == tipo)
         and (not since or m["fecha"][:10] >= since)
         and matches(m)
     ]
-    rows.sort(key=lambda m: m["fecha"], reverse=True)
+    rows.sort(key=lambda m: m["fecha"])
+    rows.reverse()
 
     groups: list[dict] = []
     for row in rows:
@@ -78,7 +78,7 @@ def build_vista(movimientos, log, participantes, today: date, *, persona="", tip
             groups.append(_group(month))
         groups[-1]["items"].append(row)
     for group in groups:
-        group["conteo"] = f"{len(group['items'])} mov."
+        group["conteo"] = messages.conteo_movimientos(len(group["items"]))
 
     chips = sorted((p for p in participantes if p["posicion"] is not None), key=lambda p: p["posicion"])
     return {"participantes": [{"nombre": p["nombre"], "activo": p["activo"]} for p in chips], "grupos": groups}

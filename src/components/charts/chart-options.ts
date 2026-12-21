@@ -46,7 +46,7 @@ export function crosshairHooks(color: string, onLeave: () => void, chip?: { back
       ctx.stroke();
       if (chip) {
         const label = formatTimestamp((chart.data.datasets[active.datasetIndex].data[active.index] as { x: number }).x);
-        ctx.font = `600 11px ${CANVAS_FONT}`;
+        ctx.font = `600 12px ${CANVAS_FONT}`;
         const width = ctx.measureText(label).width + 14;
         const left = Math.min(Math.max(x - width / 2, chartArea.left), chartArea.right - width);
         ctx.setLineDash([]);

@@ -199,3 +199,10 @@ def test_total_withdrawal_is_rejected_without_shares_or_on_an_aporte(client):
     assert _mov(client, "2026-01-02T10:00", "Beto", "retiro", 10, 90, retiro_total=True).status_code == 400
     assert _mov(client, "2026-01-02T10:00", "Ana", "aporte", 10, 110, retiro_total=True).status_code == 422
     assert len(db_rows("movimientos")) == 1
+
+
+def test_an_aporte_whose_cop_and_rate_disagree_is_rejected_and_nothing_is_saved(client):
+    r = client.post("/api/movimiento", json=aporte(monto=100, monto_cop=400000, trm_dia=3900), headers=ADMIN)
+    assert r.status_code == 400
+    assert "no son coherentes" in r.json()["detail"]
+    assert db_rows("movimientos") == [] and db_rows("historial_fondo") == []

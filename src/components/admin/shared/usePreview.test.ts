@@ -1,0 +1,69 @@
+// @vitest-environment jsdom
+import { act, cleanup, renderHook } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { usePreview } from './usePreview';
+
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+const flush = () => act(async () => { await vi.advanceTimersByTimeAsync(250); });
+
+describe('usePreview', () => {
+  it('waits for the typing to pause before asking the backend', async () => {
+    const load = vi.fn(async (input: { monto: number }) => input.monto * 2);
+    const { rerender } = renderHook(({ monto }) => usePreview({ monto }, load), { initialProps: { monto: 1 } });
+    await flush();
+    load.mockClear();
+    rerender({ monto: 12 });
+    rerender({ monto: 123 });
+    act(() => { vi.advanceTimersByTime(249); });
+    expect(load).not.toHaveBeenCalled();
+    await flush();
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(load).toHaveBeenCalledWith({ monto: 123 }, expect.any(AbortSignal));
+  });
+
+  it('never lets an old answer overwrite the one for the latest input', async () => {
+    const resolvers: Record<number, (value: number) => void> = {};
+    const load = vi.fn((input: { monto: number }, signal: AbortSignal) => new Promise<number>((resolve, reject) => {
+      resolvers[input.monto] = resolve;
+      signal.addEventListener('abort', () => reject(new Error('aborted')));
+    }));
+    const { result, rerender } = renderHook(({ monto }) => usePreview({ monto }, load), { initialProps: { monto: 1 } });
+    await flush();
+    rerender({ monto: 2 });
+    await flush();
+    await act(async () => {
+      resolvers[2](20);
+      resolvers[1](10);
+    });
+    expect(result.current.data).toBe(20);
+  });
+
+  it('ignores the failure of a request that was already superseded', async () => {
+    const settle: Record<number, { resolve: (value: number) => void; reject: (error: Error) => void }> = {};
+    const load = vi.fn((input: { monto: number }) => new Promise<number>((resolve, reject) => { settle[input.monto] = { resolve, reject }; }));
+    const { result, rerender } = renderHook(({ monto }) => usePreview({ monto }, load), { initialProps: { monto: 1 } });
+    await flush();
+    rerender({ monto: 2 });
+    await flush();
+    await act(async () => {
+      settle[2].resolve(20);
+      settle[1].reject(new Error('tarde'));
+    });
+    expect(result.current).toMatchObject({ data: 20, error: '' });
+  });
+
+  it('shows the error of the backend and clears it when the input goes away', async () => {
+    const load = vi.fn().mockRejectedValue(new Error('Monto: debe ser mayor que 0'));
+    const { result, rerender } = renderHook(({ input }) => usePreview(input, load), { initialProps: { input: { monto: 0 } as { monto: number } | null } });
+    await flush();
+    expect(result.current.error).toBe('Monto: debe ser mayor que 0');
+    rerender({ input: null });
+    await flush();
+    expect(result.current).toMatchObject({ data: null, error: '' });
+  });
+});

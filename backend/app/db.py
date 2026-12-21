@@ -3,6 +3,7 @@ import sqlite3
 from contextlib import contextmanager
 
 from .backups import PREIMPORT, backup_db, remove_orphan_tmp
+from .domain import latest_positive_trm
 
 TABLES = {
     "historial_fondo": ("fecha", "valor_total", "precio_cuota", "cuotas_circ", "trm"),
@@ -43,6 +44,10 @@ CREATE TABLE IF NOT EXISTS participantes_config (
     nombre TEXT NOT NULL,
     accion TEXT NOT NULL
 );
+
+CREATE INDEX IF NOT EXISTS idx_historial_fondo_fecha ON historial_fondo (fecha, id);
+CREATE INDEX IF NOT EXISTS idx_movimientos_fecha ON movimientos (fecha, id);
+CREATE INDEX IF NOT EXISTS idx_participantes_config_fecha ON participantes_config (fecha, id);
 """
 
 
@@ -89,11 +94,17 @@ def insert_row(conn, table, row):
 # ORDER BY explícito: sin él el orden es el de inserción (el del xlsx tras un import) y el
 # front resuelve "última acción/valuación" por posición.
 def _select(conn, table, order="fecha, id", limit=""):
-    return conn.execute(f"SELECT {', '.join(TABLES[table])} FROM {table} ORDER BY {order} {limit}")
+    return conn.execute(f"SELECT id, {', '.join(TABLES[table])} FROM {table} ORDER BY {order} {limit}")
+
+
+# Sin BEGIN cada SELECT ve el último commit: un POST entre dos lecturas mezclaría estados.
+def begin_read(conn):
+    conn.execute("BEGIN")
 
 
 def fetch_all():
     with get_conn() as conn:
+        begin_read(conn)
         return {table: [dict(r) for r in _select(conn, table)] for table in TABLES}
 
 
@@ -105,11 +116,7 @@ def movement_names(conn):
     return [r["persona"] for r in conn.execute("SELECT DISTINCT persona FROM movimientos")]
 
 
-def fund_cuotas(conn):
-    return conn.execute("SELECT COALESCE(SUM(cuotas), 0) FROM movimientos").fetchone()[0]
-
-
-def sum_cuotas(conn, persona):
+def sum_cuotas(conn, persona=None):
     row = conn.execute(
         "SELECT COALESCE(SUM(cuotas), 0) AS total, "
         "COALESCE(SUM(CASE WHEN persona = ? THEN cuotas END), 0) AS persona FROM movimientos",
@@ -125,8 +132,7 @@ def begin_write(conn):
 
 
 def last_trm(conn):
-    row = conn.execute("SELECT trm FROM historial_fondo WHERE trm > 0 ORDER BY fecha DESC, id DESC LIMIT 1").fetchone()
-    return row["trm"] if row else None
+    return latest_positive_trm([dict(r) for r in _select(conn, "historial_fondo")])
 
 
 def last_snapshot(conn):

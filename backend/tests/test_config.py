@@ -1,0 +1,46 @@
+import pytest
+
+from app.config import DEFAULT_ADMIN_PASSWORD, load_settings
+
+
+@pytest.mark.parametrize("value,expected", [
+    ("1", True), ("true", True), ("TRUE", True), ("yes", True), (" 1 ", True),
+    ("0", False), ("no", False), ("", False), ("false", False), ("2", False),
+])
+@pytest.mark.parametrize("variable,attribute", [("TRUST_PROXY", "trust_proxy"), ("ENABLE_DOCS", "enable_docs")])
+def test_opt_in_flags_only_accept_the_documented_truthy_values(monkeypatch, variable, attribute, value, expected):
+    monkeypatch.setenv(variable, value)
+    assert getattr(load_settings(), attribute) is expected
+
+
+@pytest.mark.parametrize("variable,attribute", [("TRUST_PROXY", "trust_proxy"), ("ENABLE_DOCS", "enable_docs")])
+def test_opt_in_flags_are_off_when_unset(monkeypatch, variable, attribute):
+    monkeypatch.delenv(variable, raising=False)
+    assert getattr(load_settings(), attribute) is False
+
+
+@pytest.mark.parametrize("value,expected", [
+    ("1", True), ("", True), ("0", False), ("false", False), ("no", False), (" NO ", False), ("False", False),
+])
+def test_static_is_served_unless_explicitly_disabled(monkeypatch, value, expected):
+    monkeypatch.setenv("SERVE_STATIC", value)
+    assert load_settings().serve_static is expected
+
+
+@pytest.mark.parametrize("value,expected", [
+    ("", []), (" , ", []), ("http://a", ["http://a"]), ("http://a, http://b ,", ["http://a", "http://b"]), ("*", ["*"]),
+])
+def test_allowed_origins_ignore_empty_entries(monkeypatch, value, expected):
+    monkeypatch.setenv("ALLOWED_ORIGINS", value)
+    assert load_settings().allowed_origins == expected
+
+
+def test_log_level_is_upper_cased(monkeypatch):
+    monkeypatch.setenv("LOG_LEVEL", "debug")
+    assert load_settings().log_level == "DEBUG"
+
+
+@pytest.mark.parametrize("value", ["", "   "])
+def test_a_blank_admin_password_falls_back_to_the_default(monkeypatch, value):
+    monkeypatch.setenv("ADMIN_PASSWORD", value)
+    assert load_settings().admin_password == DEFAULT_ADMIN_PASSWORD

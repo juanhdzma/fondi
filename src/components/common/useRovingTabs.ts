@@ -28,5 +28,5 @@ export function useRovingTabs<T extends string>(ids: readonly T[], select: (id: 
     tabIndex: selected ? 0 : -1,
     onKeyDown: onKeyDown(index),
   });
-  return { onKeyDown, tabProps };
+  return { tabProps };
 }

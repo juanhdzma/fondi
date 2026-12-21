@@ -1,6 +1,6 @@
 import pytest
 
-from app.dates import normalize_fecha
+from app.dates import normalize_fecha, reject_future
 from app.domain import DomainError
 
 from .helpers import ADMIN, db_rows
@@ -47,3 +47,27 @@ def test_a_write_without_fecha_is_stamped_with_the_current_bogota_time(client):
     client.post("/api/participante", headers=ADMIN, json={"nombre": "Zeta", "accion": "agregar"})
     stamped = [p for p in db_rows("participantes_config")][0]["fecha"]
     assert normalize_fecha(stamped) == stamped and "T" in stamped
+
+
+def test_future_dates_are_rejected_but_the_current_moment_is_not(today):
+    today("2026-06-15")
+    assert reject_future("2026-06-15") == "2026-06-15"
+    assert reject_future("2026-06-15T12:00") == "2026-06-15T12:00"
+    for future in ("2026-06-16", "2026-06-15T12:01", "2062-01-01"):
+        with pytest.raises(DomainError, match="fecha futura"):
+            reject_future(future)
+
+
+def test_a_write_with_a_future_date_is_rejected_and_nothing_is_saved(client, today):
+    today("2026-06-15")
+    r = client.post("/api/fondo", headers=ADMIN, json={"fecha": "2026-06-16", "valor_total": 100, "trm": 4000})
+    assert r.status_code == 422
+    assert r.json()["detail"] == "Fecha: no puede ser una fecha futura"
+    assert db_rows("historial_fondo") == []
+
+
+def test_the_clock_cannot_be_moved_by_the_client(client, today):
+    today("2026-06-15")
+    client.post("/api/fondo", headers=ADMIN, json={"fecha": "2026-06-10", "valor_total": 100, "trm": 4000})
+    texts = {client.get(f"/api/all{query}").json()["fondo"]["frescura"]["texto"] for query in ("", "?hoy=2000-01-01")}
+    assert texts == {"Actualizado hace 5 días · última valuación 10 jun"}

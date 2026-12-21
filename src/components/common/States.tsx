@@ -23,18 +23,27 @@ export function LoadError({ message, hasData, onRetry }: { message: string; hasD
   );
 }
 
-export function SetupSteps({ steps, onAction }: { steps: Array<{ label: string; done: boolean }>; onAction: () => void }) {
-  const next = steps.findIndex(step => !step.done);
+export function InlineError({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <div className="stale-note" role="alert">
+      <span>{message}</span>
+      <button type="button" onClick={onRetry}>Reintentar</button>
+    </div>
+  );
+}
+
+export function SetupSteps({ steps, onAction }: { steps: Array<{ etiqueta: string; hecho: boolean }>; onAction: () => void }) {
+  const next = steps.findIndex(step => !step.hecho);
   return (
     <motion.section className="card state-card" {...reveal(springTransition)}>
-      <h2>Configura el fondo en 3 pasos</h2>
+      <h2>Configura el fondo en {steps.length} pasos</h2>
       <ol className="setup-steps">
         {steps.map((step, index) => (
-          <li key={step.label} className={step.done ? 'done' : index === next ? 'next' : ''}>
+          <li key={step.etiqueta} className={step.hecho ? 'done' : index === next ? 'next' : ''}>
             <span className="setup-dot" aria-hidden="true">
-              {step.done ? <Icon name="check" className="ic" strokeWidth={2.4} /> : index + 1}
+              {step.hecho ? <Icon name="check" className="ic" strokeWidth={2.4} /> : index + 1}
             </span>
-            <span>{step.label}{step.done && <span className="sr-only"> (hecho)</span>}</span>
+            <span>{step.etiqueta}{step.hecho && <span className="sr-only"> (hecho)</span>}</span>
           </li>
         ))}
       </ol>

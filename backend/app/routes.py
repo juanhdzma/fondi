@@ -1,26 +1,26 @@
 import asyncio
 import logging
-from datetime import date
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from fastapi.responses import StreamingResponse
 
 from .auth import AdminGuard
 from .dates import freshness, today_local
+from .meta import build_meta
 from . import messages
-from .config import AUTH_MAX_FAILS, AUTH_WINDOW_S, MAX_IMPORT_BYTES
+from .config import MAX_IMPORT_BYTES
 from .db import (
-    begin_write, fetch_all, fund_cuotas, get_conn, has_historial, insert_row, last_snapshot, last_trm,
+    begin_read, begin_write, fetch_all, get_conn, has_historial, insert_row, last_snapshot, last_trm,
     movement_names, participant_log, replace_all, sum_cuotas,
 )
 from .domain import (
-    CHART_PERIODS, HERO_DEFAULT_RANGE, HERO_RANGES, MAX_TRM, MAX_USD, MOVEMENT_PERIOD_DAYS, MOVEMENT_PERIODS, NAME_MAX_LENGTH,
-    TIPO_LABELS, TIPOS, DomainError, build_avisos, calcular_movimiento, calcular_valuacion, check_enum,
-    cop_del_movimiento, current_price, resolve_write_trm, validate_saldo,
+    MAX_TRM, MAX_USD, MOVEMENT_PERIOD_CUTOFFS, MOVEMENT_PERIOD_DEFAULT, MOVEMENT_TYPE_ALL, NAME_MAX_LENGTH, DomainError, build_avisos,
+    calcular_movimiento, calcular_valuacion, check_enum, cop_del_movimiento, current_price, resolve_write_trm,
+    validate_saldo,
 )
 from .movements_view import build_vista
-from .participants import build_panel, build_participantes, known_names
-from .people import active_names, hidden_names, resolve_action, resolve_active
+from .participants import build_panel, build_participantes
+from .people import active_names, hidden_names, known_names, resolve_action, resolve_active
 from .hero import build_hero
 from .preview import preview_conversion, preview_fondo, preview_movimiento
 from .schemas import ConversionPreview, Fondo, Movimiento, MovimientoPreview, Participante, Resumen
@@ -42,23 +42,6 @@ def _write_trm(conn, sent: float | None) -> float:
     return resolve_write_trm(sent, last_trm(conn))
 
 
-def _build_meta() -> dict:
-    return {
-        "tipos": [
-            {"valor": tipo, "etiqueta": TIPO_LABELS[tipo][0], "etiqueta_filtro": TIPO_LABELS[tipo][1]} for tipo in TIPOS
-        ],
-        "auth_aviso": messages.auth_aviso(AUTH_MAX_FAILS, AUTH_WINDOW_S),
-        "busqueda_max": NAME_MAX_LENGTH,
-        "rango_hero_defecto": HERO_DEFAULT_RANGE,
-        "periodos_movimientos": [[value, label] for value, label, _ in MOVEMENT_PERIODS],
-        "periodos_grafica": [[value, label] for value, label in CHART_PERIODS],
-        "rangos_hero": [
-            {"valor": key, "nombre": name, "corto": short, "etiqueta": label, "frase": phrase}
-            for key, name, short, label, phrase, _ in HERO_RANGES
-        ],
-    }
-
-
 def build_router(guard: AdminGuard, trm_provider: TrmProvider | None = None) -> APIRouter:
     router = APIRouter(prefix="/api")
     trm_provider = trm_provider or TrmProvider()
@@ -75,16 +58,17 @@ def build_router(guard: AdminGuard, trm_provider: TrmProvider | None = None) -> 
         return {"ok": True}
 
     @router.get("/all")
-    def get_all(hoy: date | None = None):
+    def get_all():
         with get_conn() as conn:
+            begin_read(conn)
             ultima = last_snapshot(conn)
-            total = fund_cuotas(conn)
-            log = participant_log(conn)
-        active = set(active_names(log))
+            total = sum_cuotas(conn)[0]
+            events = participant_log(conn)
+        active = set(active_names(events))
         return {
-            "participantes_resumen": messages.participantes_resumen(len(active), len(active & hidden_names(log))),
-            "fondo": {"ultima": ultima, "frescura": freshness(ultima["fecha"], hoy or today_local()) if ultima else None},
-            "meta": _build_meta(),
+            "participantes_resumen": messages.participantes_resumen(len(active), len(active & hidden_names(events))),
+            "fondo": {"ultima": ultima, "frescura": freshness(ultima["fecha"], today_local()) if ultima else None},
+            "meta": build_meta(),
             "avisos": build_avisos(total, ultima["cuotas_circ"] if ultima else None),
         }
 
@@ -96,13 +80,14 @@ def build_router(guard: AdminGuard, trm_provider: TrmProvider | None = None) -> 
         return found
 
     @router.get("/grafica/hero")
-    def get_hero(trm: float | None = _TRM_QUERY, hoy: date | None = None):
+    def get_hero(trm: float | None = _TRM_QUERY):
         data = fetch_all()
-        return build_hero(data["historial_fondo"], data["movimientos"], hoy or today_local(), trm)
+        return build_hero(data["historial_fondo"], data["movimientos"], today_local(), trm)
 
     @router.post("/movimiento/preview")
     def post_movimiento_preview(m: MovimientoPreview):
         with get_conn() as conn:
+            begin_read(conn)
             persona = resolve_active(m.persona, participant_log(conn))
             total_cuotas, persona_cuotas = sum_cuotas(conn, persona)
             current = last_snapshot(conn)
@@ -117,7 +102,8 @@ def build_router(guard: AdminGuard, trm_provider: TrmProvider | None = None) -> 
     @router.get("/fondo/preview")
     def get_fondo_preview(valor_total: float = Query(gt=0, le=MAX_USD, allow_inf_nan=False)):
         with get_conn() as conn:
-            total = fund_cuotas(conn)
+            begin_read(conn)
+            total = sum_cuotas(conn)[0]
             current = last_snapshot(conn)
         return preview_fondo(valor_total, total, current is not None, current_price([current] if current else []))
 
@@ -132,27 +118,27 @@ def build_router(guard: AdminGuard, trm_provider: TrmProvider | None = None) -> 
         return build_participantes(data["historial_fondo"], data["movimientos"], data["participantes_config"])
 
     @router.get("/participantes/{nombre:path}")
-    def get_participante(nombre: str, trm: float | None = _TRM_QUERY, hoy: date | None = None):
+    def get_participante(nombre: str, trm: float | None = _TRM_QUERY):
         data = fetch_all()
         events, movimientos = data["participantes_config"], data["movimientos"]
         if nombre not in known_names(events, movimientos):
             raise HTTPException(status_code=404, detail=messages.participante_desconocido(nombre))
-        return build_panel(nombre, data["historial_fondo"], movimientos, events, trm, hoy or today_local())
+        return build_panel(nombre, data["historial_fondo"], movimientos, events, trm, today_local())
 
     @router.get("/movimientos/vista")
     def get_vista(
-        persona: str = Query(default="", max_length=NAME_MAX_LENGTH), tipo: str = "all",
-        q: str = Query(default="", max_length=NAME_MAX_LENGTH), periodo: str = "todo", hoy: date | None = None,
+        persona: str = Query(default="", max_length=NAME_MAX_LENGTH), tipo: str = MOVEMENT_TYPE_ALL,
+        q: str = Query(default="", max_length=NAME_MAX_LENGTH), periodo: str = MOVEMENT_PERIOD_DEFAULT,
     ):
-        if tipo != "all":
-            check_enum(tipo, "tipo")
-        if periodo not in MOVEMENT_PERIOD_DAYS:
-            raise DomainError(messages.must_be_one_of(MOVEMENT_PERIOD_DAYS))
+        if tipo != MOVEMENT_TYPE_ALL:
+            check_enum(tipo, "tipo", "Tipo")
+        if periodo not in MOVEMENT_PERIOD_CUTOFFS:
+            raise DomainError(f"Período: {messages.must_be_one_of(MOVEMENT_PERIOD_CUTOFFS)}")
         data = fetch_all()
         events, movimientos = data["participantes_config"], data["movimientos"]
         people = build_participantes(data["historial_fondo"], movimientos, events)
         return build_vista(
-            movimientos, events, people, hoy or today_local(), persona=persona, tipo=tipo, q=q, periodo=periodo,
+            movimientos, events, people, today_local(), persona=persona, tipo=tipo, q=q, periodo=periodo,
         )
 
     @router.post("/movimiento", status_code=201, dependencies=admin)
@@ -191,7 +177,7 @@ def build_router(guard: AdminGuard, trm_provider: TrmProvider | None = None) -> 
         with get_conn() as conn:
             begin_write(conn)
             trm = _write_trm(conn, f.trm)
-            valuacion = calcular_valuacion(f.valor_total, fund_cuotas(conn), has_historial(conn))
+            valuacion = calcular_valuacion(f.valor_total, sum_cuotas(conn)[0], has_historial(conn))
             insert_row(conn, "historial_fondo", {
                 "fecha": f.fecha, "valor_total": f.valor_total,
                 "precio_cuota": valuacion.precio_cuota, "cuotas_circ": valuacion.cuotas_circ, "trm": trm,

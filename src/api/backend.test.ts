@@ -70,8 +70,6 @@ describe('fetchTRM', () => {
 
   it.each([
     ['502', () => json({ detail: 'No se pudo obtener la TRM' }, 502)],
-    ['invalid value', () => json({ trm: 'abc', fresca: true })],
-    ['zero value', () => json({ trm: 0, fresca: true })],
     ['timeout', () => { throw new DOMException('timeout', 'TimeoutError'); }],
   ])('%s with a cache: uses the cache and stays real', async (_, handler) => {
     store.set('fondi:last-trm', '3999');

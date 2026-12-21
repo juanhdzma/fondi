@@ -5,7 +5,7 @@ DEFAULT_ADMIN_PASSWORD = "admin"
 MAX_IMPORT_BYTES = 5 * 1024 * 1024
 REQUEST_BODY_MARGIN_BYTES = 64 * 1024
 MAX_XLSX_UNCOMPRESSED_BYTES = 20 * 1024 * 1024
-MAX_XLSX_ROWS = 100_000
+MAX_XLSX_ROWS = 60_000
 MAX_XLSX_COLUMNS = 30
 BACKUP_STARTUP_GRACE_S = 60
 AUTH_MAX_FAILS = 10
@@ -25,6 +25,9 @@ CSP = (
     "script-src 'self'; "
     "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 )
+
+
+PERMISSIONS_POLICY = "camera=(), microphone=(), geolocation=()"
 
 
 @dataclass(frozen=True)

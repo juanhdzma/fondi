@@ -15,7 +15,7 @@ export function useMovementForm(actions: AdminActions, adminKey: string) {
   const { status, clearError, mutate } = actions;
   const pick = useDateTimePick();
   const [step, setStep] = useState(1);
-  const [type, setType] = useState('aporte');
+  const [typeChoice, setTypeChoice] = useState<string | null>(null);
   const [withdrawAll, setWithdrawAll] = useState(false);
   const [person, setPerson] = useState('');
   const [usd, setUsd] = useState('');
@@ -27,15 +27,17 @@ export function useMovementForm(actions: AdminActions, adminKey: string) {
   const eligible = S.participantes.filter(participant => participant.elegible);
   const selected = eligible.find(participant => participant.nombre === person) ?? eligible[0];
   const selectedPerson = selected?.nombre ?? '';
-  const isContribution = type === 'aporte';
-  const totalWithdrawal = type === 'retiro' && withdrawAll && Boolean(selected?.retiro_total);
+  const type = typeChoice ?? S.meta.tipo_defecto;
+  const typeInfo = S.meta.tipos.find(info => info.valor === type);
+  const needsConversion = typeInfo?.requiere_conversion ?? false;
+  const totalWithdrawal = Boolean(typeInfo?.permite_retiro_total) && withdrawAll && Boolean(selected?.retiro_total);
   const amountUsd = parseMoneyValue(usd);
   const amountCop = parseMoneyValue(cop);
   const manualRate = parseMoneyValue(exchangeRate);
   const totalAfter = parseMoneyValue(fundAfter);
   const todayTrm = currentTrm();
 
-  const conversionInput = isContribution && amountUsd > 0 && (conversionMode === 'cop' ? amountCop > 0 : manualRate > 0)
+  const conversionInput = needsConversion && amountUsd > 0 && (conversionMode === 'cop' ? amountCop > 0 : manualRate > 0)
     ? { monto: amountUsd, ...(conversionMode === 'cop' ? { monto_cop: amountCop } : { trm_dia: manualRate }), ...(todayTrm && { trm: todayTrm }) }
     : null;
   const conversion = usePreview<NonNullable<typeof conversionInput>, ConversionPreview>(conversionInput, fetchConversionPreview);
@@ -51,18 +53,17 @@ export function useMovementForm(actions: AdminActions, adminKey: string) {
     clearError('movement');
   }, [usd, cop, exchangeRate, fundAfter, type, person, conversionMode, withdrawAll]);
 
-  const amountsError = () => missingAmount({ isContribution, amountUsd, conversionMode, amountCop, manualRate, fundAfter });
+  const amountsError = () => missingAmount({ needsConversion, amountUsd, conversionMode, amountCop, manualRate, fundAfter });
 
   const goToStep = async (next: number) => {
     if (next >= 2 && !selectedPerson) return status('movement', 'Elige un participante', 'err');
     if (next >= 3) {
       const error = amountsError();
-      if (error) return status('movement', error, 'err');
+      if (error || !previewInput) return status('movement', error || 'Completa los montos', 'err');
       try {
-        const signal = new AbortController().signal;
         const [movement, converted] = await Promise.all([
-          fetchMovementPreview(previewInput!, signal),
-          conversionInput ? fetchConversionPreview(conversionInput, signal) : Promise.resolve(null),
+          fetchMovementPreview(previewInput),
+          conversionInput ? fetchConversionPreview(conversionInput) : Promise.resolve(null),
         ]);
         preview.set(movement);
         if (converted) conversion.set(converted);
@@ -82,17 +83,35 @@ export function useMovementForm(actions: AdminActions, adminKey: string) {
   const submit = async () => {
     const error = amountsError();
     if (error) return status('movement', error, 'err');
-    if (pick.fecha === '') return status('movement', 'Selecciona una fecha', 'err');
+    if (pick.error) return status('movement', pick.error, 'err');
 
-    const payload = buildMovementPayload({ fecha: pick.fecha, person: selectedPerson, type, amountUsd, conversionMode, amountCop, manualRate, fundAfter: totalAfter, trm: todayTrm, totalWithdrawal });
+    const payload = buildMovementPayload({ fecha: pick.fecha, person: selectedPerson, type, needsConversion, amountUsd, conversionMode, amountCop, manualRate, fundAfter: totalAfter, trm: todayTrm, totalWithdrawal });
     await mutate('movement', SAVING, () => postMovimiento(payload, adminKey), () => {
       setUsd('');
       setWithdrawAll(false);
       setCop('');
       setExchangeRate('');
       setFundAfter('');
+      pick.reset();
       setStep(1);
     });
+  };
+
+  const clearWithdrawAll = () => {
+    if (!withdrawAll) return;
+    setWithdrawAll(false);
+    setUsd('');
+    setFundAfter('');
+  };
+
+  const selectPerson = (name: string) => {
+    if (name !== selectedPerson) clearWithdrawAll();
+    setPerson(name);
+  };
+
+  const selectType = (next: string) => {
+    if (next !== type) clearWithdrawAll();
+    setTypeChoice(next);
   };
 
   const chooseWithdrawMode = (mode: 'partial' | 'all') => {
@@ -103,11 +122,11 @@ export function useMovementForm(actions: AdminActions, adminKey: string) {
   };
 
   return {
-    step, type, setType, withdrawAll, setPerson, usd, setUsd, cop, setCop, exchangeRate, setExchangeRate,
+    step, type, typeInfo, needsConversion, selectType, withdrawAll, selectPerson, usd, setUsd, cop, setCop, exchangeRate, setExchangeRate,
     conversionMode, setConversionMode, fundAfter, setFundAfter, pick, eligible, selectedPerson,
-    participantBalance: selected?.valor_actual ?? 0, personShares: selected?.cuotas ?? 0, canWithdrawAll: Boolean(selected?.retiro_total),
+    participantBalance: selected?.valor_actual ?? 0, canWithdrawAll: Boolean(selected?.retiro_total),
     totalWithdrawal, amountUsd, todayTrm, conversion: conversion.data, conversionError: conversion.error, totalAfter, sharePreview,
-    previewError: preview.error, orphanValue: sharePreview?.fondo_huerfano ? totalAfter : 0, shareChange, whenLabel,
+    previewError: preview.error, shareChange, whenLabel,
     goToStep, backToStep, submit, chooseWithdrawMode,
   };
 }

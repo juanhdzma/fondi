@@ -1,3 +1,5 @@
+import datetime as dt
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -30,3 +32,11 @@ def db(tmp_path, monkeypatch):
     monkeypatch.setenv("DB_PATH", str(path))
     init_db()
     return str(path)
+
+
+@pytest.fixture
+def today(monkeypatch):
+    def freeze(day: str):
+        moment = dt.datetime.fromisoformat(f"{day}T12:00:00-05:00")
+        monkeypatch.setattr("app.dates.utc_now", lambda: moment)
+    return freeze

@@ -7,7 +7,7 @@
 .period-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; }
 .period-tab { border: 0; background: none; cursor: pointer; }
 .period-tabs { display: flex; gap: 16px; border-bottom: 1px solid var(--line); }
-.period-tab { margin-bottom: -1px; padding: 4px 0 8px; border-bottom: 2px solid transparent; display: inline-flex; align-items: baseline; gap: 6px; color: var(--muted); font-size: 13px; font-weight: 640; }
+.period-tab { min-height: 44px; margin-bottom: -1px; padding: 14px 0 8px; border-bottom: 2px solid transparent; display: inline-flex; align-items: baseline; gap: 6px; color: var(--muted); font-size: 13px; font-weight: 640; }
 .period-tab small { font-size: 12px; font-weight: 700; }
 .period-tab small.pos { color: var(--pos); }
 .period-tab small.neg { color: var(--neg); }

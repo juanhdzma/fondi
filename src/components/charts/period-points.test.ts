@@ -8,8 +8,8 @@ const point = (inicio: string, actual = false): PeriodPointData => ({
 });
 
 describe('toPoints', () => {
-  it('places each period at local midnight of its first day', () => {
-    expect(toPoints([point('2026-03-09')])[0].ts).toBe(new Date(2026, 2, 9).getTime());
+  it('places each period at local noon of its first day, like every other chart timestamp', () => {
+    expect(toPoints([point('2026-03-09')])[0].ts).toBe(new Date(2026, 2, 9, 12).getTime());
   });
 });
 

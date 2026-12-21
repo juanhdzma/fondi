@@ -109,10 +109,11 @@ export function App() {
         </motion.section>
         <motion.section id="tab-movimientos" className={`tab-content${tab === 'movimientos' ? ' active' : ''}`} role="tabpanel" aria-labelledby="nav-movimientos" hidden={tab !== 'movimientos'} {...revealWhen(tab === 'movimientos', quickTransition)}>
           {loadError}
-          {!(error && !S.fondo.ultima) && <Movements loading={loading} revision={revision} />}
+          {!(error && !S.fondo.ultima) && <Movements loading={loading} revision={revision} active={tab === 'movimientos'} />}
         </motion.section>
         <motion.section id="tab-admin" className={`tab-content${tab === 'admin' ? ' active' : ''}`} role="tabpanel" aria-labelledby="nav-admin" hidden={tab !== 'admin'} {...revealWhen(tab === 'admin', quickTransition)}>
-          <Admin onRefresh={reloadAfterSave} />
+          {loadError}
+          {!(error && !S.fondo.ultima) && <Admin loading={loading} onRefresh={reloadAfterSave} />}
         </motion.section>
       </main>
 

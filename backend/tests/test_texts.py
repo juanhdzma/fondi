@@ -8,7 +8,7 @@ from app.participants import build_panel, build_participantes
 from app.periods import period_labels
 from app.movements_view import build_vista
 
-from .helpers import ADMIN, aporte, db_rows
+from .helpers import ADMIN, aporte, db_rows, with_ids
 
 HIST = [{"fecha": "2026-03-02T08:43", "valor_total": 100, "precio_cuota": 1, "cuotas_circ": 100, "trm": 4000}]
 MOVS = [{"fecha": "2026-03-02T08:43", "persona": "Ana", "tipo": "aporte", "monto": 100, "precio_cuota_dia": 1, "cuotas": 100, "monto_cop": 400000, "trm_dia": 4000}]
@@ -18,6 +18,7 @@ LOG = [{"fecha": "2026-01-01", "nombre": "Ana", "accion": "agregar"}, {"fecha": 
 @pytest.mark.parametrize("today,text,stale", [
     (date(2026, 3, 2), "Actualizado hoy · última valuación 2 mar, 08:43", False),
     (date(2026, 3, 3), "Actualizado ayer · última valuación 2 mar, 08:43", False),
+    (date(2026, 3, 4), "Actualizado hace 2 días · última valuación 2 mar, 08:43", False),
     (date(2026, 3, 9), "Actualizado hace 7 días · última valuación 2 mar, 08:43", False),
     (date(2026, 3, 10), "Actualizado hace 8 días · última valuación 2 mar, 08:43", True),
 ])
@@ -30,9 +31,10 @@ def test_freshness_of_a_date_only_valuation_has_no_time():
 
 
 @pytest.mark.team
-def test_all_sends_the_freshness_computed_with_the_injected_day(client):
+def test_all_sends_the_freshness_computed_with_the_injected_day(client, today):
+    today("2026-03-12")
     client.post("/api/movimiento", headers=ADMIN, json=aporte(fecha="2026-03-02T08:43"))
-    body = client.get("/api/all?hoy=2026-03-12").json()["fondo"]["frescura"]
+    body = client.get("/api/all").json()["fondo"]["frescura"]
     assert body == {"texto": "Actualizado hace 10 días · última valuación 2 mar, 08:43", "obsoleta": True}
 
 
@@ -89,7 +91,7 @@ def test_panel_texts_for_a_closed_and_a_new_person():
     assert new["resumen"] == "0 aportes"
 
 
-@pytest.mark.parametrize("gain,closed,text", [(1, False, "Va ganando"), (-1, False, "Va perdiendo"), (0, False, "Va ganando"), (1, True, "Ganó"), (-1, True, "Perdió")])
+@pytest.mark.parametrize("gain,closed,text", [(1, False, "Va ganando"), (-1, False, "Va perdiendo"), (0, False, "Va ganando"), (0, True, "Ganó"), (1, True, "Ganó"), (-1, True, "Perdió")])
 def test_gain_label(gain, closed, text):
     assert messages.lado_etiqueta_ganancia(gain, closed) == text
 
@@ -121,19 +123,19 @@ def test_panel_points_carry_labels_and_the_span_text():
 def test_timeline_rows_are_signed_and_groups_carry_their_titles():
     movs = [MOVS[0], {**MOVS[0], "fecha": "2026-04-01", "tipo": "retiro", "monto": 10, "cuotas": -10, "monto_cop": 0, "trm_dia": 0}, {**MOVS[0], "fecha": "2026-04-02"}]
     people = build_participantes(HIST, movs, LOG)
-    view = build_vista(movs, LOG, people, date(2026, 4, 5))
+    view = build_vista(with_ids(movs), LOG, people, date(2026, 4, 5))
     assert [(g["mes"], g["titulo"], g["anio"], g["conteo"]) for g in view["grupos"]] == [("2026-04", "Abr", "2026", "2 mov."), ("2026-03", "Mar", "2026", "1 mov.")]
     april = view["grupos"][0]["items"]
     assert [(m["tipo"], m["monto_firmado"]) for m in april] == [("aporte", 100), ("retiro", -10)]
     assert set(april[0]) == {
-        "fecha", "persona", "tipo", "monto", "monto_cop", "trm_dia", "monto_firmado", "saldo_pct", "etiqueta_tipo", "cuando", "detalle",
+        "id", "fecha", "persona", "tipo", "monto", "monto_firmado", "etiqueta_tipo", "cuando", "detalle",
     }
 
 
 def test_timeline_rows_carry_their_ready_made_texts():
     movs = [MOVS[0], {**MOVS[0], "fecha": "2026-04-01", "tipo": "retiro", "monto": 50, "cuotas": -50, "precio_cuota_dia": 1, "monto_cop": 0, "trm_dia": 0}]
     people = build_participantes(HIST, movs, LOG)
-    rows = {m["tipo"]: m for g in build_vista(movs, LOG, people, date(2026, 4, 5))["grupos"] for m in g["items"]}
+    rows = {m["tipo"]: m for g in build_vista(with_ids(movs), LOG, people, date(2026, 4, 5))["grupos"] for m in g["items"]}
     assert (rows["aporte"]["etiqueta_tipo"], rows["aporte"]["cuando"]) == ("Aporte", "2 mar, 08:43")
     assert rows["aporte"]["detalle"] == "$ 400.000 · TRM 4.000"
     assert (rows["retiro"]["cuando"], rows["retiro"]["detalle"]) == ("1 abr", "Retiró 50,00% de su saldo")
@@ -141,3 +143,14 @@ def test_timeline_rows_carry_their_ready_made_texts():
 
 def test_a_contribution_without_cop_or_rate_shows_dashes():
     assert messages.movimiento_detalle("aporte", None, 0, 0) == "— · TRM —"
+
+
+def test_a_closed_participant_reports_the_date_of_the_last_withdrawal():
+    movs = [
+        MOVS[0],
+        {**MOVS[0], "fecha": "2026-03-10", "tipo": "retiro", "monto": 40, "cuotas": -40, "monto_cop": 0, "trm_dia": 0},
+        {**MOVS[0], "fecha": "2026-03-20", "tipo": "retiro", "monto": 60, "cuotas": -60, "monto_cop": 0, "trm_dia": 0},
+    ]
+    panel = build_panel("Ana", HIST, movs, LOG, None, date(2026, 4, 5))
+    assert panel["estado"] == "cerrado"
+    assert panel["aviso"]["titulo"] == "Retiró todo su dinero el 20 mar."

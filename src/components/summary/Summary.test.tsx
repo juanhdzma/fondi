@@ -7,7 +7,7 @@ const summary: FundSummary = {
   ...EMPTY_SUMMARY, tiene_valuacion: true, valor_total: 1100, valor_cop: 4400000, precio_cuota: 1.1, aportado: 1000, ganancia: 100, ganancia_pct: 10,
   ganancia_cop: 400000, ganancia_cop_pct: 10, series: { aportado: [1000], ganancia: [0, 100], ganancia_cop: [0, 400000], precio_cuota: [1, 1.1] },
   participantes: [{ nombre: 'Ana', cuotas: 600, participacion_pct: 60, valor_actual: 660, valor_cop: 2640000, ganancia_pct: 10, ganancia_cop_pct: 10, ganancia_monto: 60, serie_ganancia: [0, 60], activo: true }],
-  oculto_pct: 40, pasos: { hay_participantes: true, hay_movimientos: true },
+  oculto_pct: 40, pasos: [],
 };
 
 beforeEach(() => {
@@ -22,8 +22,8 @@ beforeEach(() => {
   S.resumen = summary;
   S.hero = {
     '1M': { ...EMPTY_HERO_RANGE, cambio_pct: 5, cambio_cop_pct: 6, puntos: [
-      { fecha: '2026-03-01', eje: '2026-03-01', ganancia_periodo: 0, cambio_pct: null, cambio_cop_pct: null },
-      { fecha: '2026-03-10', eje: '2026-03-10', ganancia_periodo: 100, cambio_pct: 5, cambio_cop_pct: 6 },
+      { fecha: '2026-03-01', eje: '2026-03-01', ganancia_periodo: 0, cambio_pct: null },
+      { fecha: '2026-03-10', eje: '2026-03-10', ganancia_periodo: 100, cambio_pct: 5 },
     ], spots: { usd: { min: 1000, max: 1200, at: 50 }, cop: null, trm: null } },
   };
 });
@@ -39,7 +39,11 @@ describe('Summary', () => {
   });
 
   it('guides the setup when there is no valuation yet, marking the steps the backend reports as done', () => {
-    S.resumen = { ...EMPTY_SUMMARY, pasos: { hay_participantes: true, hay_movimientos: false } };
+    S.resumen = { ...EMPTY_SUMMARY, pasos: [
+      { etiqueta: 'Agregar participantes', hecho: true },
+      { etiqueta: 'Registrar los primeros aportes', hecho: false },
+      { etiqueta: 'Registrar el valor del fondo', hecho: false },
+    ] };
     const html = render();
     expect(html).toContain('Configura el fondo en 3 pasos');
     expect(html).toMatch(/class="done"><span class="setup-dot"[^>]*>.*?<\/span><span>Agregar participantes/);

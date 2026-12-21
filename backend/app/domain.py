@@ -17,9 +17,15 @@ MAX_COP = 1e16
 MAX_TRM = 1e9
 MAX_CUOTAS = 1e15
 TRM_FALLBACK = 1.0
+COP_COHERENCE_TOLERANCE = 0.01
+COP_COHERENCE_MIN = 1.0
 
 TIPOS = ("aporte", "retiro")
-TIPO_LABELS = {"aporte": ("Aporte", "Aportes"), "retiro": ("Retiro", "Retiros")}
+TIPO_DEFAULT = "aporte"
+TIPO_FLAGS = {
+    "aporte": {"requiere_conversion": True, "permite_retiro_total": False},
+    "retiro": {"requiere_conversion": False, "permite_retiro_total": True},
+}
 ACCIONES = ("agregar", "quitar", "ocultar", "mostrar")
 ENUM_COLUMNS = {"tipo": TIPOS, "accion": ACCIONES}
 
@@ -43,13 +49,16 @@ COLUMN_BOUNDS = {
 
 MOVEMENT_PERIODS = (
     ("todo", "Todo el historial", None),
-    ("30d", "Últimos 30 días", 30),
-    ("3m", "Últimos 3 meses", 91),
-    ("6m", "Últimos 6 meses", 182),
-    ("1a", "Último año", 365),
+    ("30d", "Últimos 30 días", ("days", 30)),
+    ("3m", "Últimos 3 meses", ("months", 3)),
+    ("6m", "Últimos 6 meses", ("months", 6)),
+    ("1a", "Último año", ("months", 12)),
 )
-MOVEMENT_PERIOD_DAYS = {value: days for value, _, days in MOVEMENT_PERIODS}
+MOVEMENT_PERIOD_CUTOFFS = {value: cutoff for value, _, cutoff in MOVEMENT_PERIODS}
+MOVEMENT_PERIOD_DEFAULT = "todo"
+MOVEMENT_TYPE_ALL = "all"
 CHART_PERIODS = (("week", "Semana"), ("month", "Mes"), ("year", "Año"))
+CHART_PERIOD_DEFAULT = "month"
 
 HERO_DEFAULT_RANGE = "1M"
 
@@ -90,9 +99,10 @@ def check_bound(value: float, column: str) -> None:
         raise DomainError(messages.must_be_at_most(bound["le"]))
 
 
-def check_enum(value: str, column: str) -> str:
+def check_enum(value: str, column: str, label: str | None = None) -> str:
     if value not in ENUM_COLUMNS[column]:
-        raise DomainError(messages.must_be_one_of(ENUM_COLUMNS[column]))
+        text = messages.must_be_one_of(ENUM_COLUMNS[column])
+        raise DomainError(f"{label}: {text}" if label else text)
     return value
 
 
@@ -113,11 +123,11 @@ def calcular_movimiento(
 
     valor_antes = valor_fondo + monto if tipo == "retiro" else valor_fondo - monto
     if valor_antes < 0:
-        raise DomainError("El valor del fondo después no puede ser menor que el aporte")
+        raise DomainError(messages.valor_despues_menor())
 
     precio_antes = _precio(valor_antes, cuotas_actuales)
     if precio_antes <= 0:
-        raise DomainError("No se puede calcular una cuota con valor cero")
+        raise DomainError(messages.cuota_valor_cero())
 
     cuotas = monto / precio_antes
     if tipo == "retiro":
@@ -136,7 +146,7 @@ def _validate_cuotas(*cuotas: float) -> None:
 # del retiro sale de monto / cuotas y los que se quedan toman valor_fondo / cuotas restantes.
 def _retiro_total(monto, valor_fondo, cuotas_actuales, cuotas_persona):
     if not _has_cuotas(cuotas_persona):
-        raise DomainError("No tiene cuotas para retirar")
+        raise DomainError(messages.sin_cuotas_para_retirar())
     cuotas_nuevas = cuotas_actuales - cuotas_persona
     if not _has_cuotas(cuotas_nuevas):
         cuotas_nuevas = 0
@@ -147,16 +157,14 @@ def _retiro_total(monto, valor_fondo, cuotas_actuales, cuotas_persona):
 
 def validate_retiro_total(tipo: str, retiro_total: bool) -> None:
     if retiro_total and tipo != "retiro":
-        raise DomainError("Retiro total solo aplica a un retiro")
+        raise DomainError(messages.retiro_total_solo_retiro())
 
 
 # Un retiro por más cuotas de las que la persona tiene la deja en negativo y, al ser el log
 # append-only, solo se corrige exportando y reimportando el xlsx.
 def validate_saldo(persona: str, cuotas_persona: float, cuotas_movimiento: float) -> None:
     if cuotas_movimiento < 0 and cuotas_persona + cuotas_movimiento < -TOLERANCIA_CUOTAS:
-        raise DomainError(
-            f"{persona} tiene {cuotas_persona:.4f} cuotas y el retiro pide {-cuotas_movimiento:.4f}"
-        )
+        raise DomainError(messages.saldo_insuficiente(persona, cuotas_persona, -cuotas_movimiento))
 
 
 @dataclass(frozen=True)
@@ -169,7 +177,7 @@ class ValuacionCalculada:
 def calcular_valuacion(valor_total: float, cuotas_circ: float, tiene_historial: bool) -> ValuacionCalculada:
     if not _has_cuotas(cuotas_circ):
         if tiene_historial:
-            raise DomainError("No hay cuotas en circulación — registra primero un aporte")
+            raise DomainError(messages.sin_cuotas_en_circulacion())
         cuotas_circ = valor_total
     _validate_cuotas(cuotas_circ)
     return ValuacionCalculada(_precio(valor_total, cuotas_circ), cuotas_circ)
@@ -178,18 +186,18 @@ def calcular_valuacion(valor_total: float, cuotas_circ: float, tiene_historial: 
 def clean_name(value: str) -> str:
     name = value.strip()
     if not name:
-        raise DomainError("no puede estar vacío")
+        raise DomainError(messages.nombre_vacio())
     if len(name) > NAME_MAX_LENGTH:
-        raise DomainError(f"no puede pasar de {NAME_MAX_LENGTH} caracteres")
+        raise DomainError(messages.nombre_largo(NAME_MAX_LENGTH))
     if any(unicodedata.category(c) in ("Cc", "Cf") for c in name):
-        raise DomainError("no puede tener caracteres de control")
+        raise DomainError(messages.nombre_con_control())
     return unicodedata.normalize("NFC", name)
 
 
 # El COP de un aporte es su costo: sin él la ganancia en pesos no se puede calcular.
 def validate_aporte_cop(tipo: str, monto_cop: float) -> None:
     if tipo == "aporte" and monto_cop <= 0:
-        raise DomainError("Un aporte necesita un monto en COP mayor que 0")
+        raise DomainError(messages.aporte_sin_cop())
 
 
 def validate_aporte_conversion(tipo: str, monto_cop: float, trm_dia: float) -> None:
@@ -203,6 +211,8 @@ def cop_del_movimiento(tipo: str, monto: float, monto_cop: float, trm_dia: float
     if tipo == "retiro":
         return monto * trm, trm
     if monto_cop > 0 and trm_dia > 0:
+        if abs(monto_cop - monto * trm_dia) > max(COP_COHERENCE_MIN, monto_cop * COP_COHERENCE_TOLERANCE):
+            raise DomainError(messages.conversion_incoherente())
         return monto_cop, trm_dia
     if monto_cop > 0:
         return monto_cop, monto_cop / monto
@@ -229,6 +239,10 @@ def period_gain_pct(start_gain: float, end_gain: float, end_value: float):
     gained = end_gain - start_gain
     capital = end_value - gained
     return gained / capital * 100 if capital > 0 else None
+
+
+def latest_positive_trm(historial: list[dict]) -> float | None:
+    return next((h["trm"] for h in reversed(sorted(historial, key=lambda row: row["fecha"])) if h["trm"] > 0), None)
 
 
 def resolve_write_trm(sent: float | None, last: float | None) -> float:

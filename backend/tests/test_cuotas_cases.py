@@ -15,7 +15,7 @@ def run(case):
 
 
 @pytest.mark.parametrize("case", CASES, ids=lambda c: c["name"])
-def test_backend_matches_shared_cases(case):
+def test_calculation_matches_the_reference_cases(case):
     if case.get("error"):
         with pytest.raises(DomainError):
             run(case)

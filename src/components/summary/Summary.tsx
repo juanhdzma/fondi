@@ -5,7 +5,7 @@ import { staggered, reveal } from '../../theme/motion';
 import { compact, COP, fmt0, fmtN, fmtN0, fmtQuotaUsd, fmtSigned, fmtSignedPct } from '../../utils/format';
 import { fmtDateShort } from '../../utils/dates';
 import { gainPhrase } from '../../utils/gain-phrase';
-import { tone } from '../../utils/tone';
+import { tone, toneColor } from '../../utils/tone';
 import { cssVar, useTheme } from '../../theme/theme';
 import { HeroChart } from '../charts/HeroChart';
 import { withTimestamps, type HeroPoint } from '../charts/hero-series';
@@ -43,14 +43,7 @@ export function Summary({ loading, trmCached, onGoAdmin }: { loading: boolean; t
     return (
       <>
         <PageHeading title="Resumen" />
-        <SetupSteps
-          steps={[
-            { label: 'Agregar participantes', done: resumen.pasos.hay_participantes },
-            { label: 'Registrar los primeros aportes', done: resumen.pasos.hay_movimientos },
-            { label: 'Registrar el valor del fondo', done: false },
-          ]}
-          onAction={onGoAdmin}
-        />
+        <SetupSteps steps={resumen.pasos} onAction={onGoAdmin} />
       </>
     );
   }
@@ -74,8 +67,8 @@ export function Summary({ loading, trmCached, onGoAdmin }: { loading: boolean; t
   const { series } = resumen;
   const totals = [
     { label: 'Aportado', value: fmt0(resumen.aportado), tone: '', pct: null, series: series.aportado, color: colors.muted },
-    { label: 'Ganancia USD', value: fmtSigned(resumen.ganancia, fmt0), tone: tone(resumen.ganancia), pct: resumen.ganancia_pct, series: series.ganancia, color: resumen.ganancia >= 0 ? colors.pos : colors.neg },
-    { label: 'Ganancia COP', value: fmtSigned(resumen.ganancia_cop, COP), tone: tone(resumen.ganancia_cop), pct: resumen.ganancia_cop_pct, series: series.ganancia_cop, color: resumen.ganancia_cop >= 0 ? colors.pos : colors.neg },
+    { label: 'Ganancia USD', value: fmtSigned(resumen.ganancia, fmt0), tone: tone(resumen.ganancia), pct: resumen.ganancia_pct, series: series.ganancia, color: toneColor(resumen.ganancia, colors) },
+    { label: 'Ganancia COP', value: fmtSigned(resumen.ganancia_cop, COP), tone: tone(resumen.ganancia_cop), pct: resumen.ganancia_cop_pct, series: series.ganancia_cop, color: toneColor(resumen.ganancia_cop, colors) },
     { label: 'Valor de la cuota', value: fmtQuotaUsd(resumen.precio_cuota), tone: '', pct: null, series: series.precio_cuota, color: colors.muted },
   ];
 

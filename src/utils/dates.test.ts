@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fmtDateShort, greeting, localNow, normDate, todayLocal } from './dates';
+import { fmtDateShort, greeting, localNow, todayLocal } from './dates';
 
 describe('greeting', () => {
   it('depends on the local hour', () => {
@@ -30,24 +30,13 @@ describe('todayLocal', () => {
   });
 });
 
-describe('normDate', () => {
-  it.each([
-    ['2026-06-16 8:43', '2026-06-16T08:43'],
-    ['2026-06-14T17:56', '2026-06-14T17:56'],
-    ['2026-06-14T17:56:30', '2026-06-14T17:56'],
-    ['2026-06-14', '2026-06-14'],
-    ['', ''],
-    [null, ''],
-    [undefined, ''],
-    ['not a date', 'not a date'],
-  ])('normalizes %j to %j', (input, expected) => {
-    expect(normDate(input)).toBe(expected);
-  });
-});
-
 describe('fmtDateShort', () => {
   it('formats a real date ignoring the time', () => {
     expect(fmtDateShort('2026-06-14T17:56')).toBe('14 jun');
+  });
+
+  it.each(['2026-06-16 8:43', '2026-06-16T08:43:30', '2026-06-16'])('reads the day of %s, including legacy rows with a one-digit hour', input => {
+    expect(fmtDateShort(input)).toBe('16 jun');
   });
 
   it('degrades on empty or invalid dates instead of printing Invalid Date', () => {

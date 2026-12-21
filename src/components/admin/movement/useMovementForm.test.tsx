@@ -1,0 +1,143 @@
+// @vitest-environment jsdom
+import { act, cleanup, renderHook } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { EMPTY_META, S, type Participant } from '../../../state/state';
+import { fmtN } from '../../../utils/format';
+import { useAdminActions } from '../shared/useAdminActions';
+import { useMovementForm } from './useMovementForm';
+
+const api = vi.hoisted(() => ({
+  postMovimiento: vi.fn(async () => ({ ok: true, message: 'Aporte guardado' })),
+  fetchMovementPreview: vi.fn(),
+  fetchConversionPreview: vi.fn(),
+}));
+
+vi.mock('../../../api/backend', () => ({ ...api, currentTrm: () => 4000 }));
+
+const APORTE = { valor: 'aporte', etiqueta: 'Aporte', etiqueta_filtro: 'Aportes', requiere_conversion: true, permite_retiro_total: false };
+const RETIRO = { valor: 'retiro', etiqueta: 'Retiro', etiqueta_filtro: 'Retiros', requiere_conversion: false, permite_retiro_total: true };
+
+const person = (nombre: string, monto: number): Participant => ({
+  nombre, activo: true, oculto: false, elegible: true, cuotas: monto, valor_actual: monto, posicion: 0,
+  retiro_total: { monto, valor_total_despues: 1100 - monto },
+});
+
+function mount() {
+  const onRefresh = vi.fn(async () => {});
+  const hook = renderHook(() => {
+    const actions = useAdminActions(onRefresh);
+    return { actions, form: useMovementForm(actions, 'key') };
+  });
+  return { ...hook, onRefresh };
+}
+
+beforeEach(() => {
+  S.meta = { ...EMPTY_META, tipo_defecto: 'aporte', tipos: [APORTE, RETIRO] };
+  S.participantes = [person('Ana', 660), person('Beto', 330)];
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 5, 1, 10, 30) });
+  api.postMovimiento.mockClear();
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+describe('useMovementForm', () => {
+  it('starts as the default type of the backend, with the first eligible person', () => {
+    const { result } = mount();
+    expect(result.current.form.type).toBe('aporte');
+    expect(result.current.form.needsConversion).toBe(true);
+    expect(result.current.form.selectedPerson).toBe('Ana');
+  });
+
+  it('"Retirar todo" fills the amount and the fund value from what the backend computed for that person', () => {
+    const { result } = mount();
+    act(() => result.current.form.selectType('retiro'));
+    act(() => result.current.form.chooseWithdrawMode('all'));
+    expect(result.current.form.usd).toBe(fmtN(660));
+    expect(result.current.form.fundAfter).toBe(fmtN(440));
+    expect(result.current.form.totalWithdrawal).toBe(true);
+  });
+
+  it('choosing another person drops the total withdrawal and its amounts: they were Ana\'s, not Beto\'s', () => {
+    const { result } = mount();
+    act(() => result.current.form.selectType('retiro'));
+    act(() => result.current.form.chooseWithdrawMode('all'));
+    act(() => result.current.form.selectPerson('Beto'));
+    expect(result.current.form.withdrawAll).toBe(false);
+    expect(result.current.form.totalWithdrawal).toBe(false);
+    expect(result.current.form.usd).toBe('');
+    expect(result.current.form.fundAfter).toBe('');
+  });
+
+  it('keeps the typed amounts when the same person is chosen again', () => {
+    const { result } = mount();
+    act(() => result.current.form.setUsd('100'));
+    act(() => result.current.form.selectPerson('Ana'));
+    expect(result.current.form.usd).toBe('100');
+  });
+
+  it('switching away from a withdrawal clears the total withdrawal so coming back does not resurrect it', () => {
+    const { result } = mount();
+    act(() => result.current.form.selectType('retiro'));
+    act(() => result.current.form.chooseWithdrawMode('all'));
+    act(() => result.current.form.selectType('aporte'));
+    act(() => result.current.form.selectType('retiro'));
+    expect(result.current.form.withdrawAll).toBe(false);
+    expect(result.current.form.usd).toBe('');
+  });
+
+  it('sends the typed contribution, lets the backend stamp the time and starts over after saving', async () => {
+    const { result, onRefresh } = mount();
+    act(() => {
+      result.current.form.setUsd('100');
+      result.current.form.setCop('400000');
+      result.current.form.setFundAfter('1.100');
+    });
+    await act(() => result.current.form.submit());
+
+    expect(api.postMovimiento).toHaveBeenCalledWith({
+      persona: 'Ana', tipo: 'aporte', monto: 100, monto_cop: 400000, fondo: { valor_total: 1100, trm: 4000 }, retiro_total: false,
+    }, 'key');
+    expect(onRefresh).toHaveBeenCalled();
+    expect(result.current.form.usd).toBe('');
+    expect(result.current.form.fundAfter).toBe('');
+    expect(result.current.form.step).toBe(1);
+  });
+
+  it('sends the custom date and forgets it after saving', async () => {
+    const { result } = mount();
+    act(() => {
+      result.current.form.setUsd('100');
+      result.current.form.setCop('400000');
+      result.current.form.setFundAfter('1.100');
+      result.current.form.pick.setMode('custom');
+    });
+    await act(() => result.current.form.submit());
+
+    expect(api.postMovimiento).toHaveBeenCalledWith(expect.objectContaining({ fecha: '2026-06-01T10:30' }), 'key');
+    expect(result.current.form.pick.mode).toBe('now');
+  });
+
+  it('refuses to save while the custom date is empty', async () => {
+    const { result } = mount();
+    act(() => {
+      result.current.form.setUsd('100');
+      result.current.form.setCop('400000');
+      result.current.form.setFundAfter('1.100');
+      result.current.form.pick.setMode('custom');
+    });
+    act(() => result.current.form.pick.setDate(''));
+    await act(() => result.current.form.submit());
+
+    expect(api.postMovimiento).not.toHaveBeenCalled();
+    expect(result.current.actions.statuses.movement).toEqual({ message: 'Selecciona una fecha', tone: 'err' });
+  });
+
+  it('asks for the missing amount before calling the backend', async () => {
+    const { result } = mount();
+    await act(() => result.current.form.submit());
+    expect(api.postMovimiento).not.toHaveBeenCalled();
+    expect(result.current.actions.statuses.movement?.message).toBe('Ingresa el monto en USD');
+  });
+});

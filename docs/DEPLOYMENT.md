@@ -43,7 +43,7 @@ volumes:
 
 - The `proxy` network must already exist, and the proxy must route to container port **8000**.
 - The container needs outbound HTTPS to `www.datos.gov.co` for the exchange rate (`GET /api/trm`, cached for an hour). Without it the app still works: the browser falls back to the last rate it saved, or 4000.
-- `TRUST_PROXY=1` makes the login rate limit count real clients from the last address in `X-Forwarded-For`, the one the proxy appends. Without it, every request carries the proxy's IP and one wrong password locks out everyone. Never set it when the port is exposed directly: the header is then client-supplied and anyone can skip the limit.
+- `TRUST_PROXY=1` makes the login rate limit count real clients from the last address in `X-Forwarded-For`, the one the proxy appends. Without it, every request carries the proxy's IP and one wrong password locks out everyone. Never set it when the port is exposed directly: the header is then client-supplied and anyone can skip the limit. With two proxies chained (for example a tunnel in front of Traefik) the last address is the inner proxy, so everyone shares one counter again and ten wrong passwords lock out the admin for five minutes: keep a single proxy hop in front of the app or accept that lockout.
 - `name: fondi_db` pins the volume name. Without it Compose prefixes the stack name (`fondi_fondi-db`), so renaming the stack creates a new, empty volume: the app comes up healthy showing a fund of zero while the history sits in the old volume. The plain `docker run -v fondi-db:/data` from the README uses a different volume than this stack; pick one.
 
 ## Exposure
@@ -97,7 +97,7 @@ That file is a full restore: Admin → Restaurar desde archivo replaces all thre
 3. Copy the snapshot over `fondi.db` inside the volume.
 4. Start the container.
 
-Import limits: the upload may be up to 5 MB (`413` above that) and 20 MB once decompressed; any other POST body is capped at that 5 MB plus a 64 KB margin. Each sheet is read in read-only mode and may have at most 100,000 rows and 30 columns. A file over a limit, a sheet with missing required columns, or a row with an invalid value aborts the import with `400` and a Spanish message naming the sheet and row, before the database is touched. The response of a successful import is `{ok, message}`; the counts are only inside `message`. Every valuation in the file needs a `precio_cuota` above 0, like every `monto`.
+Import limits: the upload may be up to 5 MB (`413` above that) and 20 MB once decompressed; any other POST body is capped at that 5 MB plus a 64 KB margin. Each sheet is read in read-only mode and may have at most 60,000 rows (about what fits in the 20 MB decompressed cap) and 30 columns. A file over a limit, a sheet with missing required columns, or a row with an invalid value aborts the import with `400` and a Spanish message naming the sheet and row, before the database is touched. The response of a successful import is `{ok, message}`; the counts are only inside `message`. Every `monto` in the file must be above 0; a valuation may have a `precio_cuota` of 0, so a worthless fund still restores.
 
 ## Separate frontend and API
 
@@ -132,11 +132,11 @@ The login rate limit is 10 failures per 5 minutes per client; IPv6 clients are c
 
 ## CI
 
-`.github/workflows/docker.yml` runs on pushes to `main`, on pull requests and on a weekly schedule (Monday, to re-run the dependency audits against new advisories; the schedule ignores the paths filter and never publishes), but the push and pull request triggers only fire when a file under `index.html`, `src/`, `public/`, `e2e/`, `backend/`, `package*.json`, `vite.config.ts`, `playwright.config.ts`, `tsconfig.json`, `Dockerfile`, `.dockerignore` or the workflow itself changes. A docs-only or `docker-compose.yml`-only push runs nothing and publishes nothing. A manual dispatch ignores that filter.
+`.github/workflows/docker.yml` runs on pushes to `main` and on a weekly schedule (Monday, to re-run the dependency audits against new advisories; the schedule ignores the paths filter and never publishes), but the push trigger only fires when a file under `index.html`, `src/`, `public/`, `e2e/`, `backend/`, `package*.json`, `vite.config.ts`, `playwright.config.ts`, `tsconfig.json`, `Dockerfile`, `.dockerignore` or the workflow itself changes. A docs-only or `docker-compose.yml`-only push runs nothing and publishes nothing. A manual dispatch ignores that filter.
 
 - **`test`**: installs the backend from `requirements-dev.lock` with `--require-hashes`, runs `pytest` and `pip-audit` on `requirements.lock`; then `npm ci`, `npm audit --audit-level=high` (dev dependencies included: the image build runs them), `vitest`, `npm run typecheck` and the Playwright e2e.
-- **`build`** (needs `test`): builds the image and smoke-tests it (`/api/health` answers, the process runs as uid `10001` and the log carries the build's `version`), running it with the same restrictions as `docker-compose.yml` (read-only root, no capabilities). `/api/health` runs a `SELECT 1`, so the smoke test and the container healthcheck notice an unreadable database. A pull request stops there. Only a push or a manual dispatch on `main` logs in to GHCR and pushes that same smoke-tested image as `:latest` and `:<commit sha>`; nothing is rebuilt for publishing. Both jobs have a 20-minute timeout.
-- A new run cancels the previous one only for pull requests; runs on `main` always finish.
+- **`build`** (needs `test`): builds the image and smoke-tests it (`/api/health` answers, the process runs as uid `10001` and the log carries the build's `version`), running it with the same restrictions as `docker-compose.yml` (read-only root, no capabilities). `/api/health` runs a `SELECT 1`, so the smoke test and the container healthcheck notice an unreadable database. Only a push or a manual dispatch on `main` logs in to GHCR and pushes that same smoke-tested image as `:latest` and `:<commit sha>`; nothing is rebuilt for publishing. Both jobs have a 20-minute timeout.
+- Runs on `main` always finish; a newer push waits for the one in progress.
 
 ## Dependency locks and base images
 

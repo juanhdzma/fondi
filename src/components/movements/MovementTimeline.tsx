@@ -1,8 +1,7 @@
 import { motion } from 'motion/react';
 import type { MovementGroup, MovementRow } from '../../state/state';
 import { staggered, reveal } from '../../theme/motion';
-import { fmt, signStr } from '../../utils/format';
-import { withOccurrenceKeys } from './occurrence-keys';
+import { fmt, fmtSigned } from '../../utils/format';
 import { tone } from '../../utils/tone';
 
 function Entry({ movement }: { movement: MovementRow }) {
@@ -10,7 +9,7 @@ function Entry({ movement }: { movement: MovementRow }) {
     <>
       <div className="timeline-row">
         <span className="timeline-who"><b>{movement.persona}</b> <span>· {movement.cuando}</span></span>
-        <b className={`timeline-amount ${tone(movement.monto_firmado)}`}><span className="sr-only">{movement.etiqueta_tipo} de </span>{signStr(movement.monto_firmado)}{fmt(movement.monto)}</b>
+        <b className={`timeline-amount ${tone(movement.monto_firmado)}`}><span className="sr-only">{movement.etiqueta_tipo} de </span>{fmtSigned(movement.monto_firmado, fmt)}</b>
       </div>
       <div className="timeline-meta">{movement.detalle}</div>
     </>
@@ -26,8 +25,8 @@ export function MovementTimeline({ groups }: { groups: MovementGroup[] }) {
         <small>{group.conteo}</small>
       </div>
       <ol className="timeline">
-        {withOccurrenceKeys(group.items).map(({ movement, key }) => (
-          <li key={key} className={`timeline-item ${movement.tipo}`}>
+        {group.items.map(movement => (
+          <li key={movement.id} className={`timeline-item ${movement.tipo}`}>
             <Entry movement={movement} />
           </li>
         ))}

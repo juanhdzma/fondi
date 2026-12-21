@@ -1,13 +1,14 @@
 import pytest
 
 from app.db import TABLES
-from app.domain import ENUM_COLUMNS
+from app.domain import COLUMN_BOUNDS, ENUM_COLUMNS
+from app.xlsx import REQUIRED_COLUMNS
 
 from .helpers import HIST_HEADER, MOV_HEADER, PART_HEADER, assert_db_empty, assert_rechazado, db_rows, import_sheets, mov_sheet
 
 HISTORIAL_ROW = ["2026-01-01", 100, 1, 100, 4000]
 RETIRO_ROW = ["2026-01-01", "Ana", "retiro", 10, 1, -10, 0, 0]
-NON_NEGATIVE = ["valor_total", "trm", "precio_cuota", "precio_cuota_dia", "monto_cop", "trm_dia"]
+NON_NEGATIVE = [column for column, bound in COLUMN_BOUNDS.items() if "ge" in bound and bound["ge"] == 0]
 
 
 def sheet_with(column, value):
@@ -28,11 +29,6 @@ def test_zero_is_accepted_in_every_non_negative_column(client, column):
     assert import_sheets(client, sheet_with(column, 0)).status_code == 200
 
 
-REQUIRED_COLUMNS = {
-    "historial_fondo": ["fecha", "valor_total", "precio_cuota", "cuotas_circ"],
-    "movimientos": ["fecha", "persona", "tipo", "monto", "cuotas"],
-    "participantes_config": ["fecha", "nombre", "accion"],
-}
 VALID_ROWS = {
     "historial_fondo": ["2026-01-01", 100, 1, 100, 4000],
     "movimientos": ["2026-01-01", "Ana", "retiro", 10, 1, -10, 0, 0],

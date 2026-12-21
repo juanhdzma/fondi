@@ -2,11 +2,13 @@ from datetime import date
 
 from app.movements_view import build_vista
 
-ROWS = [
+from .helpers import with_ids
+
+ROWS = with_ids([
     {"fecha": "2026-08-15T10:00", "persona": "Ana", "tipo": "aporte", "monto": 2.5, "precio_cuota_dia": 1, "cuotas": 2.5, "monto_cop": 10000, "trm_dia": 4000},
     {"fecha": "2026-09-14", "persona": "Sofía", "tipo": "aporte", "monto": 1500, "precio_cuota_dia": 1, "cuotas": 1500, "monto_cop": 6000000, "trm_dia": 4000},
     {"fecha": "2026-09-20", "persona": "Ana", "tipo": "retiro", "monto": 1, "precio_cuota_dia": 2, "cuotas": -0.5, "monto_cop": 0, "trm_dia": 0},
-]
+])
 LOG = [{"fecha": "2026-01-01", "nombre": n, "accion": "agregar"} for n in ("Ana", "Sofía")]
 TODAY = date(2026, 9, 26)
 
@@ -33,5 +35,17 @@ def test_groups_by_month_newest_first_and_chips_follow_position():
     result = build_vista(ROWS, LOG, [{"nombre": "Ana", "activo": True, "posicion": 1}, {"nombre": "Sofía", "activo": False, "posicion": 0}, {"nombre": "X", "activo": True, "posicion": None}], TODAY)
     assert [g["mes"] for g in result["grupos"]] == ["2026-09", "2026-08"]
     assert result["participantes"] == [{"nombre": "Sofía", "activo": False}, {"nombre": "Ana", "activo": True}]
-    assert result["grupos"][0]["items"][0]["saldo_pct"] == 20
-    assert result["grupos"][1]["items"][0]["saldo_pct"] is None
+    assert result["grupos"][0]["items"][0]["detalle"] == "Retiró 20,00% de su saldo"
+    assert result["grupos"][1]["items"][0]["detalle"] == "$ 10.000 · TRM 4.000"
+
+
+def test_movements_on_the_same_date_are_listed_newest_first():
+    rows = with_ids([{**ROWS[1], "monto": amount} for amount in (1, 2, 3)])
+    result = build_vista(rows, LOG, [], TODAY)
+    assert [item["monto"] for item in result["grupos"][0]["items"]] == [3, 2, 1]
+
+
+def test_a_months_period_counts_calendar_months_and_clamps_the_day():
+    rows = with_ids([{**ROWS[1], "fecha": day, "persona": "Ana"} for day in ("2026-02-27", "2026-02-28", "2026-05-31")])
+    result = build_vista(rows, LOG, [], date(2026, 5, 31), periodo="3m")
+    assert [item["fecha"] for group in result["grupos"] for item in group["items"]] == ["2026-05-31", "2026-02-28"]

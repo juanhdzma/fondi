@@ -1,4 +1,4 @@
-from .domain import TRM_FALLBACK
+from .domain import TRM_FALLBACK, latest_positive_trm
 
 
 def by_fecha(rows):
@@ -15,7 +15,7 @@ def daily_snapshots(historial):
 def resolve_trm(sent, historial):
     if sent is not None and sent > 0:
         return sent
-    return next((h["trm"] for h in reversed(by_fecha(historial)) if h["trm"] > 0), TRM_FALLBACK)
+    return latest_positive_trm(historial) or TRM_FALLBACK
 
 
 def group_by_person(movimientos):
@@ -59,6 +59,12 @@ def cumulative(movs, snapshots, cop_of):
             usd += signed(m, m["monto"])
             cop += signed(m, cop_of(m))
         yield h, shares, usd, cop
+
+
+def person_totals(movs):
+    contributed = sum(m["monto"] for m in movs if m["tipo"] == "aporte")
+    withdrawn = sum(m["monto"] for m in movs if m["tipo"] == "retiro")
+    return contributed, withdrawn
 
 
 def returns(movs, price, trm):

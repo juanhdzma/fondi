@@ -5,24 +5,27 @@ import { MovementForm } from './MovementForm';
 import type { MovementFormState } from './useMovementForm';
 
 const preview: MovementPreview = {
-  precio_antes: 1, cuotas: 50, precio_despues: 1.1, cambio_precio_pct: 10, participacion_antes_pct: 0, participacion_despues_pct: 33.3, fondo_huerfano: false,
+  precio_antes: 1, cuotas: 50, precio_despues: 1.1, cambio_precio_pct: 10, participacion_antes_pct: 0, participacion_despues_pct: 33.3, aviso: null, nota: null,
 };
 
-const pick = { mode: 'now', setMode: () => {}, date: '2026-03-02', setDate: () => {}, time: '09:00', setTime: () => {}, fecha: undefined } as const;
+const APORTE = { valor: 'aporte', etiqueta: 'Aporte', etiqueta_filtro: 'Aportes', requiere_conversion: true, permite_retiro_total: false };
+const RETIRO = { valor: 'retiro', etiqueta: 'Retiro', etiqueta_filtro: 'Retiros', requiere_conversion: false, permite_retiro_total: true };
+
+const pick = { mode: 'now', setMode: () => {}, date: '2026-03-02', setDate: () => {}, time: '09:00', setTime: () => {}, fecha: undefined, error: '', reset: () => {} } as const;
 
 function form(over: Partial<MovementFormState> = {}): MovementFormState {
   const noop = () => {};
   return {
-    step: 1, type: 'aporte', setType: noop, withdrawAll: false, setPerson: noop, usd: '', setUsd: noop, cop: '', setCop: noop, exchangeRate: '', setExchangeRate: noop,
+    step: 1, type: 'aporte', typeInfo: APORTE, needsConversion: true, selectType: noop, withdrawAll: false, selectPerson: noop, usd: '', setUsd: noop, cop: '', setCop: noop, exchangeRate: '', setExchangeRate: noop,
     conversionMode: 'cop', setConversionMode: noop, fundAfter: '', setFundAfter: noop, pick, eligible: [{ nombre: 'Ana' }, { nombre: 'Beto' }],
-    selectedPerson: 'Ana', participantBalance: 660, personShares: 600, canWithdrawAll: true, totalWithdrawal: false, amountUsd: 100, todayTrm: 4000,
-    conversion: null, conversionError: '', totalAfter: 1100, sharePreview: null, previewError: '', orphanValue: 0, shareChange: null, whenLabel: 'Ahora',
+    selectedPerson: 'Ana', participantBalance: 660, canWithdrawAll: true, totalWithdrawal: false, amountUsd: 100, todayTrm: 4000,
+    conversion: null, conversionError: '', totalAfter: 1100, sharePreview: null, previewError: '', shareChange: null, whenLabel: 'Ahora',
     goToStep: async () => {}, backToStep: noop, submit: async () => {}, chooseWithdrawMode: noop, ...over,
   } as unknown as MovementFormState;
 }
 
 beforeEach(() => {
-  S.meta = { ...EMPTY_META, tipos: [{ valor: 'aporte', etiqueta: 'Aporte', etiqueta_filtro: 'Aportes' }, { valor: 'retiro', etiqueta: 'Retiro', etiqueta_filtro: 'Retiros' }] };
+  S.meta = { ...EMPTY_META, tipos: [APORTE, RETIRO] };
 });
 
 const render = (state: MovementFormState, busy = false) => renderToStaticMarkup(<MovementForm form={state} busy={busy} />);
@@ -55,16 +58,20 @@ describe('MovementForm', () => {
   });
 
   it('step 2 of a withdrawal offers withdrawing everything only when the backend allows it', () => {
-    const html = render(form({ step: 2, type: 'retiro' }));
+    const html = render(form({ step: 2, type: 'retiro', typeInfo: RETIRO, needsConversion: false }));
     expect(html).toContain('Retirar todo');
     expect(html).not.toContain('Conversión del aporte');
-    expect(render(form({ step: 2, type: 'retiro', canWithdrawAll: false }))).not.toContain('Retirar todo');
+    expect(render(form({ step: 2, type: 'retiro', typeInfo: RETIRO, needsConversion: false, canWithdrawAll: false }))).not.toContain('Retirar todo');
   });
 
-  it('step 2 of a total withdrawal explains the shares that will be burned', () => {
-    const html = render(form({ step: 2, type: 'retiro', withdrawAll: true, totalWithdrawal: true }));
+  it('step 2 of a total withdrawal shows the note the backend wrote about the burned shares', () => {
+    const nota = 'Se retiran sus 600,0000 cuotas. Saldo estimado: US$ 660,00; pon lo que recibió de verdad.';
+    const html = render(form({
+      step: 2, type: 'retiro', typeInfo: RETIRO, needsConversion: false, withdrawAll: true, totalWithdrawal: true,
+      sharePreview: { ...preview, nota },
+    }));
     expect(html).toContain('Monto recibido (USD)');
-    expect(html).toContain('Se retiran sus 600,00 cuotas. Saldo estimado: US$ 660,00');
+    expect(html).toContain(nota);
   });
 
   it('step 3 prints the receipt with the figures from the previews', () => {
@@ -81,7 +88,7 @@ describe('MovementForm', () => {
   });
 
   it('step 3 shows a total withdrawal as such and warns when nobody keeps shares', () => {
-    const html = render(form({ step: 3, type: 'retiro', totalWithdrawal: true, sharePreview: { ...preview, cuotas: -600, fondo_huerfano: true }, orphanValue: 50 }));
+    const html = render(form({ step: 3, type: 'retiro', totalWithdrawal: true, sharePreview: { ...preview, cuotas: -600, aviso: 'No queda nadie con cuotas: los US$ 50,00 del fondo los toma el próximo aporte.' } }));
     expect(html).toContain('<b>RETIRO TOTAL</b>');
     expect(html).toContain('−600,00 (todas)');
     expect(html).toContain('No queda nadie con cuotas: los US$ 50,00 del fondo los toma el próximo aporte.');

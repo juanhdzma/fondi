@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { motion } from 'motion/react';
 import { S, type ConversionPreview } from '../../../state/state';
 import { typeFormOptions } from '../../../utils/movement-types';
-import { COP, fmt, fmtN, fmtPct, fmtQuota } from '../../../utils/format';
+import { COP, fmt, fmtN, fmtPct, fmtQuota, fmtSigned } from '../../../utils/format';
 import { staggered, reveal } from '../../../theme/motion';
 import { Icon } from '../../common/Icon';
 import { ParticipantPicker } from '../../common/ParticipantPicker';
@@ -55,33 +55,33 @@ function Stepper({ form }: { form: MovementFormState }) {
 }
 
 function WhoStep({ form }: { form: MovementFormState }) {
-  const { eligible, selectedPerson, setPerson, participantBalance, type, setType } = form;
+  const { eligible, selectedPerson, selectPerson, participantBalance, type, selectType } = form;
   return (
     <div className="movement-form-grid">
       <div className="form-group">
         <div className="form-label" id="lbl-persona">Participante</div>
-        <ParticipantPicker names={eligible.map(participant => participant.nombre)} value={selectedPerson} onChange={setPerson} labelledBy="lbl-persona" />
+        <ParticipantPicker names={eligible.map(participant => participant.nombre)} value={selectedPerson} onChange={selectPerson} labelledBy="lbl-persona" />
         <div className="form-hint">{selectedPerson ? `Saldo actual: ${fmt(participantBalance)}` : 'No hay participantes visibles activos.'}</div>
       </div>
       <div className="form-group">
         <div className="form-label" id="lbl-tipo">Tipo</div>
-        <Segmented variant="tipo" options={typeFormOptions(S.meta.tipos)} value={type} onChange={setType} layoutId="movement-type" labelledBy="lbl-tipo" />
+        <Segmented variant="tipo" options={typeFormOptions(S.meta.tipos)} value={type} onChange={selectType} layoutId="movement-type" labelledBy="lbl-tipo" />
       </div>
     </div>
   );
 }
 
 function AmountsStep({ form }: { form: MovementFormState }) {
-  const { selectedPerson, type, personShares, canWithdrawAll, withdrawAll, chooseWithdrawMode, totalWithdrawal, usd, setUsd, participantBalance,
+  const { selectedPerson, type, typeInfo, needsConversion, canWithdrawAll, withdrawAll, chooseWithdrawMode, totalWithdrawal, usd, setUsd, participantBalance,
     conversionMode, setConversionMode, cop, setCop, exchangeRate, setExchangeRate, fundAfter, setFundAfter,
     sharePreview, previewError, amountUsd, conversion, conversionError, todayTrm } = form;
-  const trmHint = type === 'retiro' ? '' : contributionRateHint({ conversionMode, amountUsd, conversion, conversionError, todayTrm });
+  const trmHint = needsConversion ? contributionRateHint({ conversionMode, amountUsd, conversion, conversionError, todayTrm }) : '';
   const hint = movementHint(sharePreview, previewError);
   const lastValue = S.fondo.ultima?.valor_total;
   return (
     <>
       <p className="step-context">{selectedPerson} · {typeLabel(type)}</p>
-      {type === 'retiro' && canWithdrawAll && (
+      {typeInfo?.permite_retiro_total && canWithdrawAll && (
         <div className="form-group">
           <div className="form-label" id="lbl-retiro">Cuánto retira</div>
           <Segmented options={WITHDRAW_OPTIONS} value={withdrawAll ? 'all' : 'partial'} onChange={chooseWithdrawMode} layoutId="withdraw-mode" labelledBy="lbl-retiro" />
@@ -90,9 +90,9 @@ function AmountsStep({ form }: { form: MovementFormState }) {
       <div className="form-group">
         <label className="form-label" htmlFor="f-monto">{totalWithdrawal ? 'Monto recibido (USD)' : 'Monto (USD)'}</label>
         <MoneyInput id="f-monto" value={usd} onChange={setUsd} />
-        {totalWithdrawal && <div className="form-hint">Se retiran sus {fmtN(personShares)} cuotas. Saldo estimado: {fmt(participantBalance)}; pon lo que recibió de verdad.</div>}
+        {totalWithdrawal && sharePreview?.nota && <div className="form-hint">{sharePreview.nota}</div>}
       </div>
-      {type === 'aporte' && (
+      {needsConversion && (
         <div className="form-group conversion-group">
           <div className="conversion-controls">
             <div>
@@ -119,7 +119,7 @@ function AmountsStep({ form }: { form: MovementFormState }) {
 }
 
 function ConfirmStep({ form }: { form: MovementFormState }) {
-  const { sharePreview, type, totalWithdrawal, whenLabel, selectedPerson, amountUsd, conversion, totalAfter, shareChange, orphanValue, pick } = form;
+  const { sharePreview, type, totalWithdrawal, whenLabel, selectedPerson, amountUsd, conversion, totalAfter, shareChange, pick } = form;
   if (!sharePreview) return null;
   return (
     <>
@@ -133,11 +133,11 @@ function ConfirmStep({ form }: { form: MovementFormState }) {
         <div className="receipt-row"><span>Fondo después</span><span>{fmt(totalAfter)}</span></div>
         <hr />
         <div className="receipt-row"><span>Precio de cuota</span><span>{fmtQuota(sharePreview.precio_antes)}</span></div>
-        <div className="receipt-row"><span>Cuotas</span><b>{sharePreview.cuotas >= 0 ? '+' : '−'}{fmtN(Math.abs(sharePreview.cuotas))}{totalWithdrawal ? ' (todas)' : ''}</b></div>
+        <div className="receipt-row"><span>Cuotas</span><b>{fmtSigned(sharePreview.cuotas, fmtN)}{totalWithdrawal ? ' (todas)' : ''}</b></div>
         {shareChange && <div className="receipt-row"><span>Participación</span><b>{fmtPct(shareChange.antes)}% → {fmtPct(shareChange.despues)}%</b></div>}
         <div className="receipt-row"><span>Nueva cuota</span><span>{fmtQuota(sharePreview.precio_despues)}</span></div>
       </div>
-      {orphanValue > 0 && <div className="form-hint notice" role="status">No queda nadie con cuotas: los {fmt(orphanValue)} del fondo los toma el próximo aporte.</div>}
+      {sharePreview.aviso && <div className="form-hint notice" role="status">{sharePreview.aviso}</div>}
       <DateTimeField pick={pick} />
     </>
   );

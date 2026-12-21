@@ -5,7 +5,10 @@ from .dates import LONG_MONTHS, SHORT_MONTHS, short_date
 from .domain import CHART_PERIODS, period_gain_pct
 
 RECENT_PERIODS = 12
-UNREAD_FIELDS = ("aportado_cop", "trm", "periodo_cop_pct", "span")
+PUBLIC_POINT_FIELDS = (
+    "valor", "invertido", "inicio", "etiqueta", "etiqueta_larga", "etiqueta_actual", "span_texto",
+    "periodo", "periodo_cop", "periodo_pct", "aporte", "first", "gap", "actual",
+)
 GRAINS = tuple(value for value, _ in CHART_PERIODS)
 PERIOD_LIMIT = {"week": RECENT_PERIODS, "month": RECENT_PERIODS, "year": None}
 

@@ -1,18 +1,18 @@
 import pytest
 
 from app.domain import (
-    AVISO_CUOTAS_DIFERENCIA, ENUM_COLUMNS, DomainError, build_avisos, check_bound, check_enum,
+    AVISO_CUOTAS_DIFERENCIA, COLUMN_BOUNDS, ENUM_COLUMNS, DomainError, build_avisos, check_bound, check_enum,
     cop_del_movimiento,
 )
 
 
-NON_NEGATIVE = ["valor_total", "trm", "precio_cuota_dia", "monto_cop", "trm_dia"]
+NON_NEGATIVE = [column for column, bound in COLUMN_BOUNDS.items() if bound.get("ge") == 0 and column not in ("precio_cuota", "cuotas_circ")]
 
 
 @pytest.mark.parametrize("tipo,monto_cop,trm_dia,expected", [
     ("retiro", 999, 1, (250 * 4200, 4200)),
     ("retiro", 0, 0, (250 * 4200, 4200)),
-    ("aporte", 999, 3330, (999, 3330)),
+    ("aporte", 832500, 3330, (832500, 3330)),
 ])
 def test_cop_of_a_movement(tipo, monto_cop, trm_dia, expected):
     assert cop_del_movimiento(tipo, 250, monto_cop, trm_dia, 4200) == expected

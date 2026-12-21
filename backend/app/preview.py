@@ -19,7 +19,8 @@ def preview_movimiento(m, persona, total_cuotas, persona_cuotas, current_price):
         "cambio_precio_pct": change_pct(calculated.precio_despues, current_price),
         "participacion_antes_pct": share_pct(persona_cuotas, total_cuotas),
         "participacion_despues_pct": share_pct(persona_cuotas + calculated.cuotas, total_cuotas + calculated.cuotas),
-        "fondo_huerfano": m.retiro_total and calculated.cuotas_nuevas == 0,
+        "aviso": messages.fondo_huerfano(m.valor_total) if m.retiro_total and calculated.cuotas_nuevas == 0 else None,
+        "nota": messages.retiro_total_nota(persona_cuotas, persona_cuotas * current_price) if m.retiro_total else None,
     }
 
 
