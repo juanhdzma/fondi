@@ -55,7 +55,7 @@ test('a withdrawal above the person balance is rejected and records nothing', as
   await page.locator('#f-valor-mov').pressSequentially('500');
   await page.getByRole('button', { name: 'Continuar' }).click();
 
-  await expect(page.getByText('Berta tiene 100,0000 cuotas y el retiro pide 500,0000')).toBeVisible();
+  await expect(page.getByRole('alert').getByText('Berta tiene 100,0000 cuotas y el retiro pide 500,0000')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Guardar movimiento' })).toHaveCount(0);
 
   const after = await movements(page);
