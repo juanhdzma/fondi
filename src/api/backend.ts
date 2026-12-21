@@ -12,6 +12,9 @@ const withTimeout = (ms: number, signal?: AbortSignal) =>
 
 type Payload = Record<string, unknown>;
 
+// A header value is sent as Latin-1: the UTF-8 bytes of the key, one char per byte, reach the backend intact for any password.
+export const adminHeader = (key: string) => String.fromCharCode(...new TextEncoder().encode(key));
+
 export async function parseResponse<T = unknown>(r: Response): Promise<T> {
   if (r.ok) return r.json().catch(() => { throw new Error(UNREADABLE_RESPONSE); });
   const body = await r.json().catch(() => null);
@@ -22,7 +25,7 @@ export async function parseResponse<T = unknown>(r: Response): Promise<T> {
 async function postJSON(path: string, body: Payload, adminKey: string): Promise<WriteResult> {
   const r = await fetch(`${API_BASE_URL}${path}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Admin-Key': adminKey },
+    headers: { 'Content-Type': 'application/json', 'X-Admin-Key': adminHeader(adminKey) },
     body: JSON.stringify(body),
     signal: withTimeout(REQUEST_TIMEOUT_MS),
   });
@@ -54,7 +57,7 @@ export async function postImportXlsx(file: File, adminKey: string): Promise<Writ
   formData.append('file', file);
   const r = await fetch(`${API_BASE_URL}/api/import`, {
     method: 'POST',
-    headers: { 'X-Admin-Key': adminKey },
+    headers: { 'X-Admin-Key': adminHeader(adminKey) },
     body: formData,
     signal: withTimeout(IMPORT_TIMEOUT_MS),
   });

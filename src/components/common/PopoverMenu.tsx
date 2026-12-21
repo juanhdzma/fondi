@@ -47,7 +47,6 @@ export function PopoverMenu({ options, value, shown, onChange, ariaLabel, menuLa
         className="option-menu-trigger"
         type="button"
         popoverTarget={id}
-        aria-haspopup="true"
         onClick={positionMenu}
         aria-label={labelledBy ? undefined : `${ariaLabel}: ${shown}`}
         aria-labelledby={labelledBy ? `${labelledBy} ${valueId}` : undefined}

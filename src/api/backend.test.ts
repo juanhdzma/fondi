@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EMPTY_FUND, EMPTY_META, EMPTY_SUMMARY, S } from '../state/state';
-import { calls, FONDO, HERO, inits, json, serve, stubNetwork, TRM_URL, trmBody, type Init } from '../test/network-stub';
-import { exportUrl, fetchAll, fetchConversionPreview, fetchFundPreview, fetchMovementPreview, fetchTRM, parseResponse, postFondo, postImportXlsx, postMovimiento, postParticipante, verifyAdmin } from './backend';
+import { calls, FONDO, inits, json, serve, stubNetwork, TRM_URL, trmBody, type Init } from '../test/network-stub';
+import { adminHeader, exportUrl, fetchAll, fetchConversionPreview, fetchTRM, parseResponse, postFondo, postImportXlsx, postMovimiento, postParticipante, verifyAdmin } from './backend';
 
 let store: Map<string, string>;
 
@@ -231,5 +231,13 @@ describe('previews and the real rate', () => {
     serve({ all: { participantes_resumen: '2 activos · 1 oculto' } });
     await fetchAll({ trm: false });
     expect(S.participantesResumen).toBe('2 activos · 1 oculto');
+  });
+});
+
+describe('adminHeader', () => {
+  it('leaves an ASCII key as it is and sends the UTF-8 bytes of any other, which a header can carry', () => {
+    expect(adminHeader('s3cret')).toBe('s3cret');
+    expect(adminHeader('ñ€')).toBe('Ã±â\u0082¬');
+    expect([...adminHeader('ñ€')].every(char => char.charCodeAt(0) <= 0xff)).toBe(true);
   });
 });

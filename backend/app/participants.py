@@ -2,8 +2,8 @@ from datetime import date
 
 from . import messages
 from .dates import short_date, short_date_year
-from .domain import current_price, has_shares, share_pct
-from .figures import by_fecha, cop_resolver, cumulative, daily_snapshots, person_figures, resolve_trm, shares_by_person
+from .domain import APORTE, RETIRO, current_price, has_shares, share_pct
+from .figures import by_fecha, cop_resolver, cumulative, daily_snapshots, is_live_trm, person_figures, resolve_trm, shares_by_person
 from .people import active_names, hidden_names, known_names, visible_names
 from .periods import GRAINS, PUBLIC_POINT_FIELDS, period_summary
 
@@ -38,11 +38,11 @@ def build_participantes(historial, movimientos, log):
 def participant_state(movs):
     ordered = by_fecha(movs)
     cuotas = sum(m["cuotas"] for m in ordered)
-    retiros = [m for m in ordered if m["tipo"] == "retiro"]
+    retiros = [m for m in ordered if m["tipo"] == RETIRO]
     estado = "nuevo" if not ordered else "cerrado" if not has_shares(cuotas) else "activo"
     return {
         "estado": estado,
-        "aportes": sum(1 for m in ordered if m["tipo"] == "aporte"),
+        "aportes": sum(1 for m in ordered if m["tipo"] == APORTE),
         "desde": ordered[0]["fecha"] if ordered else "",
         "ultimo_retiro": retiros[-1]["fecha"] if retiros else "",
     }
@@ -86,12 +86,17 @@ def build_panel(name, historial, movimientos, log, trm_sent, today: date):
     f = person_figures(movs, price, trm, cop_of)
     cuotas, aportes, retiros, value, pct, cop_pct = f["cuotas"], f["aportado"], f["retirado"], f["valor"], f["pct"], f["cop_pct"]
     gain_cop = f["ganancia_cop"]
-    cop_invertido = sum(m["monto_cop"] for m in movs if m["tipo"] == "aporte")
+    cop_invertido = sum(m["monto_cop"] for m in movs if m["tipo"] == APORTE)
     estado = participant_state(movs)
 
+    last = len(snapshots) - 1
+    live = is_live_trm(trm_sent)
     rows = [
-        {"fecha": h["fecha"], "valor": shares * h["precio_cuota"], "invertido": usd, "aportado_cop": cop, "trm": h["trm"]}
-        for h, shares, usd, cop in cumulative(by_fecha(movs), snapshots, cop_of)
+        {
+            "fecha": h["fecha"], "valor": shares * h["precio_cuota"], "invertido": usd, "aportado_cop": cop,
+            "trm": trm if live and index == last else h["trm"],
+        }
+        for index, (h, shares, usd, cop) in enumerate(cumulative(by_fecha(movs), snapshots, cop_of))
     ]
     share = share_pct(cuotas, total)
     return {

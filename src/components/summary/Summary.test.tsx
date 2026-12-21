@@ -67,9 +67,21 @@ describe('Summary', () => {
     expect(html).toContain('(+5,00%)');
   });
 
-  it('flags the rate as an estimate when it is not a real one', () => {
+  it('flags the rate as an estimate when the backend had none to use', () => {
+    S.resumen = { ...summary, trm_origen: 'ninguna' };
+    const html = render();
+    expect(html).toContain('TRM estimada');
+    expect(html).not.toContain('4.000');
+  });
+
+  it('shows the rate the figures were computed with, not the browser fallback, when it comes from the last valuation', () => {
     S.trmReal = false;
-    expect(render()).toContain('TRM estimada');
+    S.trm = 4000;
+    S.resumen = { ...summary, trm: 4200, trm_origen: 'valuacion' };
+    const html = render();
+    expect(html).toContain('TRM de la última valuación');
+    expect(html).toContain('$ 4.200');
+    expect(html).not.toContain('$ 4.000');
   });
 
   it('lists each visible participant with their share and a hidden remainder', () => {

@@ -34,7 +34,7 @@ Business logic lives in the backend: it validates and normalizes names and dates
 | `POST /api/movimiento/conversion` | no | Body `{monto, monto_cop?, trm_dia?, trm?}`: the COP and the applied rate derived from whichever the person typed, and the warning sentence when the rate is far from today's `trm`. |
 | `POST /api/movimiento/preview` | no | Body `{persona, tipo, monto, valor_total, retiro_total, trm?, fecha?}` (it runs the same `prepare_movement` as the write, so it rejects exactly what `POST /api/movimiento` rejects, including a missing TRM): the shares, prices before and after, the price change, the person's share before and after, `aviso` (nobody keeps shares) and `nota` (the burned shares of a total withdrawal), computed with `calcular_movimiento` and `validate_saldo` but never stored. Same `400` messages as the write (not an active participant, shares above the balance). |
 | `GET /api/fondo/preview?valor_total=` | no | The share price a valuation would give, its change against the current price and `aviso`; `400` when there is history but no shares. |
-| `GET /api/export` | no | The three tables as `.xlsx`. Public like every read; measured with 50,000 movements and 20,000 valuations it takes about 2.3 s and 1.5 MB, so the proxy should rate-limit it. |
+| `GET /api/export` | no | The three tables as `.xlsx`. Public like every read; the measured cost and why the proxy should rate-limit it are in DEPLOYMENT.md. |
 | `POST /api/auth/verify` | `X-Admin-Key` | Checks the key without writing. |
 | `POST /api/movimiento` | `X-Admin-Key` | `{fecha?, persona, tipo, monto, monto_cop?, trm_dia?, retiro_total, fondo: {valor_total, trm}}`. An aporte needs `monto_cop` or `trm_dia`; without `fecha` the backend stamps the Colombian time. Inserts the movement and the valuation after it in one transaction. |
 | `POST /api/fondo` | `X-Admin-Key` | `{fecha?, valor_total, trm}`: a valuation with no movement. |
@@ -42,6 +42,9 @@ Business logic lives in the backend: it validates and normalizes names and dates
 | `POST /api/import` | `X-Admin-Key` | Replaces the three tables from an `.xlsx` (multipart field `file`). |
 
 - Write fields use the read vocabulary (`monto`, `valor_total`); fields the server computes are rejected (`extra="forbid"`), and `trm` may be `null`, which uses the last valuation's rate.
+- Reads that take `trm` (`/resumen`, `/participantes/{nombre}`, `/grafica/hero`, the previews) treat it as optional: without it they use the rate of the latest valuation, and a value of `0` or less answers `422`, as in a write body. `/api/resumen` says which rate it used: `trm` and `trm_origen` (`viva`, `valuacion` or `ninguna`).
+- Dates are compared as stored text, the way `ORDER BY fecha, id` orders them. A write is rejected with `400` when its `fecha` is earlier than the latest valuation, and a movement or participant action also when it is earlier than that person's last participant entry; a participant action is further rejected when earlier than that person's last movement. A date without time (`2026-02-01`) means `00:00` that day, so it is rejected if the same day already has a later record: send the time. An import is exempt.
+- Two percentages, on purpose. Period figures (hero ranges other than `todo`, the person panel's periods) are the gain of the period over the capital at stake, `period_gain_pct`. The whole-history figure (Resumen, the person's `lados`, and the hero range `todo`) is the gain over everything contributed, `returns`, so its sign always matches the gain and the two screens agree. Both live in `domain.py`.
 - Every successful write answers `{ok, message}`: a ready-to-show message in Spanish (an import returns no per-table counts, only the figures inside `message`). After any write the frontend fetches everything again, skipping only the exchange-rate request (`fetchAll({ trm: false })`).
 - Every error is `{"detail": "<text>"}` in Spanish:
   - `422`: `"<Etiqueta>: <mensaje>"`, several joined with `"; "`. Unknown fields are `"Campo no permitido: x"`, a bad `tipo` or `accion` lists the valid options, and a malformed body says so.
@@ -57,7 +60,7 @@ LICENSE, README.md         AGPL-3.0 and the project overview
 CLAUDE.md                  Guide for Claude Code: commands, invariants and the reasons behind them
 docs/                      This documentation (ARCHITECTURE, DEPLOYMENT, DEVELOPMENT) and the README screenshots in docs/img
 docker-compose.yml         Local build and the published image on :8080, with the container hardening
-.env.example              Deploy-time variables, documented in DEPLOYMENT.md
+.env.example               Deploy-time variables, documented in DEPLOYMENT.md
 .github/workflows/docker.yml  Tests, image smoke test and publishing to GHCR
 public/                    Icons and theme.js (applies the saved theme before first paint)
 src/

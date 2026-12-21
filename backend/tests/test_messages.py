@@ -50,3 +50,10 @@ def test_bound_and_option_messages():
     assert messages.must_be_greater(0) == "debe ser mayor que 0"
     assert messages.must_be_at_least(0) == "debe ser mayor o igual a 0"
     assert messages.must_be_one_of(["a", "b"]) == "debe ser uno de estos valores: a, b"
+
+
+def test_numeric_limits_use_the_spanish_format_never_a_point_decimal_or_an_exponent():
+    assert messages.must_be_at_least(0.01) == "debe ser mayor o igual a 0,01"
+    assert messages.must_be_at_least(0) == "debe ser mayor o igual a 0"
+    assert messages.must_be_at_least(-1e15) == "debe ser mayor o igual a -1.000.000.000.000.000"
+    assert messages.must_be_greater(0) == "debe ser mayor que 0"

@@ -44,7 +44,7 @@ for _case in CASES:
     for _entry in _case["expected"]["vistas"]:
         _newest_first_on_ties(_entry["expected"])
 IDS = [c["name"] for c in CASES]
-from .helpers import ADMIN, assert_same, with_ids
+from .helpers import ADMIN, aporte, assert_same, with_ids
 
 
 def _vista(case, query):
@@ -122,3 +122,14 @@ def test_panel_accepts_names_with_slashes_and_accents(client):
     assert r.status_code == 200
     assert r.json()["nombre"] == "Ana/Ñu"
     assert r.json()["estado"] == "nuevo"
+
+
+@pytest.mark.team
+def test_the_current_period_uses_the_live_rate_like_the_cop_side_of_the_panel(client):
+    client.post("/api/movimiento", headers=ADMIN, json=aporte(monto=100, trm_dia=4000, fecha="2026-01-10T00:00", fondo={"valor_total": 100, "trm": 4000}))
+    client.post("/api/fondo", headers=ADMIN, json={"fecha": "2026-01-11T00:00", "valor_total": 120, "trm": 4000})
+
+    panel = client.get("/api/participantes/Ana?trm=4400").json()
+
+    assert panel["lados"][1]["ganancia"] == pytest.approx(120 * 4400 - 100 * 4000)
+    assert panel["periodos"]["month"][-1]["periodo_cop"] == pytest.approx(panel["lados"][1]["ganancia"])

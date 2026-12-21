@@ -126,7 +126,7 @@ def test_a_tiny_amount_cannot_derive_an_infinite_rate(client):
     body = {"monto": 5e-324, "monto_cop": 1e16, "trm": 4000}
     assert client.post("/api/movimiento/conversion", json=body).status_code == 422
     r = client.post("/api/movimiento", json=aporte(monto=5e-324, monto_cop=1, trm_dia=0), headers=ADMIN)
-    assert r.status_code == 422 and "mayor o igual a 0.01" in r.json()["detail"]
+    assert r.status_code == 422 and "mayor o igual a 0,01" in r.json()["detail"]
     assert_nothing_saved()
 
 

@@ -17,6 +17,17 @@ export function fmtMoneyInput(el: HTMLInputElement, decimals: number) {
   el.setSelectionRange(pos, pos);
 }
 
+// A keyboard with a decimal point (English region) types "." where es-CO types ",": left alone, "1250.50"
+// lost the point and read as 125.050. Only the typed character counts: the thousands dots the mask
+// inserts itself are never "typed".
+export function typedDotToComma(el: HTMLInputElement, typed: string | null, decimals: number) {
+  if (typed !== '.' || decimals === 0 || el.value.includes(',')) return;
+  const at = (el.selectionStart ?? el.value.length) - 1;
+  if (el.value[at] !== '.') return;
+  el.value = `${el.value.slice(0, at)},${el.value.slice(at + 1)}`;
+  el.setSelectionRange(at + 1, at + 1);
+}
+
 export function parseMoneyValue(value: string) {
   const raw = value.replace(/\./g, '').replace(',', '.');
   return parseFloat(raw) || 0;

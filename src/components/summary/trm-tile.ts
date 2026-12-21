@@ -1,11 +1,14 @@
-type TrmSource = { cached: boolean; real: boolean };
+import type { FundSummary } from '../../state/state';
 
-export function trmTileLabel({ cached, real }: TrmSource) {
-  if (!real) return 'TRM estimada';
+type Origin = FundSummary['trm_origen'];
+
+export function trmTileLabel(origin: Origin, cached: boolean) {
+  if (origin === 'ninguna') return 'TRM estimada';
+  if (origin === 'valuacion') return 'TRM de la última valuación';
   return cached ? 'TRM guardada' : 'TRM de hoy';
 }
 
-export function trmTileAriaLabel(source: TrmSource, formattedValue: string) {
-  if (!source.real) return `TRM estimada, no disponible: valor de referencia ${formattedValue}`;
-  return `${trmTileLabel(source)} ${formattedValue}`;
+export function trmTileAriaLabel(origin: Origin, cached: boolean, formattedValue: string) {
+  if (origin === 'ninguna') return 'TRM estimada, no disponible';
+  return `${trmTileLabel(origin, cached)} ${formattedValue}`;
 }

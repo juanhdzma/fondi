@@ -90,6 +90,7 @@ def test_add_months_clamps_the_day_and_crosses_years(day, months, expected):
 def test_short_datetime_shows_the_time_only_when_there_is_one():
     assert short_datetime("2026-03-05") == "5 mar"
     assert short_datetime("2026-03-05T08:09") == "5 mar, 08:09"
+    assert short_datetime("2026-03-05T08:09:30") == "5 mar, 08:09"
 
 
 def test_a_timestamp_with_seconds_in_the_current_minute_is_not_future(today):

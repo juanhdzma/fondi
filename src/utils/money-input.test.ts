@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fmtMoneyInput, parseMoneyValue, pastedAsLocalDecimal } from './money-input';
+import { fmtMoneyInput, parseMoneyValue, pastedAsLocalDecimal, typedDotToComma } from './money-input';
 
 function fakeInput(value: string, caret = value.length) {
   const input = {
@@ -105,5 +105,34 @@ describe('pastedAsLocalDecimal', () => {
     const el = fakeInput(pastedAsLocalDecimal('1234.56')!);
     fmtMoneyInput(el, 2);
     expect(parseMoneyValue(el.value)).toBe(1234.56);
+  });
+});
+
+describe('typing a decimal point', () => {
+  function typeChars(chars: string, decimals = 2) {
+    const el = fakeInput('');
+    for (const char of chars) {
+      el.value += char;
+      el.selectionStart = el.value.length;
+      typedDotToComma(el, char, decimals);
+      fmtMoneyInput(el, decimals);
+    }
+    return el.value;
+  }
+
+  it('reads 1250.50 as 1250,50 instead of 125.050', () => {
+    expect(typeChars('1250.50')).toBe('1.250,50');
+    expect(parseMoneyValue(typeChars('1250.50'))).toBe(1250.5);
+  });
+
+  it('keeps the Spanish comma and the first decimal separator only', () => {
+    expect(typeChars('1250,5')).toBe('1.250,5');
+    expect(typeChars('1.2.3')).toBe('1,23');
+  });
+
+  it('does nothing in a whole-peso field or when the character was not typed', () => {
+    const el = fakeInput('1.250', 2);
+    typedDotToComma(el, null, 2);
+    expect(el.value).toBe('1.250');
   });
 });

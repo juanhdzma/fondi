@@ -149,6 +149,26 @@ describe('useMovementForm', () => {
     expect(result.current.form.usd).toBe(fmtN(660));
   });
 
+  it('a total withdrawal whose figures changed since it was chosen is not sent: the person must choose it again', async () => {
+    const { result, rerender } = mount();
+    act(() => { result.current.form.selectType('retiro'); result.current.form.chooseWithdrawMode('all'); });
+    S.participantes = [person('Ana', 700), person('Beto', 330)];
+    rerender();
+    await act(() => result.current.form.submit());
+    expect(api.postMovimiento).not.toHaveBeenCalled();
+    expect(result.current.form.withdrawAll).toBe(false);
+    await vi.waitFor(() => expect(result.current.actions.statuses.movement?.message).toContain('cambiaron'));
+  });
+
+  it('a total withdrawal whose person has no shares left is not sent either', async () => {
+    const { result, rerender } = mount();
+    act(() => { result.current.form.selectType('retiro'); result.current.form.chooseWithdrawMode('all'); });
+    S.participantes = [{ ...person('Ana', 0), retiro_total: null }, person('Beto', 330)];
+    rerender();
+    await act(() => result.current.form.submit());
+    expect(api.postMovimiento).not.toHaveBeenCalled();
+  });
+
   it('sends the custom date and forgets it after saving', async () => {
     const { result } = mount();
     act(() => {

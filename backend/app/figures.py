@@ -1,4 +1,4 @@
-from .domain import TRM_FALLBACK, latest_positive_trm
+from .domain import APORTE, RETIRO, TRM_FALLBACK, latest_positive_trm, money_gain, returns
 
 
 def lttb_indices(ts, values, budget):
@@ -57,7 +57,7 @@ def shares_by_person(movimientos):
 
 
 def signed(m, amount):
-    return -amount if m["tipo"] == "retiro" else amount
+    return -amount if m["tipo"] == RETIRO else amount
 
 
 def cop_resolver(snapshots, trm):
@@ -66,7 +66,7 @@ def cop_resolver(snapshots, trm):
     def cop(m):
         if m["monto_cop"] > 0:
             return m["monto_cop"]
-        if m["tipo"] == "aporte":
+        if m["tipo"] == APORTE:
             return 0
         snapshot = days.get(m["fecha"][:10])
         return m["monto"] * ((snapshot and snapshot["trm"]) or trm)
@@ -96,15 +96,15 @@ def graph_rows(snapshots, movimientos, trm, live=False):
     for index, (h, _, usd, cop) in enumerate(cumulative(movimientos, snapshots, cop_resolver(snapshots, trm))):
         row_trm = trm if live and index == last else h["trm"] or trm
         rows.append({
-            "fecha": h["fecha"], "valor": h["valor_total"], "aportado": usd, "ganancia": h["valor_total"] - usd,
-            "ganancia_cop": h["valor_total"] * row_trm - cop, "trm": row_trm, "precio_cuota": h["precio_cuota"],
+            "fecha": h["fecha"], "valor": h["valor_total"], "aportado": usd, "ganancia": money_gain(h["valor_total"] - usd),
+            "ganancia_cop": money_gain(h["valor_total"] * row_trm - cop, cop=True), "trm": row_trm, "precio_cuota": h["precio_cuota"],
         })
     return rows
 
 
 def person_totals(movs):
-    contributed = sum(m["monto"] for m in movs if m["tipo"] == "aporte")
-    withdrawn = sum(m["monto"] for m in movs if m["tipo"] == "retiro")
+    contributed = sum(m["monto"] for m in movs if m["tipo"] == APORTE)
+    withdrawn = sum(m["monto"] for m in movs if m["tipo"] == RETIRO)
     return contributed, withdrawn
 
 
@@ -112,19 +112,9 @@ def person_figures(movs, price, trm, cop_of):
     cuotas = sum(m["cuotas"] for m in movs)
     value = cuotas * price
     contributed, withdrawn = person_totals(movs)
-    gain, gain_cop = value + withdrawn - contributed, value * trm - net(movs, cop_of)
+    gain, gain_cop = money_gain(value + withdrawn - contributed), money_gain(value * trm - net(movs, cop_of), cop=True)
     pct, cop_pct = returns(movs, gain, gain_cop)
     return {
         "cuotas": cuotas, "valor": value, "valor_cop": value * trm, "aportado": contributed, "retirado": withdrawn,
         "ganancia": gain, "ganancia_cop": gain_cop, "pct": pct, "cop_pct": cop_pct,
     }
-
-
-def returns(movs, gain, gain_cop):
-    """Gain over everything contributed, so its sign always matches the gain."""
-    aportes = [m for m in movs if m["tipo"] == "aporte"]
-    capital, capital_cop = sum(m["monto"] for m in aportes), sum(m["monto_cop"] for m in aportes)
-    return (
-        gain / capital * 100 if capital > 0 else 0.0,
-        gain_cop / capital_cop * 100 if capital_cop > 0 else 0.0,
-    )

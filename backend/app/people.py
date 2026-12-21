@@ -1,22 +1,22 @@
 from . import messages
-from .domain import DomainError
+from .domain import AGREGAR, MOSTRAR, OCULTAR, QUITAR, DomainError
 from .figures import by_fecha
 
 
 def active_names(log):
     state = {}
     for p in by_fecha(log):
-        if p["accion"] in ("agregar", "quitar"):
+        if p["accion"] in (AGREGAR, QUITAR):
             state[p["nombre"]] = p["accion"]
-    return [name for name, accion in state.items() if accion == "agregar"]
+    return [name for name, accion in state.items() if accion == AGREGAR]
 
 
 def hidden_names(log):
     hidden = set()
     for p in by_fecha(log):
-        if p["accion"] == "ocultar":
+        if p["accion"] == OCULTAR:
             hidden.add(p["nombre"])
-        elif p["accion"] == "mostrar":
+        elif p["accion"] == MOSTRAR:
             hidden.discard(p["nombre"])
     return hidden
 
@@ -55,12 +55,12 @@ def resolve_active(name, log):
 
 def resolve_action(name, accion, log, movement_names):
     known = list(dict.fromkeys([p["nombre"] for p in log] + list(movement_names)))
-    if accion == "agregar":
+    if accion == AGREGAR:
         existing = _find(name, known)
         if existing is not None and (existing != name or name in active_names(log)):
             raise DomainError(messages.participante_ya_existe(existing))
         return name
-    if accion == "quitar":
+    if accion == QUITAR:
         return resolve_active(name, log)
     found = _find(name, known)
     if found is None:

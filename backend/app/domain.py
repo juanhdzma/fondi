@@ -21,13 +21,15 @@ TRM_FALLBACK = 1.0
 COP_COHERENCE_TOLERANCE = 0.01
 COP_COHERENCE_MIN = 1.0
 
-TIPOS = ("aporte", "retiro")
-TIPO_DEFAULT = "aporte"
+APORTE, RETIRO = "aporte", "retiro"
+AGREGAR, QUITAR, OCULTAR, MOSTRAR = "agregar", "quitar", "ocultar", "mostrar"
+TIPOS = (APORTE, RETIRO)
+TIPO_DEFAULT = APORTE
 TIPO_FLAGS = {
-    "aporte": {"requiere_conversion": True, "permite_retiro_total": False, "tono": "pos"},
-    "retiro": {"requiere_conversion": False, "permite_retiro_total": True, "tono": "neg"},
+    APORTE: {"requiere_conversion": True, "permite_retiro_total": False, "tono": "pos"},
+    RETIRO: {"requiere_conversion": False, "permite_retiro_total": True, "tono": "neg"},
 }
-ACCIONES = ("agregar", "quitar", "ocultar", "mostrar")
+ACCIONES = (AGREGAR, QUITAR, OCULTAR, MOSTRAR)
 ENUM_COLUMNS = {"tipo": TIPOS, "accion": ACCIONES}
 
 POSITIVE = {"gt": 0}
@@ -48,6 +50,8 @@ COLUMN_BOUNDS = {
     "trm_dia": {**NON_NEGATIVE, "le": MAX_TRM},
 }
 
+GAIN_NOISE_USD = 1e-9
+GAIN_NOISE_COP = 1e-6
 NAME_MAX_LENGTH = 80
 AVISO_CUOTAS_DIFERENCIA = 0.01
 STALE_AFTER_DAYS = 7
@@ -102,7 +106,7 @@ def calcular_movimiento(
     if cuotas_retiro_total is not None:
         return _retiro_total(monto, valor_fondo, cuotas_actuales, cuotas_retiro_total)
 
-    valor_antes = valor_fondo + monto if tipo == "retiro" else valor_fondo - monto
+    valor_antes = valor_fondo + monto if tipo == RETIRO else valor_fondo - monto
     if valor_antes < 0:
         raise DomainError(messages.valor_despues_menor())
 
@@ -111,7 +115,7 @@ def calcular_movimiento(
         raise DomainError(messages.cuota_valor_cero())
 
     cuotas = monto / precio_antes
-    if tipo == "retiro":
+    if tipo == RETIRO:
         cuotas = -cuotas
     cuotas_nuevas = cuotas_actuales + cuotas
     _validate_cuotas(cuotas, cuotas_nuevas)
@@ -137,7 +141,7 @@ def _retiro_total(monto, valor_fondo, cuotas_actuales, cuotas_persona):
 
 
 def validate_retiro_total(tipo: str, retiro_total: bool) -> None:
-    if retiro_total and tipo != "retiro":
+    if retiro_total and tipo != RETIRO:
         raise DomainError(messages.retiro_total_solo_retiro())
 
 
@@ -179,19 +183,19 @@ def clean_name(value: str) -> str:
         raise DomainError(messages.nombre_largo(NAME_MAX_LENGTH))
     if any(unicodedata.category(c) in ("Cc", "Cf", "Cs") for c in name):
         raise DomainError(messages.nombre_con_control())
-    if not name.strip(". "):
+    if not any(c not in ". " and not unicodedata.category(c).startswith("M") for c in name):
         raise DomainError(messages.nombre_solo_puntos())
     return unicodedata.normalize("NFC", name)
 
 
 # A contribution's COP is its cost: without it the peso gain cannot be computed.
 def validate_aporte_cop(tipo: str, monto_cop: float) -> None:
-    if tipo == "aporte" and monto_cop <= 0:
+    if tipo == APORTE and monto_cop <= 0:
         raise DomainError(messages.aporte_sin_cop())
 
 
 def validate_aporte_conversion(tipo: str, monto_cop: float, trm_dia: float) -> None:
-    if tipo == "aporte" and monto_cop <= 0 and trm_dia <= 0:
+    if tipo == APORTE and monto_cop <= 0 and trm_dia <= 0:
         raise DomainError(messages.aporte_sin_conversion())
 
 
@@ -212,7 +216,7 @@ def _check_derived(value: float, column: str) -> None:
 
 
 def _cop_and_rate(tipo: str, monto: float, monto_cop: float, trm_dia: float, trm: float) -> tuple[float, float]:
-    if tipo == "retiro":
+    if tipo == RETIRO:
         return monto * trm, trm
     if monto_cop > 0 and trm_dia > 0:
         if abs(monto_cop - monto * trm_dia) > max(COP_COHERENCE_MIN, monto_cop * COP_COHERENCE_TOLERANCE):
@@ -224,10 +228,9 @@ def _cop_and_rate(tipo: str, monto: float, monto_cop: float, trm_dia: float, trm
 
 
 def build_avisos(total_cuotas: float, ultima_cuotas_circ: float | None) -> list[dict]:
-    if ultima_cuotas_circ is None:
-        return []
-    if abs(total_cuotas - ultima_cuotas_circ) > AVISO_CUOTAS_DIFERENCIA:
-        return [messages.aviso_cuotas_inconsistentes(total_cuotas, ultima_cuotas_circ)]
+    ultima = ultima_cuotas_circ or 0.0
+    if abs(total_cuotas - ultima) > AVISO_CUOTAS_DIFERENCIA:
+        return [messages.aviso_cuotas_inconsistentes(total_cuotas, ultima)]
     return []
 
 
@@ -239,10 +242,25 @@ def current_price(snapshot: dict | None) -> float:
     return snapshot["precio_cuota"] if snapshot else PRECIO_BASE
 
 
+# Gains are differences of large floats: the residue (~1e-13) must not decide a sign, a label or a percentage.
+def money_gain(value: float, cop: bool = False) -> float:
+    return 0.0 if abs(value) < (GAIN_NOISE_COP if cop else GAIN_NOISE_USD) else value
+
+
+def _pct_of(gain: float, capital: float):
+    return gain / capital * 100 if capital > 0 else None
+
+
 def period_gain_pct(start_gain: float, end_gain: float, end_value: float):
     gained = end_gain - start_gain
-    capital = end_value - gained
-    return gained / capital * 100 if capital > 0 else None
+    return _pct_of(gained, end_value - gained)
+
+
+def returns(movs: list[dict], gain: float, gain_cop: float) -> tuple[float, float]:
+    """Gain over everything contributed, so its sign always matches the gain; the whole-history figure."""
+    aportes = [m for m in movs if m["tipo"] == APORTE]
+    capital, capital_cop = sum(m["monto"] for m in aportes), sum(m["monto_cop"] for m in aportes)
+    return _pct_of(gain, capital) or 0.0, _pct_of(gain_cop, capital_cop) or 0.0
 
 
 def latest_positive_trm(historial: list[dict]) -> float | None:

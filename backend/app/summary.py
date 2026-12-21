@@ -1,9 +1,9 @@
 from . import labels, messages
 from .dates import day_of
-from .domain import HIDDEN_SHARE_MIN_PCT, SPARKLINE_MAX_POINTS, current_price, has_shares, share_pct
+from .domain import HIDDEN_SHARE_MIN_PCT, returns, SPARKLINE_MAX_POINTS, current_price, has_shares, latest_positive_trm, money_gain, share_pct
 from .figures import (
     cop_resolver, cumulative, daily_snapshots, graph_rows, group_by_person, is_live_trm, lttb_indices, net, person_figures,
-    resolve_trm, returns,
+    resolve_trm,
 )
 from .people import active_names, visible_names
 
@@ -29,6 +29,12 @@ def _participant(name, movs, snapshots, price, trm, cop_of, share_of, active, ts
     }
 
 
+def _trm_origin(sent, historial):
+    if is_live_trm(sent):
+        return "viva"
+    return "valuacion" if latest_positive_trm(historial) else "ninguna"
+
+
 def build_resumen(historial, movimientos, participantes_log, trm_sent=None):
     trm = resolve_trm(trm_sent, historial)
     snapshots = daily_snapshots(historial)
@@ -40,8 +46,8 @@ def build_resumen(historial, movimientos, participantes_log, trm_sent=None):
 
     contributed = net(movimientos, lambda m: m["monto"])
     net_cop = net(movimientos, cop_of)
-    gain, gain_cop = value - contributed, value * trm - net_cop
-    pct, cop_pct = returns(movimientos, gain, gain_cop)
+    gain, gain_cop = money_gain(value - contributed), money_gain(value * trm - net_cop, cop=True)
+    pct, cop_pct = returns(movimientos, gain, gain_cop) if current else (0.0, 0.0)
     fund = graph_rows(snapshots, movimientos, trm, is_live_trm(trm_sent))
 
     total_shares = sum(m["cuotas"] for m in movimientos)
@@ -52,6 +58,8 @@ def build_resumen(historial, movimientos, participantes_log, trm_sent=None):
         _participant(name, by_person.get(name, []), snapshots, price, trm, cop_of, share_of, active, ts)
         for name in visible_names(participantes_log, movimientos)
     ]
+    if not current:
+        people = [{**p, "ganancia_pct": 0.0, "ganancia_cop_pct": 0.0} for p in people]
     people = sorted((p for p in people if has_shares(p["cuotas"])), key=lambda p: -p["cuotas"])
     hidden = max(0.0, 100 - sum(p["participacion_pct"] for p in people))
     people = [{key: value for key, value in p.items() if key != "cuotas"} for p in people]
@@ -59,6 +67,8 @@ def build_resumen(historial, movimientos, participantes_log, trm_sent=None):
     steps = messages.pasos_configuracion(bool(active), bool(movimientos), current is not None)
     return {
         "tiene_valuacion": current is not None,
+        "trm": trm,
+        "trm_origen": _trm_origin(trm_sent, historial),
         "valor_total": value,
         "valor_cop": value * trm,
         "precio_cuota": price,

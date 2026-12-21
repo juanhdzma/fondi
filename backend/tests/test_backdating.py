@@ -138,3 +138,15 @@ def test_the_rejected_date_is_shown_like_the_rest_of_the_messages(client):
     r = client.post("/api/fondo", headers=ADMIN, json={"fecha": "2026-02-20T09:00", "valor_total": 150, "trm": 4000})
 
     assert r.json()["detail"] == "La fecha no puede ser anterior a la última valuación (1 mar, 09:00)"
+
+
+@pytest.mark.parametrize("accion", ["quitar", "ocultar", "mostrar"])
+def test_a_participant_action_cannot_predate_their_last_movement(client, accion):
+    seed(client)
+    before = len(db_rows("participantes_config"))
+
+    r = client.post("/api/participante", headers=ADMIN, json={"fecha": "2026-01-15T09:00", "nombre": "Ana", "accion": accion})
+
+    assert r.status_code == 400
+    assert r.json()["detail"] == "La fecha no puede ser anterior al último movimiento de Ana (1 feb, 09:00)"
+    assert len(db_rows("participantes_config")) == before

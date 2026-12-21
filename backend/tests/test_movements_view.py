@@ -92,6 +92,14 @@ def test_the_empty_message_depends_on_whether_any_filter_is_active():
     assert "coincide" in only_period["vacio"]["texto"]
 
 
+@pytest.mark.parametrize("filters", [{"persona": "Ana"}, {"q": "zzz"}, {"tipo": "retiro"}, {"periodo": "30d"}])
+def test_each_filter_alone_makes_the_empty_message_talk_about_filters(filters):
+    filtered = build_vista([], LOG, [], TODAY, **filters)
+
+    assert "coincide" in filtered["vacio"]["texto"]
+    assert "coincide" not in build_vista([], LOG, [], TODAY)["vacio"]["texto"]
+
+
 def test_movements_on_the_same_date_keep_the_newest_first():
     rows = with_ids([
         {**ROWS[2], "fecha": "2026-09-20", "monto": 1},

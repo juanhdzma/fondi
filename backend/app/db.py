@@ -120,6 +120,10 @@ def movement_names(conn):
     return [r["persona"] for r in conn.execute("SELECT DISTINCT persona FROM movimientos")]
 
 
+def last_movement_date(conn, persona):
+    return conn.execute("SELECT MAX(fecha) FROM movimientos WHERE persona = ? COLLATE NOCASE", (persona,)).fetchone()[0]
+
+
 def total_cuotas(conn):
     return conn.execute("SELECT COALESCE(SUM(cuotas), 0) FROM movimientos").fetchone()[0]
 

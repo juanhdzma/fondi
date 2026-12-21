@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MoneyInput } from './MoneyInput';
 
@@ -28,5 +29,25 @@ describe('MoneyInput paste', () => {
     const { onChange, prevented } = paste('1.234');
     expect(prevented).toBe(false);
     expect(onChange).not.toHaveBeenCalled();
+  });
+});
+
+describe('MoneyInput typing', () => {
+  function typeInto(chars: string) {
+    const onChange = vi.fn();
+    const Controlled = () => {
+      const [value, setValue] = useState('');
+      return <MoneyInput id="amount" value={value} onChange={next => { setValue(next); onChange(next); }} />;
+    };
+    render(<Controlled />);
+    const input = screen.getByRole('textbox') as HTMLInputElement;
+    for (const char of chars) {
+      fireEvent.input(input, { target: { value: input.value + char }, data: char, inputType: 'insertText' });
+    }
+    return { onChange, input };
+  }
+
+  it('turns a typed decimal point into the decimal comma: 1250.50 is 1.250,50, not 125.050', () => {
+    expect(typeInto('1250.50').input.value).toBe('1.250,50');
   });
 });

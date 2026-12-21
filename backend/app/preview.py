@@ -1,5 +1,5 @@
 from . import messages
-from .domain import FUND_CHANGE_NOTICE_PCT, TRM_DESVIACION_AVISO, calcular_valuacion, cop_del_movimiento, share_pct
+from .domain import APORTE, FUND_CHANGE_NOTICE_PCT, TRM_DESVIACION_AVISO, calcular_valuacion, cop_del_movimiento, share_pct
 
 
 def change_pct(new, current):
@@ -33,7 +33,7 @@ def preview_fondo(valor_total, total_cuotas, current_price):
 def preview_conversion(monto, monto_cop, trm_dia, reference):
     if monto_cop <= 0 and trm_dia <= 0:
         return {"monto_cop": 0.0, "trm_aplicada": 0.0, "aviso": None}
-    cop, rate = cop_del_movimiento("aporte", monto, monto_cop, trm_dia, 0)
+    cop, rate = cop_del_movimiento(APORTE, monto, monto_cop, trm_dia, 0)
     deviation = abs(rate - reference) / reference if reference else 0.0
     aviso = messages.aviso_trm(deviation * 100, rate > reference) if deviation > TRM_DESVIACION_AVISO else None
     return {"monto_cop": cop, "trm_aplicada": rate, "aviso": aviso}

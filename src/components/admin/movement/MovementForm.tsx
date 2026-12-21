@@ -73,7 +73,7 @@ function WhoStep({ form }: { form: MovementFormState }) {
 }
 
 function AmountsStep({ form }: { form: MovementFormState }) {
-  const { selectedPerson, type, typeInfo, needsConversion, canWithdrawAll, withdrawAll, chooseWithdrawMode, totalWithdrawal, usd, setUsd, participantBalance,
+  const { selectedPerson, type, typeInfo, needsConversion, canWithdrawAll, withdrawAll, chooseWithdrawMode, totalWithdrawal, usd, setUsd,
     conversionMode, setConversionMode, cop, setCop, exchangeRate, setExchangeRate, fundAfter, setFundAfter,
     sharePreview, previewError, amountUsd, conversion, conversionError, todayTrm } = form;
   const trmHint = needsConversion ? contributionRateHint({ conversionMode, amountUsd, conversion, conversionError, todayTrm }) : '';

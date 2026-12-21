@@ -112,3 +112,18 @@ def test_wildcard_characters_in_names_never_mix_balances(client):
         ))
         assert r.status_code == 201, r.text
         assert db_rows("movimientos")[-1]["cuotas"] == pytest.approx(-cuotas)
+
+
+@pytest.mark.parametrize("name", ["\u0301", "\u0301\u0302", ". \u0301"])
+def test_a_name_made_only_of_combining_marks_is_rejected(client, name):
+    r = client.post("/api/participante", headers=ADMIN, json={"fecha": "2026-01-10T00:00", "nombre": name, "accion": "agregar"})
+
+    assert r.status_code == 422
+    assert db_rows("participantes_config") == []
+
+
+def test_the_unknown_participant_message_does_not_echo_control_characters(client):
+    r = client.get("/api/participantes/Ana%00%E2%80%AEX")
+
+    assert r.status_code == 404
+    assert r.json()["detail"] == "AnaX no es un participante conocido"

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { currentTrm, fetchFundPreview, postFondo } from '../../../api/backend';
 import type { FundPreview } from '../../../state/state';
 import { errorMessage } from '../../../utils/error-message';
@@ -22,7 +22,19 @@ export function useFundForm(actions: AdminActions, adminKey: string) {
     clearError('fund');
   }, [value]);
 
+  const asking = useRef(false);
+
   const request = async () => {
+    if (asking.current) return;
+    asking.current = true;
+    try {
+      await ask();
+    } finally {
+      asking.current = false;
+    }
+  };
+
+  const ask = async () => {
     if (!value) return status('fund', 'Ingresa el valor del fondo', 'err');
     if (pick.error) return status('fund', pick.error, 'err');
     try {

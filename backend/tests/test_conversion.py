@@ -65,3 +65,16 @@ def test_conversion_preview_falls_back_to_the_last_saved_rate_and_never_warns_wi
     assert conversion(client, trm_dia=9000).json()["aviso"] is None
     client.post("/api/movimiento", headers=ADMIN, json=aporte(fondo={"valor_total": 100, "trm": 4000}))
     assert "por encima" in conversion(client, trm_dia=9000).json()["aviso"]
+
+
+@pytest.mark.parametrize("omitted", [("monto_cop", "trm_dia"), ("monto_cop",), ("trm_dia",)])
+def test_an_aporte_without_conversion_figures_is_rejected_and_stores_nothing(client, omitted):
+    body = {key: value for key, value in aporte().items() if key not in omitted}
+    if len(omitted) == 1:
+        body[{"monto_cop": "trm_dia", "trm_dia": "monto_cop"}[omitted[0]]] = 0
+
+    r = client.post("/api/movimiento", headers=ADMIN, json=body)
+
+    assert r.status_code == 422
+    assert r.json()["detail"] == "Un aporte necesita el monto en COP o la TRM aplicada, mayor que 0"
+    assert db_rows("movimientos") == []

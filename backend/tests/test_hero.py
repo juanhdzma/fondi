@@ -166,3 +166,18 @@ def test_the_peso_change_discounts_what_was_contributed_inside_the_range():
     assert todo["cambio_cop_pct"] == pytest.approx(100000 / 900000 * 100)
     assert todo["cambio_pct"] == pytest.approx(0)
     assert todo["spots"]["cop"]["max"] == 200 * 5000
+
+
+@pytest.mark.team
+def test_the_whole_period_return_matches_the_summary_after_a_withdrawal(client, today):
+    today("2026-01-15")
+    client.post("/api/movimiento", headers=ADMIN, json=aporte(fecha="2026-01-01T09:00", monto=100, fondo={"valor_total": 100, "trm": 4000}))
+    client.post("/api/fondo", headers=ADMIN, json={"fecha": "2026-01-05T09:00", "valor_total": 150, "trm": 4000})
+    client.post("/api/movimiento", headers=ADMIN, json=retiro(fecha="2026-01-10T09:00", monto=60, fondo={"valor_total": 90, "trm": 4000}))
+
+    whole = client.get("/api/grafica/hero?trm=4000").json()["rangos"]["todo"]
+    summary = client.get("/api/resumen?trm=4000").json()
+
+    assert summary["ganancia_pct"] == pytest.approx(50)
+    assert whole["cambio_pct"] == pytest.approx(summary["ganancia_pct"])
+    assert whole["cambio_cop_pct"] == pytest.approx(summary["ganancia_cop_pct"])

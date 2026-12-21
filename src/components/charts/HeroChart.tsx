@@ -24,6 +24,7 @@ export function HeroChart({ range, points, onHover }: HeroChartProps) {
     if (!canvas.current || !points.length) return;
     const ticks = computeCalendarTicks(points.map(point => point.ts));
     const muted = cssVar('--muted');
+    const line = cssVar('--line');
     const surface = cssVar('--surface');
     const [pos, neg] = [cssVar('--pos'), cssVar('--neg')];
     const gains = points.map(point => point.ganancia_periodo);
@@ -93,7 +94,7 @@ export function HeroChart({ range, points, onHover }: HeroChartProps) {
             suggestedMin: low < 0 ? low - pad : 0,
             suggestedMax: high > 0 ? high + pad : low < 0 ? 0 : 1,
             ticks: { color: muted, font: { size: 12, family: CANVAS_FONT }, maxTicksLimit: 5, callback: value => value === 0 ? '0' : fmtSigned(Number(value), compact) },
-            grid: { color: context => context.tick?.value === 0 ? withAlpha(muted, 0.55) : cssVar('--line') },
+            grid: { color: context => context.tick?.value === 0 ? withAlpha(muted, 0.55) : line },
             border: { display: false },
           },
         },

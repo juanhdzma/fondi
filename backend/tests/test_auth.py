@@ -40,6 +40,15 @@ def test_non_ascii_admin_key_gives_401_not_500(client):
     assert r.status_code == 401
 
 
+def test_a_non_ascii_password_works_when_the_client_sends_its_utf8_bytes(tmp_path, monkeypatch):
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "u.db"))
+    monkeypatch.setenv("ADMIN_PASSWORD", "contraseña-Ñ")
+    with TestClient(create_app()) as client:
+        ok = client.post("/api/auth/verify", headers={"X-Admin-Key": "contraseña-Ñ".encode()})
+        wrong = client.post("/api/auth/verify", headers={"X-Admin-Key": "contrasena-N".encode()})
+    assert (ok.status_code, wrong.status_code) == (200, 401)
+
+
 def test_post_movimiento_requires_auth(client):
     payload = {
         "fecha": "2026-01-10T00:00", "persona": "Patico", "tipo": "aporte",
@@ -264,3 +273,26 @@ def test_a_short_custom_password_warns_about_its_length(tmp_path, monkeypatch, c
         pass
     warnings = [r.getMessage() for r in caplog.records if "ADMIN_PASSWORD" in r.getMessage()]
     assert len(warnings) == 1 and "1234" not in warnings[0] and "12" in warnings[0]
+
+
+class CountingFails(dict):
+    scans = 0
+
+    def items(self):
+        type(self).scans += 1
+        return super().items()
+
+
+def test_expired_counters_are_scanned_once_per_window_not_once_per_failure(monkeypatch, clock):
+    monkeypatch.setenv("ADMIN_PASSWORD", "s3cret")
+    guard = AdminGuard(load_settings())
+    guard._fails = CountingFails()
+
+    for index in range(50):
+        fail_once(guard, f"10.0.0.{index}")
+    assert CountingFails.scans == 1
+
+    clock[0] += config.AUTH_WINDOW_S + 1
+    fail_once(guard, "10.0.1.1")
+    assert CountingFails.scans == 2
+    assert list(guard._fails) == ["10.0.1.1"]

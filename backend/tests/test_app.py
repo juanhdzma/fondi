@@ -105,3 +105,17 @@ def test_interactive_docs_are_off_unless_enabled(client, monkeypatch, path):
     assert client.get(path).status_code == 404
     monkeypatch.setenv("ENABLE_DOCS", "1")
     assert TestClient(create_app()).get(path).status_code == 200
+
+
+def test_a_host_outside_the_allowed_list_is_rejected_and_loopback_still_answers(tmp_path, monkeypatch):
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "h.db"))
+    monkeypatch.setenv("ALLOWED_HOSTS", "fondi.lan, *.example.com")
+    with TestClient(create_app()) as c:
+        assert c.get("/api/health", headers={"Host": "fondi.lan"}).status_code == 200
+        assert c.get("/api/health", headers={"Host": "app.example.com:8080"}).status_code == 200
+        assert c.get("/api/health", headers={"Host": "127.0.0.1:8000"}).status_code == 200
+        assert c.get("/api/export", headers={"Host": "attacker.example"}).status_code == 400
+
+
+def test_every_host_is_accepted_when_none_is_listed(client):
+    assert client.get("/api/health", headers={"Host": "anything.example"}).status_code == 200

@@ -12,21 +12,23 @@ import { Delta } from './Delta';
 type Colors = { pos: string; neg: string; muted: string };
 
 export function ParticipantsCard({ participants, hiddenPercentage, colors }: { participants: SummaryParticipant[]; hiddenPercentage: number; colors: Colors }) {
-  const [highlighted, setHighlighted] = useState('');
+  const [hovered, setHovered] = useState('');
+  const [pinned, setPinned] = useState('');
+  const highlighted = hovered || pinned;
 
   useEffect(() => {
     const clearHighlight = (event: PointerEvent) => {
-      if (!(event.target as Element).closest('[data-participant-highlight]')) setHighlighted('');
+      if (!(event.target as Element).closest('[data-participant-highlight]')) { setHovered(''); setPinned(''); }
     };
     document.addEventListener('pointerdown', clearHighlight);
     return () => document.removeEventListener('pointerdown', clearHighlight);
   }, []);
 
-  const toggle = (name: string) => setHighlighted(current => current === name ? '' : name);
+  const toggle = (name: string) => setPinned(current => current === name ? '' : name);
   const pointerHandlers = (name: string) => ({
     'data-participant-highlight': true,
-    onPointerEnter: (event: React.PointerEvent) => { if (event.pointerType === 'mouse') setHighlighted(name); },
-    onPointerLeave: (event: React.PointerEvent) => { if (event.pointerType === 'mouse') setHighlighted(''); },
+    onPointerEnter: (event: React.PointerEvent) => { if (event.pointerType === 'mouse') setHovered(name); },
+    onPointerLeave: (event: React.PointerEvent) => { if (event.pointerType === 'mouse') setHovered(''); },
     onPointerUp: (event: React.PointerEvent) => { if (event.pointerType !== 'mouse') toggle(name); },
   });
   const dim = (name: string) => highlighted && highlighted !== name ? ' dimmed' : '';
@@ -65,10 +67,10 @@ export function ParticipantsCard({ participants, hiddenPercentage, colors }: { p
                   className={`p-row${highlighted === nombre ? ' highlighted' : ''}${dim(nombre)}`}
                   {...reveal(staggered(index + 3))}
                   aria-label={`Resaltar a ${nombre}, ${fmtShare(participant.participacion_pct)} del fondo, ${fmt0(participant.valor_actual)}, rendimiento ${fmtSignedPct(participant.ganancia_pct)} en USD y ${fmtSignedPct(participant.ganancia_cop_pct)} en COP`}
-                  aria-pressed={highlighted === nombre}
+                  aria-pressed={pinned === nombre}
                   {...pointerHandlers(nombre)}
-                  onFocus={event => { if (event.currentTarget.matches(':focus-visible')) setHighlighted(nombre); }}
-                  onBlur={() => setHighlighted('')}
+                  onFocus={event => { if (event.currentTarget.matches(':focus-visible')) setHovered(nombre); }}
+                  onBlur={() => setHovered('')}
                   onClick={event => { if (event.detail === 0) toggle(nombre); }}
                 >
                   <span className="p-share" style={participantColorStyle(nombre)}>{fmtShare(participant.participacion_pct)}</span>

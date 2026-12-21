@@ -1,5 +1,7 @@
 import math
+import unicodedata
 
+NAME_SHOWN_MAX = 80
 TIPO_LABELS = {"aporte": ("Aporte", "Aportes"), "retiro": ("Retiro", "Retiros")}
 
 _PARTICIPANTE = {
@@ -70,12 +72,16 @@ def exceeds_max(subject: str, unit: str, limit: int) -> str:
     return f"{subject} supera el máximo de {limit:,} {unit}".replace(",", ".")
 
 
+def _limit(limit: float) -> str:
+    return _es(limit, 0 if float(limit).is_integer() else 2)
+
+
 def must_be_greater(limit: float) -> str:
-    return f"debe ser mayor que {limit:g}"
+    return f"debe ser mayor que {_limit(limit)}"
 
 
 def must_be_at_least(limit: float) -> str:
-    return f"debe ser mayor o igual a {limit:g}"
+    return f"debe ser mayor o igual a {_limit(limit)}"
 
 
 def must_be_at_most(limit: float) -> str:
@@ -99,7 +105,8 @@ def participante_no_activo(nombre: str) -> str:
 
 
 def participante_desconocido(nombre: str) -> str:
-    return f"{nombre} no es un participante conocido"
+    shown = "".join(c for c in nombre if unicodedata.category(c) not in ("Cc", "Cf", "Cs"))[:NAME_SHOWN_MAX]
+    return f"{shown} no es un participante conocido"
 
 
 def participante_ya_existe(nombre: str) -> str:
@@ -233,7 +240,7 @@ def fecha_futura() -> str:
 
 
 def fecha_anterior(subject: str, shown: str) -> str:
-    return f"La fecha no puede ser anterior a {subject} ({shown})"
+    return f"La fecha no puede ser anterior {subject} ({shown})"
 
 
 def base_de_datos_no_responde() -> str:
@@ -245,15 +252,19 @@ def at_least_characters(count: int) -> str:
 
 
 def subject_last_valuation() -> str:
-    return "la última valuación"
+    return "a la última valuación"
 
 
 def subject_last_entry(name: str) -> str:
-    return f"el último registro de {name}"
+    return f"al último registro de {name}"
+
+
+def subject_last_movement(name: str) -> str:
+    return f"al último movimiento de {name}"
 
 
 def nombre_solo_puntos() -> str:
-    return "no puede ser solo puntos"
+    return "no puede ser solo puntos ni marcas sueltas"
 
 
 def fecha_invalida() -> str:

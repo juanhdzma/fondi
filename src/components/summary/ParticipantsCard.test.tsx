@@ -57,6 +57,16 @@ describe('ParticipantsCard', () => {
     expect(row('Beto').getAttribute('aria-pressed')).toBe('false');
   });
 
+  it('focusing a row by keyboard highlights it without pressing it, so Enter presses it instead of clearing it', () => {
+    show();
+    row('Ana').focus();
+    fireEvent.focus(row('Ana'));
+    expect(row('Ana').getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(row('Ana'), { detail: 0 });
+    expect(row('Ana').getAttribute('aria-pressed')).toBe('true');
+    expect(row('Ana').className).toContain('highlighted');
+  });
+
   it('a click that comes from a pointer does not toggle twice', () => {
     show();
     fireEvent.click(row('Ana'), { detail: 1 });

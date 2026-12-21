@@ -1,4 +1,4 @@
-import { fmtMoneyInput, pastedAsLocalDecimal } from '../../../utils/money-input';
+import { fmtMoneyInput, pastedAsLocalDecimal, typedDotToComma } from '../../../utils/money-input';
 
 export function MoneyInput({ id, value, onChange, decimals = 2, suffix, prefix = '$', placeholder = '0,00' }: {
   id: string;
@@ -20,6 +20,7 @@ export function MoneyInput({ id, value, onChange, decimals = 2, suffix, prefix =
         value={value}
         placeholder={placeholder}
         onChange={event => {
+          typedDotToComma(event.currentTarget, (event.nativeEvent as InputEvent).data, decimals);
           fmtMoneyInput(event.currentTarget, decimals);
           onChange(event.currentTarget.value);
         }}

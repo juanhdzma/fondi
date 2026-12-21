@@ -4,17 +4,19 @@ import type { Status } from './types';
 
 export function StatusText({ status }: { status?: Status }) {
   return (
-    <AnimatePresence mode="wait" initial={false}>
-      {status?.message && (
-        <motion.span
-          key={`${status.tone}-${status.message}`}
-          className={`form-status${status.tone ? ` ${status.tone}` : ''}`}
-          role={status.tone === 'err' ? 'alert' : 'status'}
-          {...revealWithExit(quickTransition)}
-        >
-          {status.message}
-        </motion.span>
-      )}
-    </AnimatePresence>
+    <span className="status-region" role="status">
+      <AnimatePresence mode="wait" initial={false}>
+        {status?.message && (
+          <motion.span
+            key={`${status.tone}-${status.message}`}
+            className={`form-status${status.tone ? ` ${status.tone}` : ''}`}
+            role={status.tone === 'err' ? 'alert' : undefined}
+            {...revealWithExit(quickTransition)}
+          >
+            {status.message}
+          </motion.span>
+        )}
+      </AnimatePresence>
+    </span>
   );
 }

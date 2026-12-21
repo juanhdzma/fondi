@@ -32,6 +32,8 @@ CSP = (
 )
 
 
+LOOPBACK_HOSTS = ("127.0.0.1", "localhost")
+
 PERMISSIONS_POLICY = "camera=(), microphone=(), geolocation=()"
 
 
@@ -46,6 +48,7 @@ class Settings:
     log_level: str
     app_version: str
     enable_docs: bool
+    allowed_hosts: list[str]
 
 
 def _backup_interval(raw: str) -> float:
@@ -79,4 +82,5 @@ def load_settings() -> Settings:
         log_level=_log_level(env("LOG_LEVEL", "INFO")),
         app_version=env("APP_VERSION", "dev"),
         enable_docs=env("ENABLE_DOCS", "").strip().lower() in ("1", "true", "yes"),
+        allowed_hosts=[h.strip() for h in env("ALLOWED_HOSTS", "").split(",") if h.strip()],
     )

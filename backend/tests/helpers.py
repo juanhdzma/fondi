@@ -107,3 +107,7 @@ def assert_same(actual, expected, path="result"):
 
 def verify(c, ip, key="no"):
     return c.post("/api/auth/verify", headers={"X-Admin-Key": key, "X-Forwarded-For": ip}).status_code
+
+
+def backup_names(tmp_path, kind):
+    return sorted(p.name for p in tmp_path.glob(f"t.db.*.{kind}.bak"))

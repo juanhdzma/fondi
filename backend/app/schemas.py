@@ -125,6 +125,8 @@ class ResumenPaso(BaseModel):
 
 class Resumen(BaseModel):
     tiene_valuacion: bool
+    trm: float
+    trm_origen: Literal["viva", "valuacion", "ninguna"]
     valor_total: float
     valor_cop: float
     precio_cuota: float

@@ -16,14 +16,19 @@ describe('participantColorStyle', () => {
     expect(participantColorStyle('Beto')).toEqual({ '--c': 'var(--participant-2)' });
   });
 
+  it('paints a hidden person with the neutral color instead of the first one\'s', () => {
+    S.participantes = [person('Ana', 0), person('Beto', null)];
+    expect(participantColorStyle('Beto')).toEqual({ '--c': 'var(--muted)' });
+    expect(participantColorStyle('Ana')).toEqual({ '--c': 'var(--participant-1)' });
+  });
+
   it('wraps around the palette when there are more participants than colors', () => {
     S.participantes = [person('Ana', PARTICIPANT_COLOR_COUNT + 2)];
     expect(participantColorStyle('Ana')).toEqual({ '--c': 'var(--participant-3)' });
   });
 
-  it('gives hidden and unknown names the first color', () => {
+  it('gives a name nobody knows yet the first color', () => {
     S.participantes = [person('Oculta', null)];
-    expect(participantColorStyle('Oculta')).toEqual({ '--c': 'var(--participant-1)' });
     expect(participantColorStyle('Nadie')).toEqual({ '--c': 'var(--participant-1)' });
   });
 });

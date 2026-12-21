@@ -8,12 +8,13 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .auth import AdminGuard
 from .backups import AUTO, backup_db, seconds_until_next_auto_backup
 from .config import (
     BACKUP_STARTUP_GRACE_S, CSP, DEFAULT_ADMIN_PASSWORD, JSON_BODY_MAX_BYTES, MAX_IMPORT_BYTES, MIN_PASSWORD_LENGTH,
-    PERMISSIONS_POLICY, REQUEST_BODY_MARGIN_BYTES, Settings, load_settings,
+    LOOPBACK_HOSTS, PERMISSIONS_POLICY, REQUEST_BODY_MARGIN_BYTES, Settings, load_settings,
 )
 from .db import db_path, init_db
 from .domain import DomainError
@@ -96,6 +97,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         BodySizeLimit, max_bytes=JSON_BODY_MAX_BYTES, per_path={"/api/import": MAX_IMPORT_BYTES + REQUEST_BODY_MARGIN_BYTES},
     )
     app.middleware("http")(security_headers)
+    # Rejects a Host the operator did not list (DNS rebinding against the public reads). Empty = accept any.
+    # Loopback stays allowed: the container healthcheck calls it by address.
+    if settings.allowed_hosts:
+        app.add_middleware(TrustedHostMiddleware, allowed_hosts=[*settings.allowed_hosts, *LOOPBACK_HOSTS])
     # Only used in dev (frontend on :8080, backend on :8000); X-Admin-Key forces a preflight on every POST.
     # Outside security_headers so the 4xx/5xx it builds also carry the CORS headers.
     app.add_middleware(

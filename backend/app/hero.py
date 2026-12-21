@@ -1,6 +1,6 @@
 from .dates import day_of, range_cutoff
 from .catalog import HERO_RANGES
-from .domain import HERO_MAX_LINE_POINTS, period_gain_pct
+from .domain import HERO_MAX_LINE_POINTS, period_gain_pct, returns
 from .figures import daily_snapshots, graph_rows, is_live_trm, lttb_indices, resolve_trm
 
 POINT_FIELDS = ("fecha", "eje", "ganancia_periodo", "cambio_pct")
@@ -72,10 +72,13 @@ def build_hero(historial, movimientos, today, trm_sent=None):
             spots["usd"] = range_spot([p["valor"] for p in points], current["valor_total"])
             spots["cop"] = range_spot([p["valor"] * p["trm"] for p in points], current["valor_total"] * trm)
             spots["trm"] = range_spot([p["trm"] for p in points], trm) if real_trm else None
+        change, change_cop = (end["cambio_pct"], end["cambio_cop_pct"]) if end else (None, None)
+        if end and hero_range.cutoff is None and len(points) > 1:
+            change, change_cop = returns(movimientos, end["ganancia"], end["ganancia_cop"])
         ranges[key] = {
             "puntos": [{key: point[key] for key in POINT_FIELDS} for point in points],
-            "cambio_pct": end["cambio_pct"] if end else None,
-            "cambio_cop_pct": end["cambio_cop_pct"] if end else None,
+            "cambio_pct": change,
+            "cambio_cop_pct": change_cop,
             "cambio_trm_pct": (trm - base["trm"]) / base["trm"] * 100 if real_trm and base and base["trm"] and len(points) > 1 else None,
             "spots": spots,
         }

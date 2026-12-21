@@ -48,6 +48,13 @@ def test_endpoint_matches_the_reference_cases(client, case):
     assert_same(r.json(), case["expected"])
 
 
+def test_the_summary_says_which_rate_its_figures_use():
+    historial = [{"fecha": "2026-01-01", "valor_total": 100, "precio_cuota": 1, "cuotas_circ": 100, "trm": 4200}]
+    assert (lambda r: (r["trm"], r["trm_origen"]))(build_resumen(historial, [], [], 4400)) == (4400, "viva")
+    assert (lambda r: (r["trm"], r["trm_origen"]))(build_resumen(historial, [], [], None)) == (4200, "valuacion")
+    assert (lambda r: (r["trm"], r["trm_origen"]))(build_resumen([], [], [], None)) == (1.0, "ninguna")
+
+
 def test_resolve_trm_prefers_the_sent_rate_then_the_latest_valuation_then_one():
     historial = [{"fecha": "2026-01-01", "trm": 3900}, {"fecha": "2026-02-01", "trm": 0}]
     assert resolve_trm(4200, historial) == 4200
@@ -170,3 +177,30 @@ def test_the_return_has_the_sign_of_the_gain_after_leaving_and_coming_back(clien
     assert panel[0]["ganancia"] == pytest.approx(50)
     assert panel[0]["ganancia_pct"] == pytest.approx(25)
     assert panel[1]["ganancia_pct"] == pytest.approx(25)
+
+
+@pytest.mark.team
+def test_cents_that_add_up_to_the_value_are_not_a_loss(client):
+    for index, monto in enumerate((10.1, 20.2, 0.3)):
+        valor = round(sum((10.1, 20.2, 0.3)[: index + 1]), 2)
+        client.post("/api/movimiento", headers=ADMIN, json=aporte(
+            persona="Ana", fecha=f"2026-01-1{index}T00:00", monto=monto, trm_dia=4000, fondo={"valor_total": valor, "trm": 4000},
+        ))
+
+    resumen = client.get("/api/resumen").json()
+    ana = client.get("/api/participantes/Ana").json()["lados"][0]
+
+    assert resumen["ganancia"] == 0 and resumen["ganancia_pct"] == 0
+    assert ana["ganancia"] == 0 and ana["ganancia_pct"] == 0
+    assert ana["etiqueta_ganancia"] == "Va ganando"
+
+
+def test_movements_without_any_valuation_show_no_return_and_warn():
+    movs = [{
+        "fecha": "2026-01-01", "persona": "Ana", "tipo": "aporte", "monto": 100, "precio_cuota_dia": 1,
+        "cuotas": 100, "monto_cop": 400000, "trm_dia": 4000,
+    }]
+    log = [{"fecha": "2026-01-01", "nombre": "Ana", "accion": "agregar"}]
+    resumen = build_resumen([], movs, log, None)
+    assert (resumen["ganancia_pct"], resumen["ganancia_cop_pct"]) == (0.0, 0.0)
+    assert [(p["ganancia_pct"], p["ganancia_cop_pct"]) for p in resumen["participantes"]] == [(0.0, 0.0)]

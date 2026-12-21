@@ -81,3 +81,7 @@ def test_a_future_date_is_rejected_with_its_sheet_and_row(client, sheet):
 
     assert_rechazado(client, {sheet: [row[1], row[0]]}, f"{sheet} fila 2", "'fecha' no puede ser una fecha futura")
     assert_db_empty(client)
+
+
+def test_a_formula_cell_has_no_cached_value_so_it_never_imports_as_text_or_as_the_formula(client):
+    assert_rechazado(client, mov_sheet(["2026-01-10", "Ana", "aporte", "=1+1", 1, 100, 400000, 4000]), "movimientos fila 2", "'monto' está vacío")

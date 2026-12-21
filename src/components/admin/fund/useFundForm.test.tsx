@@ -131,3 +131,17 @@ describe('useFundForm, errors and a worthless fund', () => {
     expect(api.postFondo).toHaveBeenCalledWith({ valor_total: 0, trm: null }, 'key');
   });
 });
+
+describe('useFundForm, double submit', () => {
+  it('writes once when the button is pressed twice while the preview is still on its way', async () => {
+    let release: (value: { precio_cuota: number; cambio_pct: number; aviso: null }) => void = () => {};
+    api.fetchFundPreview.mockImplementation(() => new Promise(resolve => { release = resolve; }));
+    const { result } = mount();
+    act(() => result.current.form.setValue('1.250'));
+    let first: Promise<void> = Promise.resolve();
+    let second: Promise<void> = Promise.resolve();
+    act(() => { first = result.current.form.request(); second = result.current.form.request(); });
+    await act(async () => { release({ precio_cuota: 1, cambio_pct: 0, aviso: null }); await Promise.all([first, second]); });
+    expect(api.postFondo).toHaveBeenCalledTimes(1);
+  });
+});

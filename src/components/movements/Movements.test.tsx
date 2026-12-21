@@ -120,3 +120,17 @@ describe('Movements, failing refetch after changing the filter', () => {
     expect(screen.getByRole('button', { name: /Ana/ })).toBeTruthy();
   });
 });
+
+describe('Movements, a selected person who stops being listed', () => {
+  it('goes back to everyone and asks for everyone instead of keeping a filter nobody can see', async () => {
+    const without = { ...VIEW, participantes: [{ nombre: 'Beto', activo: true }] };
+    api.fetchMovementsView.mockResolvedValueOnce(VIEW).mockResolvedValue(without);
+    api.fetchParticipantPanel.mockResolvedValue(null);
+    const { rerender } = render(<Movements loading={false} revision={0} active />);
+    fireEvent.click(await screen.findByRole('button', { name: /Ana/ }));
+    await waitFor(() => expect(api.fetchMovementsView).toHaveBeenLastCalledWith(expect.objectContaining({ person: 'Ana' }), expect.anything()));
+    rerender(<Movements loading={false} revision={1} active />);
+    await waitFor(() => expect(api.fetchMovementsView).toHaveBeenLastCalledWith(expect.objectContaining({ person: '' }), expect.anything()));
+    expect(screen.getByRole('button', { name: /Todas las personas/ }).getAttribute('aria-pressed')).toBe('true');
+  });
+});

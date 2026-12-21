@@ -12,6 +12,7 @@ services:
       - ADMIN_PASSWORD=${ADMIN_PASSWORD:-admin}
       # In prod front and back share one origin, so CORS stays closed.
       - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-}
+      - ALLOWED_HOSTS=${ALLOWED_HOSTS:-}
       - SERVE_STATIC=${SERVE_STATIC:-1}
       # Hours between automatic DB backups inside the volume (0 disables them).
       - BACKUP_INTERVAL_H=${BACKUP_INTERVAL_H:-24}

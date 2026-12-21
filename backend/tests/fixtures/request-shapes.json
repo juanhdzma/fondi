@@ -1,0 +1,28 @@
+{
+  "movimiento": {
+    "campos": [
+      "fecha",
+      "fondo",
+      "monto",
+      "monto_cop",
+      "persona",
+      "retiro_total",
+      "tipo",
+      "trm_dia"
+    ],
+    "fondo": [
+      "trm",
+      "valor_total"
+    ]
+  },
+  "fondo": [
+    "fecha",
+    "trm",
+    "valor_total"
+  ],
+  "participante": [
+    "accion",
+    "fecha",
+    "nombre"
+  ]
+}

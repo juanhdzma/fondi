@@ -6,9 +6,9 @@ from app.domain import (
     COP_COHERENCE_MIN,
     ACCIONES, AVISO_CUOTAS_DIFERENCIA, COLUMN_BOUNDS, ENUM_COLUMNS, PRECIO_BASE, TIPO_FLAGS, TIPOS,
     TOLERANCIA_CUOTAS, DomainError, build_avisos, check_bound, check_enum, clean_name, cop_del_movimiento,
-    current_price, has_shares, period_gain_pct, resolve_write_trm, share_pct,
+    current_price, has_shares, money_gain, period_gain_pct, resolve_write_trm, share_pct,
 )
-from app.figures import cop_resolver, resolve_trm
+from app.figures import cop_resolver, daily_snapshots, resolve_trm
 from app.messages import TIPO_LABELS, _PARTICIPANTE
 
 
@@ -31,9 +31,9 @@ def test_avisos_difference_is_tolerated_up_to_the_limit():
     assert [a["codigo"] for a in build_avisos(0, 0.011)] == ["cuotas_inconsistentes"]
 
 
-def test_avisos_without_history_never_warn():
-    assert build_avisos(100, None) == []
+def test_avisos_without_a_valuation_warn_only_when_there_are_shares():
     assert build_avisos(0, None) == []
+    assert [a["codigo"] for a in build_avisos(100, None)] == ["cuotas_inconsistentes"]
 
 
 def test_avisos_compare_the_movement_total_with_the_last_valuation():
@@ -44,9 +44,9 @@ def test_avisos_compare_the_movement_total_with_the_last_valuation():
 
 
 @pytest.mark.parametrize("column,value,message", [
-    ("monto", 0, "debe ser mayor o igual a 0.01"),
-    ("monto", 0.009, "debe ser mayor o igual a 0.01"),
-    ("monto", -1, "debe ser mayor o igual a 0.01"),
+    ("monto", 0, "debe ser mayor o igual a 0,01"),
+    ("monto", 0.009, "debe ser mayor o igual a 0,01"),
+    ("monto", -1, "debe ser mayor o igual a 0,01"),
     *[(column, -1, "debe ser mayor o igual a 0") for column in NON_NEGATIVE],
 ])
 def test_check_bound_rejects_values_outside_the_rule(column, value, message):
@@ -162,3 +162,28 @@ def test_an_old_withdrawal_without_cop_uses_its_days_rate_then_the_fallback():
 def test_clean_name_rejects_lone_surrogates_that_cannot_be_encoded(name):
     with pytest.raises(DomainError, match="caracteres de control"):
         clean_name(name)
+
+
+@pytest.mark.parametrize("value,cop,expected", [(-1.1e-13, False, 0.0), (1e-10, False, 0.0), (-2e-8, False, -2e-8), (-5e-7, True, 0.0), (2e-6, True, 2e-6)])
+def test_float_residue_is_not_a_gain(value, cop, expected):
+    assert money_gain(value, cop) == expected
+    assert str(money_gain(value, cop))[0] != "-" or expected < 0
+
+
+def test_daily_snapshots_keeps_the_last_valuation_of_each_day_whatever_the_date_format_or_arrival_order():
+    rows = [
+        {"fecha": "2026-01-10T09:00", "valor_total": 2},
+        {"fecha": "2026-01-10", "valor_total": 1},
+        {"fecha": "2026-01-11", "valor_total": 3},
+        {"fecha": "2026-01-10T18:30:15", "valor_total": 4},
+    ]
+
+    assert [h["valor_total"] for h in daily_snapshots(rows)] == [4, 3]
+
+
+def test_a_withdrawal_without_cop_takes_the_rate_of_the_valuation_of_its_day_in_any_date_format():
+    withdrawal = {"tipo": "retiro", "monto": 10, "monto_cop": 0, "fecha": "2026-01-10"}
+    snapshots = [{"fecha": "2026-01-10T09:00", "trm": 4200}]
+
+    assert cop_resolver(snapshots, 4000)(withdrawal) == 42000
+    assert cop_resolver(snapshots, 4000)({**withdrawal, "fecha": "2026-01-11"}) == 40000

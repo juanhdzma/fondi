@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { fetchMovementsView, fetchParticipantPanel } from '../../api/backend';
 import { typeFilterOptions } from '../../utils/movement-types';
@@ -39,6 +39,9 @@ export function Movements({ loading, revision, active }: { loading: boolean; rev
   if (view.data) knownChips.current = view.data.participantes;
   const chips = knownChips.current;
   const selectedName = chips.some(chip => chip.nombre === selected) ? selected : '';
+  useEffect(() => {
+    if (selected && view.data && !view.data.participantes.some(chip => chip.nombre === selected)) setSelected('');
+  }, [selected, view.data]);
   const panel = useRemote<ParticipantPanel | null>(
     signal => (selectedName ? fetchParticipantPanel(selectedName, signal) : Promise.resolve(null)),
     [selectedName, revision],
@@ -52,7 +55,7 @@ export function Movements({ loading, revision, active }: { loading: boolean; rev
       <PageHeading title="Movimientos" />
 
       <div className="person-chips" role="group" aria-label="Filtrar por participante">
-        {[{ nombre: '', activo: true }, ...chips].map(({ nombre, activo }) => (
+        {[{ nombre: S.meta.filtro_personas_todos.valor, activo: true }, ...chips].map(({ nombre, activo }) => (
           <button key={nombre || 'all'} type="button" className={`person-chip${selectedName === nombre ? ' active' : ''}${nombre && !activo ? ' inactive' : ''}`} aria-pressed={selectedName === nombre} onClick={() => setSelected(nombre)}>
             {nombre ? <span className="chip-dot" style={participantColorStyle(nombre)} /> : null}
             {nombre || S.meta.filtro_personas_todos.etiqueta}

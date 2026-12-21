@@ -3,7 +3,7 @@ from datetime import date, timedelta
 from . import labels, messages
 from .dates import LONG_MONTHS, SHORT_MONTHS, add_months, day_of, short_date
 from .catalog import CHART_PERIODS
-from .domain import period_gain_pct
+from .domain import money_gain, period_gain_pct
 
 PUBLIC_POINT_FIELDS = (
     "valor", "invertido", "inicio", "etiqueta", "etiqueta_larga", "etiqueta_actual", "span_texto",
@@ -70,8 +70,8 @@ def period_summary(rows: list[dict], grain: str, trm: float, today: date) -> lis
                 span += 1
                 missing = next_bucket(missing, grain)
         row_trm = row["trm"] or trm
-        gain_usd = row["valor"] - row["invertido"]
-        gain_cop = row["valor"] * row_trm - row["aportado_cop"]
+        gain_usd = money_gain(row["valor"] - row["invertido"])
+        gain_cop = money_gain(row["valor"] * row_trm - row["aportado_cop"], cop=True)
         points.append({
             **row,
             **period_labels(grain, start, row["fecha"]),

@@ -113,6 +113,8 @@
     "series",
     "tiene_valuacion",
     "titulo_pasos",
+    "trm",
+    "trm_origen",
     "valor_cop",
     "valor_total"
   ],

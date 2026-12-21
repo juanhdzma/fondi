@@ -165,6 +165,8 @@ export type SummaryParticipant = {
 
 export type FundSummary = {
   tiene_valuacion: boolean;
+  trm: number;
+  trm_origen: 'viva' | 'valuacion' | 'ninguna';
   valor_total: number;
   valor_cop: number;
   precio_cuota: number;
@@ -192,6 +194,8 @@ export const EMPTY_HERO_RANGE: HeroRange = {
 
 export const EMPTY_SUMMARY: FundSummary = {
   tiene_valuacion: false,
+  trm: 1,
+  trm_origen: 'ninguna',
   valor_total: 0,
   valor_cop: 0,
   precio_cuota: 1,

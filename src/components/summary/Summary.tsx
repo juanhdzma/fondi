@@ -54,15 +54,15 @@ export function Summary({ loading, trmCached, onGoAdmin }: { loading: boolean; t
     );
   }
 
-  const trmSource = { cached: trmCached, real: S.trmReal };
+  const trmOrigin = resumen.trm_origen;
   const values = [
     { label: 'Valor en dólares', value: <CountUp value={resumen.valor_total} format={fmt0} />, change: hero.cambio_pct, neutral: false, spot: hero.spots.usd, format: fmt0 },
     { label: 'Valor en pesos', value: <CountUp value={resumen.valor_cop} format={COP} />, change: hero.cambio_cop_pct, neutral: false, spot: hero.spots.cop, format: compactCop },
     {
-      label: trmTileLabel(trmSource),
-      value: S.trm ? fmtRate(S.trm) : '—',
-      valueAriaLabel: S.trm ? trmTileAriaLabel(trmSource, fmtRate(S.trm)) : undefined,
-      estimated: !S.trmReal,
+      label: trmTileLabel(trmOrigin, trmCached),
+      value: trmOrigin === 'ninguna' ? '—' : fmtRate(resumen.trm),
+      valueAriaLabel: trmTileAriaLabel(trmOrigin, trmCached, trmOrigin === 'ninguna' ? '' : fmtRate(resumen.trm)),
+      estimated: trmOrigin !== 'viva',
       change: hero.cambio_trm_pct,
       neutral: true,
       spot: hero.spots.trm,
