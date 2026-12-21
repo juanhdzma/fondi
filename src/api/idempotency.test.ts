@@ -131,23 +131,41 @@ describe('idempotent writes', () => {
     expect(keyOf(1)).not.toBe(keyOf(0));
   });
 
-  it('a success on a path drops the old failed attempts there, so an identical save later is not a silent no-op', async () => {
+  it('the retry keeps the key even when the body changed meanwhile (the rate moved): it can never insert twice', async () => {
     dropFirst();
-    await expect(postParticipante({ nombre: 'Ana', accion: 'ocultar' }, 'k')).rejects.toThrow();
-    stubNetwork(() => json({ ok: true }, 201));
-    await postParticipante({ nombre: 'Ana', accion: 'mostrar' }, 'k');
-    await postParticipante({ nombre: 'Ana', accion: 'ocultar' }, 'k');
 
-    expect(keyOf(1)).not.toBe(keyOf(0));
+    await expect(postMovimiento({ monto: 5, fondo: { trm: 4000 } }, 'k')).rejects.toBeInstanceOf(UnknownOutcomeError);
+    await postMovimiento({ monto: 5, fondo: { trm: 4010 } }, 'k');
+
+    expect(keyOf(1)).toBe(keyOf(0));
   });
 
-  it('a different payload never reuses the key of a dropped attempt', async () => {
-    dropFirst();
+  it('a 409 closes the attempt: the next save after reviewing the history gets a new key', async () => {
+    let attempt = 0;
+    stubNetwork(() => {
+      if (++attempt === 1) throw new TypeError('Failed to fetch');
+      return attempt === 2 ? json({ detail: 'revisa el historial' }, 409) : json({ ok: true }, 201);
+    });
 
-    await expect(postMovimiento({ monto: 5 }, 'k')).rejects.toThrow();
+    await expect(postMovimiento({ monto: 5 }, 'k')).rejects.toBeInstanceOf(UnknownOutcomeError);
+    await expect(postMovimiento({ monto: 6 }, 'k')).rejects.toThrow('revisa el historial');
     await postMovimiento({ monto: 6 }, 'k');
 
-    expect(keyOf(1)).not.toBe(keyOf(0));
+    expect(keyOf(1)).toBe(keyOf(0));
+    expect(keyOf(2)).not.toBe(keyOf(1));
+  });
+
+  it('attempts are per path: a dropped movement does not lend its key to a participant save', async () => {
+    dropFirst();
+    await expect(postMovimiento({ monto: 5 }, 'k')).rejects.toThrow();
+    const dropped = keyOf(0);
+    stubNetwork(() => json({ ok: true }, 201));
+    await postParticipante({ nombre: 'Ana', accion: 'ocultar' }, 'k');
+
+    expect(keyOf(0)).not.toBe(dropped);
+
+    await postMovimiento({ monto: 5 }, 'k');
+    expect(keyOf(1)).toBe(dropped);
   });
 
   it('the key is kept for the window the backend announces and replaced after it', async () => {

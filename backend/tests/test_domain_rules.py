@@ -261,3 +261,34 @@ def test_rates_and_cop_between_zero_and_one_still_count_as_real_values():
     assert aporte_rate(100, 0.5, 0) == pytest.approx(0.005)
     assert latest_positive_trm([{"fecha": "2026-01-01", "trm": 0.5}]) == 0.5
     assert latest_positive_trm([{"fecha": "2026-01-01", "trm": 0.5}, {"fecha": "2026-01-02", "trm": 0}]) == 0.5
+
+
+def test_a_purchase_towards_a_negative_balance_is_never_a_shortfall():
+    from app.domain import validate_saldo
+
+    validate_saldo("Ana", -5.0, 1.0)
+    validate_saldo("Ana", -5.0, 0.0)
+
+
+def test_the_shortfall_message_never_shows_a_negative_zero():
+    from app.messages import saldo_insuficiente
+
+    assert saldo_insuficiente("Ana", -4.5e-13, 1.0) == "Ana tiene 0,0000 cuotas y el retiro pide 1,0000"
+    assert saldo_insuficiente("Ana", 2.5, 3.0) == "Ana tiene 2,5000 cuotas y el retiro pide 3,0000"
+
+
+def test_the_gain_noise_floor_is_wired_with_the_scale_of_the_operands_in_every_figure():
+    import math
+
+    from app.figures import person_figures
+    from app.summary import build_resumen
+
+    big = 1e9
+    off_by_one_ulp = math.nextafter(big, math.inf)
+    hist = [{"fecha": "2026-01-01", "valor_total": off_by_one_ulp, "precio_cuota": 1.0, "cuotas_circ": big, "trm": 4000.0}]
+    movs = [{"fecha": "2026-01-01", "persona": "Ana", "tipo": "aporte", "monto": big, "monto_cop": big * 4000.0,
+             "cuotas": off_by_one_ulp, "trm_dia": 4000.0}]
+
+    assert off_by_one_ulp - big > 1e-9
+    assert build_resumen(hist, movs, [])["ganancia"] == 0
+    assert person_figures(movs, 1.0, 4000.0, lambda m: m["monto_cop"])["ganancia"] == 0

@@ -75,7 +75,7 @@ src/
   test/                    network-stub.ts (the fetch stub shared by the api tests) and movement-form-kit.ts (the Admin form test kit), never imported by the app; tests live next to the code as `*.test.ts(x)`
   components/
     admin/                 Admin screen: AdminLock, and one folder per task (movement/, fund/, participants/, import/) each with its form and hook; shared/ has the date picker hook, previews, the write guard and the small widgets
-    charts/                Hero chart, participant bar charts, hero-series.ts (timestamps of the backend's points), ranges.ts (labels from `meta`), timestamps.ts (date to timestamp), period-points, bar-charts, bar-layout, chart-options and ticks (the Chart.js configuration)
+    charts/                Hero chart, participant bar charts, hero-series.ts (timestamps of the backend's points), ranges.ts (labels from `meta`), period-points, bar-charts, bar-layout, chart-options and ticks (the Chart.js configuration)
     summary/               Resumen screen (renders `S.resumen`) and the TRM tile logic (trm-tile.ts)
     movements/             Movimientos screen: chips, person panel and timeline (`useRemote` fetches the backend views and pauses while the tab is hidden)
     common/                Icon, Segmented, Skeleton, PopoverMenu, SelectMenu, ParticipantPicker, States, PageHeading, CountUp, keyboard hooks
@@ -95,7 +95,7 @@ backend/
     preview.py             The live previews of a movement and a valuation, over `domain.py`
     movement_flow.py       `prepare_movement`: the one path (active person, rate, shares, balance check) the write and its preview share
     writes.py              `write_movement`, `write_valuation`, `write_participant`: each write route's transaction (lock, date check, rules, inserts)
-    idempotency.py         The in-memory `Idempotency-Key` store (10 minutes, 1,000 entries, tied to the body of the first request)
+    idempotency.py         The in-memory `Idempotency-Key` store (10 minutes, 1,000 entries, tied to the body of the first request; the browser keeps one key per endpoint until an answer settles it)
     meta.py                `build_meta()`: the constants, labels and enums sent as `meta` in `GET /api/all`
     trm.py                 The exchange rate from datos.gov.co with an in-memory cache and a stale fallback
     figures.py             Shared helpers: daily snapshots, TRM resolution, COP of a movement, running totals, returns

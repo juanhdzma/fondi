@@ -43,3 +43,8 @@ def test_a_budget_of_three_keeps_the_ends_and_the_most_extreme_middle_point():
 def test_a_series_exactly_as_long_as_the_budget_is_kept_whole():
     ts, values = series([3, 1, 4, 1, 5])
     assert lttb_indices(ts, values, 5) == [0, 1, 2, 3, 4]
+
+
+def test_a_small_series_keeps_exactly_these_indices():
+    ts, values = series([0, 10, 0, 10, 0, 1, 0, 1, 0, 30, 0, 2, 0, 2, 0, 2])
+    assert lttb_indices(ts, values, 6) == [0, 1, 4, 9, 11, 15]

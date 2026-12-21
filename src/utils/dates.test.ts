@@ -57,6 +57,17 @@ describe('localNow', () => {
   });
 });
 
+describe('localNow with one-digit parts', () => {
+  it('pads hour, minute, month and day so the time input and the date stay valid', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 0, 2, 3, 4) });
+    try {
+      expect(localNow()).toEqual({ day: '2026-01-02', time: '03:04' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 describe('localNow with the backend clock', () => {
   afterEach(() => { S.ahora = ''; });
 

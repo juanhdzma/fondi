@@ -33,29 +33,24 @@ export async function parseResponse<T = unknown>(r: Response): Promise<T> {
 const randomKey = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
 
 // A save whose answer never arrived (dropped connection, timeout, 5xx, unreadable 2xx body) may have been
-// written: the retry of the same payload reuses its key and the backend answers the stored result instead of
-// inserting twice. Only an answer that settles it (a readable 2xx, or a 4xx refusal) closes the attempt, and a
-// success on a path closes the other open attempts there: an old failed save must not turn a later identical
-// one into a silent no-op. crypto.randomUUID is not used: it does not exist over plain http on a LAN.
+// written: the next save on that path reuses its key, even if the body changed meanwhile (the exchange rate
+// moved, a derived field was recomputed), so the backend either answers the stored result or refuses with 409:
+// it never inserts twice. Only an answer that settles it (a readable 2xx, or a 4xx refusal, 409 included) closes
+// the attempt. crypto.randomUUID is not used: it does not exist over plain http on a LAN.
 const attempts = new Map<string, { key: string; at: number }>();
 
-function attemptFor(fingerprint: string) {
-  const previous = attempts.get(fingerprint);
+function attemptFor(path: string) {
+  const previous = attempts.get(path);
   const reusable = previous && Date.now() - previous.at < S.meta.idempotencia_reuso_s * 1000;
   const attempt = reusable ? previous : { key: randomKey(), at: Date.now() };
-  attempts.set(fingerprint, attempt);
+  attempts.set(path, attempt);
   return attempt;
 }
-
-const closeAttempts = (path: string) => {
-  for (const fingerprint of attempts.keys()) if (fingerprint.startsWith(`${path}\n`)) attempts.delete(fingerprint);
-};
 
 const unknownOutcome = (error: unknown) => new UnknownOutcomeError(errorMessage(error), { cause: error });
 
 async function postJSON(path: string, body: Payload, adminKey: string, idempotent = false): Promise<WriteResult> {
-  const fingerprint = `${path}\n${JSON.stringify(body)}`;
-  const key = idempotent ? attemptFor(fingerprint).key : '';
+  const key = idempotent ? attemptFor(path).key : '';
   let r: Response;
   try {
     r = await send(`${API_BASE_URL}${path}`, {
@@ -73,12 +68,12 @@ async function postJSON(path: string, body: Payload, adminKey: string, idempoten
   }
   try {
     const result = await parseResponse<WriteResult>(r);
-    if (idempotent) closeAttempts(path);
+    if (idempotent) attempts.delete(path);
     return result;
   } catch (error) {
     if (!idempotent) throw error;
     if (r.ok || r.status >= 500) throw unknownOutcome(error);
-    attempts.delete(fingerprint);
+    attempts.delete(path);
     throw error;
   }
 }

@@ -98,7 +98,7 @@ def test_the_same_key_with_other_data_is_refused_and_writes_nothing(client):
     again = post(client, aporte(monto=500, fondo={"valor_total": 600, "trm": 3300}))
 
     assert again.status_code == 409
-    assert again.json()["detail"].startswith("Esa clave de guardado ya se usó con otros datos")
+    assert again.json()["detail"].startswith("Un guardado anterior sin respuesta pudo haberse hecho con otros datos")
     assert [row["monto"] for row in db_rows("movimientos")] == [100]
 
 

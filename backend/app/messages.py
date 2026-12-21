@@ -174,6 +174,7 @@ def retiro_total_valor_desactualizado(esperado: float, valor_total: float) -> st
 
 
 def saldo_insuficiente(persona: str, tiene: float, pide: float) -> str:
+    tiene = max(0.0, tiene)
     decimals = 4
     while decimals < 8 and _es(tiene, decimals) == _es(pide, decimals):
         decimals += 1

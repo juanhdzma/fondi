@@ -134,14 +134,10 @@ def _source_columns(sheet_name, header_set):
     }
 
 
-# With read_only the declared dimensions are read without materializing anything; a cell at XFD1048576
-# in normal mode reserved >3 GB. The streaming count covers a missing or lying <dimension>.
+# read_only streams the sheet (a cell at XFD1048576 in normal mode reserved >3 GB) and the limits are counted
+# on the rows actually read, never on the declared <dimension>, which may be missing, smaller or wildly larger.
 def _read_rows(ws, sheet_name):
     subject = xlsx_messages.hoja(sheet_name)
-    if (ws.max_row or 0) > MAX_XLSX_ROWS:
-        raise InvalidWorkbook(messages.exceeds_max(subject, "filas", MAX_XLSX_ROWS))
-    if (ws.max_column or 0) > MAX_XLSX_COLUMNS:
-        raise InvalidWorkbook(messages.exceeds_max(subject, "columnas", MAX_XLSX_COLUMNS))
     # iter_rows stops at the declared <dimension>: a smaller one would drop rows without any error.
     ws.reset_dimensions()
     rows = []

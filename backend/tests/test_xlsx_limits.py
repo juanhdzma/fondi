@@ -1,5 +1,6 @@
 import io
 import re
+import time
 import zipfile
 
 import pytest
@@ -90,7 +91,7 @@ def test_a_dimension_that_hides_the_real_rows_still_hits_the_row_limit():
 
 
 def with_dimension(ref, data_rows=9):
-    rows = [HEADER, *[[f"2026-01-{day:02d}", "Ana", "retiro", 1, -1] for day in range(1, data_rows + 1)]]
+    rows = [HEADER, *[[f"2026-{1 + (day - 1) // 28:02d}-{(day - 1) % 28 + 1:02d}", "Ana", "retiro", 1, -1] for day in range(1, data_rows + 1)]]
     base = xlsx_bytes({"movimientos": rows})
     return rewrite_sheet_xml(base, lambda data: re.sub(rb'<dimension ref="[^"]*"\s*/>', f'<dimension ref="{ref}"/>'.encode(), data))
 
@@ -192,18 +193,18 @@ def test_the_uncompressed_limit_is_exact(monkeypatch):
         parse_workbook(content)
 
 
-def test_the_declared_dimension_is_checked_before_any_row_is_read(monkeypatch):
-    from openpyxl.worksheet._read_only import ReadOnlyWorksheet
-
-    def never(*args, **kwargs):
-        raise AssertionError("rows were read")
-
-    monkeypatch.setattr(ReadOnlyWorksheet, "iter_rows", never)
-
+def test_far_cells_are_rejected_fast_by_the_streaming_count():
+    started = time.monotonic()
     with pytest.raises(InvalidWorkbook, match="30 columnas"):
         parse_workbook(sheet_with_far_cell("XFD1"))
     with pytest.raises(InvalidWorkbook, match="60.000 filas"):
         parse_workbook(sheet_with_far_cell("A1048576"))
+    assert time.monotonic() - started < 2
+
+
+@pytest.mark.parametrize("ref", ["A1:C1048576", "A1:XFD1"])
+def test_a_huge_declared_dimension_with_few_rows_is_a_valid_workbook(ref):
+    assert len(parse_workbook(with_dimension(ref, data_rows=50))["movimientos"]) == 50
 
 
 def test_columns_beyond_the_limit_are_cut_off_when_the_file_declares_no_dimension():

@@ -17,6 +17,9 @@ def test_the_suggestion_is_rounded_to_cents_with_no_float_residue():
     assert retiro_total_sugerido(1.0, 123.45, 123.45) == (123.45, 0.0)
     assert retiro_total_sugerido(1.0, 100.0, 100.00000000000001) == (100.0, 0.0)
     assert retiro_total_sugerido(3, 0.1, 5.3) == (0.3, 5.0)
+    assert retiro_total_sugerido(1.0, 123.456, 200) == (123.46, 76.54)
+    assert retiro_total_sugerido(1.0, 123.454, 200) == (123.45, 76.55)
+    assert retiro_total_sugerido(1.0, 100.0, 200.006) == (100.0, 100.01)
 
 
 def test_the_suggested_total_withdrawal_is_always_accepted_by_its_validation():
